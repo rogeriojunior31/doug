@@ -152,7 +152,12 @@ fn pass(words: &[&str]) -> Result<Pass, String> {
             };
             Pass::Outline { selective, soften: f("soften", 0.2)? }
         }
-        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, outline)", p)),
+        "clean" => {
+            known(&["notches", "perfect", "orphans"])?;
+            let on = |k: &str, d: f64| f(k, d).map(|v| v != 0.0);
+            Pass::Clean(super::clean::Opts { notches: on("notches", 0.0)?, perfect: on("perfect", 1.0)?, orphans: on("orphans", 1.0)? })
+        }
+        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, outline, clean)", p)),
     })
 }
 
@@ -186,6 +191,7 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
             }
         }
     }
+    build_sheets(&mut s)?;
     // A picture's char with no key of its own takes the colour of the flat region of that char.
     for p in s.pics.values_mut() {
         for row in &p.rows {
@@ -197,6 +203,64 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
         }
     }
     Ok(s)
+}
+
+/// The angle sheets of the bones with `angles=N`: each built from the bone's cells in the main
+/// drawing as the style shades them, its approved `angle` blocks put in, and each colour of its
+/// entries given a private region char (a flat region), so frames can draw entries on the grid.
+fn build_sheets(s: &mut Sprite) -> Result<(), String> {
+    for (bone, deg, _) in &s.angle_blocks {
+        match s.bones.iter().find(|b| &b.name == bone) {
+            Some(b) if b.angles > 0 => {
+                let step = 360.0 / b.angles as f64;
+                if ((deg / step) - (deg / step).round()).abs() > 1e-6 {
+                    return Err(format!("angle {} {}: not one of the bone's {} angles (steps of {})", bone, deg, b.angles, step));
+                }
+            }
+            _ => return Err(format!("angle {} {}: no bone '{}' with angles=", bone, deg, bone)),
+        }
+    }
+    if !s.bones.iter().any(|b| b.angles > 0) {
+        return Ok(());
+    }
+    let g = s.grid(None)?;
+    let look = super::style::apply(s, &g, false);
+    let w = g.w as i32;
+    let mut sheets = HashMap::new();
+    for (k, b) in s.bones.iter().enumerate() {
+        if b.angles == 0 {
+            continue;
+        }
+        let rest: Vec<super::sheet::Px> = (0..g.cells.len())
+            .filter_map(|i| {
+                let (x, y, ch) = (i as i32 % w, i as i32 / w, g.cells[i]);
+                let owner = (0..s.bones.len()).rev().find(|&j| anim::matches(s, &s.bones[j].sel, x, y, ch, 0));
+                (owner == Some(k)).then(|| look.px[i].map(|c| (x, y, c))).flatten()
+            })
+            .collect();
+        if rest.is_empty() {
+            return Err(format!("bone {}: angles= needs its cells in the main drawing", b.name));
+        }
+        let mut sh = super::sheet::build(&rest, b.pivot, b.tip, b.angles);
+        for (bone, deg, cells) in &s.angle_blocks {
+            if bone == &b.name {
+                let i = super::sheet::index(b.angles, *deg);
+                sh.entries[i] = cells.clone();
+                sh.approved[i] = true;
+            }
+        }
+        sheets.insert(k, sh);
+    }
+    let mut cols: Vec<Rgb> = sheets.values().flat_map(|sh: &super::sheet::Sheet| sh.entries.iter().flatten().map(|p| p.2)).collect();
+    cols.sort();
+    cols.dedup();
+    for c in cols {
+        let ch = char::from_u32(0xE000 + s.held_char.len() as u32).ok_or("too many sheet colours")?;
+        s.held_char.insert(c, ch);
+        s.regions.insert(ch, Region::Flat(c));
+    }
+    s.sheets = sheets;
+    Ok(())
 }
 
 fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, depth: usize) -> Result<(), String> {
@@ -226,12 +290,25 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     Some(Block::Pic(name, keys)) => {
                         s.pics.insert(name, Pic { keys, rows: std::mem::take(&mut rows) });
                     }
+                    Some(Block::Angle(bone, deg, (x0, y0), keys)) => {
+                        let mut cells = Vec::new();
+                        for (r, row) in std::mem::take(&mut rows).iter().enumerate() {
+                            for (c, ch) in row.chars().enumerate() {
+                                if ch == '.' {
+                                    continue;
+                                }
+                                let col = keys.get(&ch).ok_or_else(|| err(format!("angle {} {}: char '{}' has no colour (KEY=COLOUR on the angle line)", bone, deg, ch)))?;
+                                cells.push((x0 + c as i32, y0 + r as i32, *col));
+                            }
+                        }
+                        s.angle_blocks.push((bone, deg, cells));
+                    }
                     None => {}
                 }
             } else if !line.is_empty() {
                 // A picture's rows are literal, one char per pixel; a drawing's are run-length.
                 match b {
-                    Block::Pic(..) => rows.push(line.trim_matches('"').to_string()),
+                    Block::Pic(..) | Block::Angle(..) => rows.push(line.trim_matches('"').to_string()),
                     _ => rows.extend(block_rows(line)),
                 }
             }
@@ -341,6 +418,22 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 }
                 block = Some(Block::Pic(arg(1)?.to_string(), keys));
             }
+            "angle" => {
+                // angle BONE DEG at=X,Y KEY=COLOUR ...
+                let deg = num(arg(2)?).map_err(err)?;
+                let mut at = None;
+                let mut keys = HashMap::new();
+                for w in &words[3..] {
+                    let (k, v) = w.split_once('=').ok_or_else(|| err(format!("angle: expected at=X,Y or CHAR=COLOUR, got '{}'", w)))?;
+                    if k == "at" {
+                        at = Some(xy(v).map_err(err)?);
+                    } else {
+                        keys.insert(one_char(k).map_err(err)?, colour_ref(v, s).map_err(err)?);
+                    }
+                }
+                let at = at.ok_or_else(|| err("angle BONE DEG at=X,Y KEY=COLOUR ...: at= is required".to_string()))?;
+                block = Some(Block::Angle(arg(1)?.to_string(), deg, at, keys));
+            }
             "group" => {
                 let (bare, kv) = split_words(&words[2..]);
                 if !bare.is_empty() {
@@ -407,6 +500,8 @@ enum Block {
     Rows,
     View(String),
     Pic(String, HashMap<char, Rgb>),
+    /// An approved angle of a bone's sheet: bone, degrees, top-left cell, the chars' colours.
+    Angle(String, f64, (i32, i32), HashMap<char, Rgb>),
 }
 
 /// A line's words split into bare words and `key=value` settings.
@@ -509,14 +604,18 @@ fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
     })
 }
 
-/// A `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M]` line.
+/// A `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N]` line.
 fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
     let name = words.first().ok_or("bone: missing name")?.to_string();
     let (bare, kv) = split_words(&words[1..]);
     let behind = bare.contains(&"behind");
     let steady = bare.contains(&"steady");
     let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind" && *w != "steady").collect();
-    let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible"]).map_err(|e| format!("bone {}: {}", name, e))?;
+    let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible", "angles"]).map_err(|e| format!("bone {}: {}", name, e))?;
+    let angles = match kv.get("angles") {
+        None => 0,
+        Some(v) => v.parse::<usize>().ok().filter(|n| (4..=64).contains(n)).ok_or_else(|| format!("bone {}: angles is a whole number from 4 to 64 (16 or 32), got '{}'", name, v))?,
+    };
     if let Some(g) = &sel.group {
         if !s.groups.contains_key(g) {
             return Err(format!("bone {}: no group '{}' (define it above the bone)", name, g));
@@ -561,6 +660,7 @@ fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
         steady,
         visible,
         method: kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?,
+        angles,
     })
 }
 
@@ -616,7 +716,9 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if !(0.0..1.0).contains(&drag) {
             return Err("follow: drag is from 0 up to (not including) 1".to_string());
         }
-        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill"])?, to, lag, drag, fill: fill(kv.get("fill"))? });
+        let behind = bare.contains(&"behind");
+        let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
+        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill"])?, to, lag, drag, fill: fill(kv.get("fill"))?, behind });
         return Ok(());
     }
     let f = c.frames.last_mut().ok_or_else(|| format!("'{}' before the clip's first `frame MS`", words[0]))?;
@@ -626,7 +728,9 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         "view" => f.view = Some(arg(1)?.to_string()),
         "move" => {
             let (dx, dy) = xy(kv.get("by").ok_or("move: by=DX,DY is required")?)?;
-            f.ops.push(Op::Move { sel: sel(&bare, &kv, &["by", "fill"])?, dx, dy, fill: fill(kv.get("fill"))? });
+            let behind = bare.contains(&"behind");
+            let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
+            f.ops.push(Op::Move { sel: sel(&bare, &kv, &["by", "fill"])?, dx, dy, fill: fill(kv.get("fill"))?, behind });
         }
         "cut" => f.ops.push(Op::Cut { sel: sel(&bare, &kv, &["fill"])?, fill: fill(kv.get("fill"))? }),
         "turn" => {
@@ -787,6 +891,15 @@ fn item(s: &Sprite, words: &[&str]) -> Result<Item, String> {
             let (x, y) = pt(0)?;
             Item::Piece { name: nm, x, y, angle: n("angle", Some(0.0))? }
         }
+        "held" => {
+            known(&["angle"])?;
+            let nm = name()?;
+            if !s.bones.iter().any(|b| b.name == nm && b.angles > 0) {
+                return Err(format!("held: no bone '{}' with angles= (define it above its use)", nm));
+            }
+            let (x, y) = pt(0)?;
+            Item::Held { bone: nm, x, y, angle: n("angle", Some(0.0))? }
+        }
         "disc" => {
             known(&["r", "pad", "colours", "stops"])?;
             let (x, y) = pt(0)?;
@@ -877,6 +990,26 @@ pub fn clip_text(name: &str, frames: &[(f64, Frame)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_approved_angle_block_replaces_its_entry_and_frames_draw_it() {
+        let text = "sprite t 9x9\nregion s #808080\nrows\n.\n.\n.\n.\n4. s\n4. s\n4. s\n4. s\nend\n\
+            bone b chars=s pivot=4.5,4.5 angles=4\n\
+            angle b 90 at=1,4 a=#808080\naaa\nend\n\
+            clip c\nframe 100\n  pose b angle=90\nframe 100\n  pose b angle=100\nend\n";
+        let s = parse(text, &|_: &str| Err("none".to_string())).expect("parses");
+        let sh = &s.sheets[&0];
+        assert!(sh.approved[1] && !sh.approved[2]);
+        assert_eq!(sh.entries[1], vec![(1, 4, [128, 128, 128]), (2, 4, [128, 128, 128]), (3, 4, [128, 128, 128])]);
+        // Both frames take entry 1 (100 degrees is within 0.6 of a step of 90).
+        assert_eq!(s.clips[0].frames.iter().map(|f| f.snap.clone()).collect::<Vec<_>>(), vec![vec![(0, 1)], vec![(0, 1)]]);
+        let g = anim::pose(&s, &s.clips[0].frames[1], (0, 0, 0, 0)).expect("poses");
+        let row: String = g.cells[4 * 9..5 * 9].iter().map(|&c| if c == '.' { '.' } else { 'x' }).collect();
+        assert_eq!(row, ".xxx.....");
+        // An angle that is not one of the sheet's is refused.
+        let bad = text.replace("angle b 90", "angle b 80");
+        assert!(parse(&bad, &|_: &str| Err("none".to_string())).is_err());
+    }
 
     #[test]
     fn comments_keep_colours() {

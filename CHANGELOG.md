@@ -12,6 +12,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- `knight_motion.char`: the sword in `slash` and `run` comes from its angle sheet (16 angles,
+  all faithful: the blade keeps its 13 by 2 and its tones, the guard its 6); the run's sword is a
+  `held` item instead of a nearest-pixel `piece`; the slash's cape follows `behind` (only the cape
+  behind his back), so it no longer overwrites the blade; the file has `pass clean`. Its `slash`
+  and `run` frames and its Aseprite export are re-recorded (`idle` is unchanged).
+
 - `turn` rotates with cleanEdge by default (a port of torcado's cleanEdge, MIT, on region chars);
   `turn ... method=rotsprite` keeps the previous rotation. Measured on a 2-pixel blade and the
   knight's sword at 15 to 75 degrees, both keep the blade 2 wide; cleanEdge keeps cell counts
@@ -28,6 +34,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   and sword with the body. Its recorded frames and Aseprite export are re-recorded.
 
 ### Added
+
+- Angle sheets: `bone ... angles=N` draws a held item once per angle and every frame takes the
+  nearest entry (with hysteresis in clips), never a live turn. Straight items are redrawn from
+  their measured parts (pommel, grip, guard, blade, tip) with clean parallel lines and their tones
+  at rest; others are turned with cleanEdge on their colours. `angle BONE DEG at=X,Y KEY=COLOUR`
+  ... `end` approves (and hand-fixes) one entry; `doug sprite --angles BONE [--compare]` writes
+  the sheet as a picture or as `angle` blocks with each entry's fidelity; `held BONE X,Y angle=A`
+  draws an entry as an item. `doug check` measures every entry (blade length within 1, constant
+  width, whole guard, same colours, no loose pixel) and fails a frame where a later operation
+  cuts or changes the drawn entry.
+- `pass clean [perfect=1] [orphans=1] [notches=0]`: clean-up of the cells a free turn put on the
+  grid (pixel-perfect L-corners, lone cells, one-cell bites), before shading; never touches an
+  unturned drawing.
+- `move ... behind` and `follow ... behind`: moved cells land only on empty cells.
+- `doug sprite --clip ... --columns N [--bg #rrggbb]`: the PNG in rows of N frames on a background.
 
 - `doug lint FILE.char ... [--clips] [--json] [--strict] [--summary]`: artist quality checks on
   rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow shading,

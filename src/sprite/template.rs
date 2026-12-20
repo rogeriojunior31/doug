@@ -82,7 +82,7 @@ fn lines_ctx(lines: &[String]) -> Vec<(String, Ctx)> {
                 }
             }
             _ => match first_word(raw) {
-                "rows" | "view" | "pic" => {
+                "rows" | "view" | "pic" | "angle" => {
                     state = 1;
                     Ctx::Open
                 }

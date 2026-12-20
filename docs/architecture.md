@@ -25,6 +25,8 @@ module computes.
 | `sprite/style.rs` | The style passes: `shade`, `despeckle`, `lamp`, `lift-dark`, `glints`, `sparks`, `outline` |
 | `sprite/anim.rs` | Clips, selections, rig operations, tweens and easing, followers, smears, frame assembly |
 | `sprite/rotate.rs` | Pixel-art rotation of part of a region grid: cleanEdge (a port of torcado's shader, the default) or RotSprite (Scale2x up, nearest turn, sample down) |
+| `sprite/sheet.rs` | Angle sheets: a held item measured at rest (straight: its segments), redrawn or turned once per angle, hysteresis, fidelity (`measure`) |
+| `sprite/clean.rs` | Clean-up of turned cells on the region grid (pixel-perfect corners, lone cells, bites) |
 | `sprite/bones.rs` | The rig: bones, forward kinematics, two-bone IK (`solve`), where a drawn point lands (`place`) |
 | `sprite/lint.rs` | Artist quality rules on rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps, flat, tones, colours), clip rules (boil, pop, still, wrap), ramp checks in Oklab; their warn and fail levels |
 | `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
@@ -36,8 +38,8 @@ module computes.
 
 1. The file is expanded (template slots, `extends`, placed library parts) and parsed into a `Sprite`.
 2. The frame's drawing or view becomes a region grid, with its marks stroked over ink.
-3. The frame's bones are solved (`pose`, then `reach`) and drawn (`anim::apply_bones`), then its
-   operations pose the grid: `move`, `cut`, `set`, `turn` (with smears), followers, the whole-body
+3. The frame's bones are solved (`pose`, then `reach`) and drawn (`anim::apply_bones`; a bone with
+   an angle sheet takes its entry for the frame, the others are turned), then its operations pose the grid: `move`, `cut`, `set`, `turn` (with smears), followers, the whole-body
    shift and the floor.
 4. The style's passes turn the grid into colours, in the order the style file lists them.
 5. Drawn items and layers (`under`, `back`, `over`, `fx`) are added; `back` and `over` are
@@ -48,7 +50,8 @@ module computes.
 
 - `tools/doug/regress.sh`: unit tests and every recorded frame (see development.md).
 - `tools/doug/skill_check.sh`: runs the agent skill's commands as written.
-- `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones;
+- `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones, angle
+  sheets are faithful at every angle and drawn entries are not cut;
   `regress.sh` runs it on the examples.
 - `doug lint FILE.char`: artist quality checks with warn and fail levels; `regress.sh` reports
   them for the reference drawings.

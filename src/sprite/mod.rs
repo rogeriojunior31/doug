@@ -10,11 +10,13 @@
 
 pub mod anim;
 pub mod bones;
+pub mod clean;
 pub mod draw;
 pub mod format;
 pub mod grid;
 pub mod lint;
 pub mod rotate;
+pub mod sheet;
 pub mod style;
 pub mod template;
 
@@ -97,6 +99,12 @@ pub struct Sprite {
     /// Lint rules waived on purpose, with the reason (`lint allow RULE TARGET because ...`): (rule,
     /// target, reason).
     pub lint_allow: Vec<(String, String, String)>,
+    /// Angle sheets of the bones with `angles=N`, by bone index (built when the file is read).
+    pub sheets: HashMap<usize, sheet::Sheet>,
+    /// Approved `angle` blocks as read: (bone, degrees, cells), applied when the sheets are built.
+    pub angle_blocks: Vec<(String, f64, Vec<sheet::Px>)>,
+    /// The region char standing for each colour of a sheet's entries (a flat region each).
+    pub held_char: HashMap<Rgb, char>,
 }
 
 /// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with

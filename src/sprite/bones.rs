@@ -35,6 +35,9 @@ pub struct Bone {
     /// bones (`doug check`).
     pub visible: Option<f64>,
     pub method: Method,
+    /// An angle sheet of this many angles (0: none): the bone is drawn from it, snapped to the
+    /// nearest angle, never turned live (`sheet`).
+    pub angles: usize,
 }
 
 /// A bone's pose in one frame.
@@ -193,7 +196,7 @@ mod tests {
     use super::*;
 
     fn bone(name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)) -> Bone {
-        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge }
+        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0 }
     }
 
     /// A straight arm pointing right: shoulder at 0, elbow at 10, wrist at 20, hand tip at 25.

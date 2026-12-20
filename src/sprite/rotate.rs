@@ -54,7 +54,7 @@ pub fn rotate_with(cells: &[Cell], pivot: (f64, f64), angle: f64, method: Method
 }
 
 /// The number of quarter turns (0 to 3) when `angle` is a whole number of them.
-fn quarter(angle: f64) -> Option<i32> {
+pub fn quarter(angle: f64) -> Option<i32> {
     let a = angle.rem_euclid(360.0);
     let q = (a / 90.0).round();
     // Within a millionth of a degree: a solved pose at rest is exactly the drawing.

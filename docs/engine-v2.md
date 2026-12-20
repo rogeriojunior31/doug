@@ -221,7 +221,11 @@ the only place colour is decided.
    rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, outline
    gaps, flat parts, tones, colours; boil, pop, still and wrap in clips; ramps in Oklab), each with
    a count, its cells and warn and fail levels measured on the 112 reference drawings (all pass;
-   their numbers are in sprites.md, Lint).
+   their numbers are in sprites.md, Lint). Angle sheets for held items (`angles=N`): straight items
+   redrawn per angle from their measured parts with their tones at rest, others turned once with
+   cleanEdge; entries snapped with hysteresis, never turned live; approved `angle` blocks;
+   fidelity in `doug check` (the knight's sword: 16 of 16 and 32 of 32 angles faithful, against 8
+   of 15 and 16 of 31 turned live). `pass clean` for parts turned live.
 
 ## Open questions
 

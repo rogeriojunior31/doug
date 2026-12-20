@@ -59,6 +59,10 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut odd = false;
     let mut grid = false;
     let mut bones = false;
+    let mut angles: Option<String> = None;
+    let mut compare = false;
+    let mut columns: Option<usize> = None;
+    let mut bg: Option<crate::sprite::Rgb> = None;
     let mut scale = 1usize;
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut i = 0;
@@ -70,6 +74,10 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--grid" => grid = true,
             "--bones" => bones = true,
+            "--angles" => { angles = Some(val(i)?); i += 1; }
+            "--compare" => compare = true,
+            "--columns" => { columns = Some(val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--columns needs a whole number, at least 1")?); i += 1; }
+            "--bg" => { bg = Some(crate::sprite::hex(&val(i)?).ok_or("--bg is a colour #rrggbb")?); i += 1; }
             "--view" => { view = Some(val(i)?); i += 1; }
             "--clip" => { clip = Some(val(i)?); i += 1; }
             "--beside" => { beside_of = Some(val(i)?); i += 1; }
@@ -90,6 +98,9 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if beside_of.is_some() && clip.is_none() {
         return Err("--beside goes with --clip".to_string());
+    }
+    if let Some(bone) = angles {
+        return write(&out, angle_sheet_out(&s, &bone, compare, scale, out.ends_with(".txt"))?);
     }
     if grid {
         if clip.is_some() {
@@ -115,14 +126,19 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             let (fw, fh) = (frames[0].1.w * scale, frames[0].1.h * scale);
             let all: Vec<&crate::sprite::Frame> = frames.iter().map(|(_, f)| f).collect();
             let png = format!("{}.png", base);
-            write(&png, crate::io::frame_png(&crate::io::strip(&all, 0), scale))?;
+            // In one row, or in rows of `--columns` with a pixel between frames (on `--bg`).
+            let (sheet, cols, rows) = match columns {
+                Some(c) => (crate::io::tile(&all, c, 1, bg), c.min(frames.len()), (frames.len() + c - 1) / c),
+                None => (crate::io::tile(&all, frames.len(), 0, bg), frames.len(), 1),
+            };
+            write(&png, crate::io::frame_png(&sheet, scale))?;
             let ms: Vec<String> = frames.iter().map(|(ms, _)| ms.to_string()).collect();
             let name_only = png.rsplit(['/', '\\']).next().unwrap_or(&png).replace('"', "\\\"");
             write(
                 &format!("{}.json", base),
                 format!(
-                    "{{\"image\":\"{}\",\"frame_width\":{},\"frame_height\":{},\"columns\":{},\"rows\":1,\"frames\":{},\"durations_ms\":[{}]}}\n",
-                    name_only, fw, fh, frames.len(), frames.len(), ms.join(",")
+                    "{{\"image\":\"{}\",\"frame_width\":{},\"frame_height\":{},\"columns\":{},\"rows\":{},\"frames\":{},\"durations_ms\":[{}]}}\n",
+                    name_only, fw, fh, cols, rows, frames.len(), ms.join(",")
                 )
                 .into_bytes(),
             )?;
@@ -142,6 +158,74 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         crate::io::frame_png(&f, scale)
     };
     write(&out, bytes)
+}
+
+/// `--angles BONE`: the bone's angle sheet as `angle` blocks to paste into the .char (`.txt`), or
+/// as a picture (`.png`): 8 angles a row, with `--compare` each row of the sheet under the same
+/// angles turned live.
+fn angle_sheet_out(s: &crate::sprite::Sprite, bone: &str, compare: bool, scale: usize, text: bool) -> Result<Vec<u8>, String> {
+    use crate::sprite::sheet;
+    let k = s.bones.iter().position(|b| b.name == bone).ok_or_else(|| format!("no bone '{}'", bone))?;
+    let sh = s.sheets.get(&k).ok_or_else(|| format!("bone {} has no angles= (an angle sheet)", bone))?;
+    if text {
+        let mut t = format!("# The angle sheet of bone {}: {} angles. Paste an entry into the .char to approve it (and edit its
+# pixels); an approved entry replaces the generated one. Entry 0 is the drawing itself.
+", bone, sh.n);
+        if compare {
+            // The same checks on the item turned live with the bone's rotation (its colours kept).
+            let b = &s.bones[k];
+            for e in 1..sh.n {
+                let a = e as f64 * 360.0 / sh.n as f64;
+                let live = sheet::turned(&sh.rest, sh.pivot, a, b.method);
+                let p = sheet::measure(sh, &live, a).problems(sh.straight.is_some());
+                t.push_str(&format!("# turned live at {}: {}\n", a, if p.is_empty() { "faithful".to_string() } else { p.join(", ") }));
+            }
+        }
+        for e in 1..sh.n {
+            let a = e as f64 * 360.0 / sh.n as f64;
+            let cells = &sh.entries[e];
+            let mut cols: Vec<crate::sprite::Rgb> = cells.iter().map(|p| p.2).collect();
+            cols.sort();
+            cols.dedup();
+            let keys = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+            let key = |c: crate::sprite::Rgb| keys.chars().nth(cols.iter().position(|&d| d == c).unwrap_or(0)).unwrap_or('?');
+            let (x0, y0, x1, y1) = cells.iter().fold((i32::MAX, i32::MAX, i32::MIN, i32::MIN), |b, &(x, y, _)| (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y)));
+            let f = sheet::measure(sh, cells, a);
+            let pr = f.problems(sh.straight.is_some());
+            t.push_str(&format!("# {} degrees ({}): {}
+", a, if sh.approved[e] { "approved" } else { "generated" }, if pr.is_empty() { "faithful".to_string() } else { pr.join(", ") }));
+            let kv: Vec<String> = cols.iter().map(|&c| format!("{}={}", key(c), crate::sprite::hex_of(c))).collect();
+            t.push_str(&format!("angle {} {} at={},{} {}
+", bone, a, x0, y0, kv.join(" ")));
+            for y in y0..=y1 {
+                let row: String = (x0..=x1).map(|x| cells.iter().find(|p| p.0 == x && p.1 == y).map_or('.', |p| key(p.2))).collect();
+                t.push_str(&format!("    {}
+", row));
+            }
+            t.push_str("end
+");
+        }
+        return Ok(t.into_bytes());
+    }
+    let pics = crate::sprite::anim::angle_pictures(s, bone, compare)?;
+    let per = 8usize;
+    let (pw, ph) = (pics[0].2.w, pics[0].2.h);
+    let rows_of = if compare { 2 } else { 1 };
+    let cols = per.min(sh.n);
+    let groups = (sh.n + per - 1) / per;
+    let (w, h) = (cols * (pw + 1), groups * rows_of * (ph + 1));
+    let mut px = vec![None; w * h];
+    for (i, (_, sheet_row, f)) in pics.iter().enumerate() {
+        let e = if compare { i / 2 } else { i };
+        let r = (e / per) * rows_of + if compare && *sheet_row { 1 } else { 0 };
+        let c = e % per;
+        for y in 0..ph {
+            for x in 0..pw {
+                px[(r * (ph + 1) + y) * w + c * (pw + 1) + x] = f.px[y * pw + x];
+            }
+        }
+    }
+    Ok(crate::io::frame_png(&crate::sprite::Frame { w, h, px }, scale))
 }
 
 /// A drawing's region grid as a `rows` block, one char per pixel, to read and edit by hand: rows
@@ -382,6 +466,38 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
             println!("{} frame {}: {} shows {:.0}% of its cells (needs {:.0}%)", n, f, bone, share * 100.0, want * 100.0);
             bad += 1;
         }
+        // Held items drawn from a sheet show their entry cell for cell, but where covered.
+        for (f, bone, cells) in crate::sprite::anim::rigid(&s, n)? {
+            println!("{} frame {}: {} differs from its sheet entry in {} cells (cut or changed, not covered)", n, f, bone, cells);
+            bad += 1;
+        }
+    }
+    // Fidelity of every angle sheet: each angle against the item at rest.
+    let mut sheets: Vec<(&usize, &crate::sprite::sheet::Sheet)> = s.sheets.iter().collect();
+    sheets.sort_by_key(|p| *p.0);
+    for (k, sh) in sheets {
+        let name = &s.bones[*k].name;
+        let mut faithful = 0;
+        for e in 0..sh.n {
+            let a = e as f64 * 360.0 / sh.n as f64;
+            let f = crate::sprite::sheet::measure(sh, &sh.entries[e], a);
+            let p = f.problems(sh.straight.is_some());
+            if p.is_empty() {
+                faithful += 1;
+            } else {
+                println!("{} at {} degrees ({}): {}", name, a, if sh.approved[e] { "approved" } else { "generated" }, p.join(", "));
+                bad += 1;
+            }
+        }
+        let kind = match &sh.straight {
+            Some(st) => {
+                let blade = st.segments.iter().filter(|g| g.long()).max_by_key(|g| g.len());
+                format!("straight, redrawn: blade {} long, {} wide", blade.map_or(0, |b| b.len()), blade.map_or(0, |b| b.width()))
+            }
+            None => "turned with cleanEdge".to_string(),
+        };
+        let approved = sh.approved.iter().filter(|&&a| a).count();
+        println!("{}: angle sheet of {} ({}; {} approved): {} of {} angles faithful (length within 1, constant width, whole guard, same colours, no loose pixel)", file, name, kind, approved, faithful, sh.n);
     }
     if watched.is_empty() {
         println!("{}: no bone has visible=, nothing to check", file);

@@ -29,6 +29,9 @@ pub enum Pass {
     /// One pixel of ink around the ink. Selective: under or left of a shaded material whose
     /// darkest step is at least `soften` luma, the line is that darkest step instead.
     Outline { selective: bool, soften: f64 },
+    /// Clean-up of the cells a free turn put on the grid (`clean`): runs on the region grid when
+    /// a frame is posed, before the other passes, wherever the line stands.
+    Clean(super::clean::Opts),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -87,6 +90,7 @@ pub fn apply(s: &Sprite, g: &Grid, odd: bool) -> Frame {
             Pass::Glints { color } => glints(&mut l, color),
             Pass::Sparks { color } => sparks(&mut l, color, odd),
             Pass::Outline { selective, soften } => outline(&mut l, s.style.ink, selective, soften),
+            Pass::Clean(_) => {}
         }
     }
     Frame { w: g.w, h: g.h, px: l.col }

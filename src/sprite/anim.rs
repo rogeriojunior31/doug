@@ -53,8 +53,9 @@ pub enum Fill {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
-    /// Moves the selected cells by (dx, dy) whole pixels.
-    Move { sel: Sel, dx: i32, dy: i32, fill: Fill },
+    /// Moves the selected cells by (dx, dy) whole pixels; `behind`: they only land on empty cells
+    /// (or on the cells they left), passing behind the rest.
+    Move { sel: Sel, dx: i32, dy: i32, fill: Fill, behind: bool },
     /// Takes the selected cells away.
     Cut { sel: Sel, fill: Fill },
     /// Turns the selected cells into region char `to` (`.` empties them): a blink, a dropped part.
@@ -134,6 +135,8 @@ pub struct Follow {
     pub lag: usize,
     pub drag: f64,
     pub fill: Fill,
+    /// Its cells only land on empty cells (a cape behind a held weapon).
+    pub behind: bool,
 }
 
 /// One frame of a clip.
@@ -163,6 +166,9 @@ pub struct ClipFrame {
     /// once), eased by `ease`. `finish` expands it.
     pub tween: usize,
     pub ease: Ease,
+    /// The angle sheet entry each sheet bone takes this frame (bone, entry), settled by `finish`
+    /// with hysteresis; a bone not listed takes the entry nearest its angle.
+    pub snap: Vec<(usize, usize)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -218,7 +224,7 @@ pub(crate) fn matches(s: &Sprite, sel: &Sel, x: i32, y: i32, ch: char, depth: us
 }
 
 /// Moves (or with `by` None, takes away) the cells `pick` selects; each cell left behind is filled.
-fn shift_cells(g: &mut Grid, pick: impl Fn(i32, i32, char) -> bool, by: Option<(i32, i32)>, fill: &Fill) {
+fn shift_cells(g: &mut Grid, pick: impl Fn(i32, i32, char) -> bool, by: Option<(i32, i32)>, fill: &Fill, behind: bool) {
     let (w, h) = (g.w as i32, g.h as i32);
     let src = g.cells.clone();
     let mut hole = vec![false; src.len()];
@@ -247,7 +253,7 @@ fn shift_cells(g: &mut Grid, pick: impl Fn(i32, i32, char) -> bool, by: Option<(
     if let Some((dx, dy)) = by {
         for (x, y, ch) in taken {
             let (nx, ny) = (x + dx, y + dy);
-            if nx >= 0 && nx < w && ny >= 0 && ny < h {
+            if nx >= 0 && nx < w && ny >= 0 && ny < h && !(behind && src[(ny * w + nx) as usize] != EMPTY && !hole[(ny * w + nx) as usize]) {
                 g.cells[(ny * w + nx) as usize] = ch;
             }
         }
@@ -260,9 +266,17 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
     Ok(pose_tracked(s, f, room)?.0)
 }
 
-/// `pose`, with the bone that put each cell there (None: not put by a moved or unmoved bone) and
-/// the number of cells each bone owns in the frame's drawing.
-fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<(Grid, Vec<Option<(usize, char)>>, Vec<usize>), String> {
+/// What posing a frame tells about its bones: the bone (and char) that put each cell there, each
+/// bone's number of cells (its sheet entry's when drawn from one), and the cells each bone drawn
+/// from a sheet put (grid coordinates).
+pub struct Tracked {
+    pub who: Vec<Option<(usize, char)>>,
+    pub owned: Vec<usize>,
+    pub drawn: Vec<Vec<(i32, i32, char)>>,
+}
+
+/// `pose`, with what it tells about the bones (`Tracked`).
+fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<(Grid, Tracked), String> {
     let base = s.grid(f.view.as_deref())?;
     let (l, t, r, b) = room;
     let mut g = if room == (0, 0, 0, 0) {
@@ -280,11 +294,12 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
         }
         g
     };
-    let (who, owned) = apply_bones(s, &mut g, &f.ops, (l, t));
+    let mut turned = vec![false; g.cells.len()];
+    let tr = apply_bones(s, &mut g, &f.ops, &f.snap, (l, t), &mut turned);
     for op in &f.ops {
         match op {
-            Op::Move { sel, dx, dy, fill } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), Some((*dx, *dy)), fill),
-            Op::Cut { sel, fill } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), None, fill),
+            Op::Move { sel, dx, dy, fill, behind } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), Some((*dx, *dy)), fill, *behind),
+            Op::Cut { sel, fill } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), None, fill, false),
             Op::Set { sel, to } => {
                 let w = g.w as i32;
                 for i in 0..g.cells.len() {
@@ -303,20 +318,28 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
                         matches(s, sel, x - l, y - t, ch, 0).then_some((x, y, ch))
                     })
                     .collect();
-                shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), None, fill);
+                shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), None, fill, false);
                 let pivot = (about.0 + l as f64, about.1 + t as f64);
                 if let Some(sm) = smear {
                     smear_cells(&mut g, &cells, pivot, sm.from, *angle, sm.ch, sm.depth);
                 }
+                let free = rotate::quarter(*angle).is_none();
                 for (x, y, ch) in rotate::rotate_with(&cells, pivot, *angle, *method) {
                     if x >= 0 && y >= 0 && x < w && (y as usize) < g.h && !(*behind && g.cells[(y * w + x) as usize] != EMPTY) {
                         g.cells[(y * w + x) as usize] = ch;
+                        turned[(y * w + x) as usize] |= free;
                     }
                 }
             }
         }
     }
-    Ok((g, who, owned))
+    // The style's clean-up pass, on the cells free turns put there.
+    if let Some(o) = s.style.passes.iter().find_map(|p| if let style::Pass::Clean(o) = p { Some(*o) } else { None }) {
+        if turned.iter().any(|&t| t) {
+            super::clean::run(&mut g, &mut turned, o);
+        }
+    }
+    Ok((g, tr))
 }
 
 /// Held items that do not show: for every frame of the clip that poses bones, each bone with a
@@ -335,7 +358,8 @@ pub fn hidden(s: &Sprite, name: &str) -> Result<Vec<(usize, String, f64)>, Strin
         if asks(&f.ops).is_empty() {
             continue;
         }
-        let (g, who, owned) = pose_tracked(s, f, clip.room)?;
+        let (g, tr) = pose_tracked(s, f, clip.room)?;
+        let (who, owned) = (&tr.who, &tr.owned);
         for (k, b) in s.bones.iter().enumerate() {
             let Some(want) = b.visible else { continue };
             let shown = (0..g.cells.len())
@@ -365,6 +389,37 @@ pub fn asks(ops: &[Op]) -> Vec<Ask> {
         .collect()
 }
 
+/// Held items drawn from an angle sheet that a later operation changed: for every frame that poses
+/// bones, each sheet bone's entry must show cell for cell, except where something else covers it
+/// (hidden behind the body); an entry cell left empty or changed into its own bone's other char is
+/// a fault. Gives (frame index, bone name, faulty cells).
+pub fn rigid(s: &Sprite, name: &str) -> Result<Vec<(usize, String, usize)>, String> {
+    let clip = s.clips.iter().find(|c| c.name == name).ok_or_else(|| format!("{}: no clip '{}'", s.name, name))?;
+    let mut out = Vec::new();
+    for (i, f) in clip.frames.iter().enumerate() {
+        if asks(&f.ops).is_empty() {
+            continue;
+        }
+        let (g, tr) = pose_tracked(s, f, clip.room)?;
+        for (k, cells) in tr.drawn.iter().enumerate() {
+            let bad = cells
+                .iter()
+                .filter(|&&(x, y, ch)| {
+                    if x < 0 || y < 0 || x as usize >= g.w || y as usize >= g.h {
+                        return false;
+                    }
+                    let j = y as usize * g.w + x as usize;
+                    g.cells[j] != ch && (g.cells[j] == EMPTY || tr.who[j].map_or(false, |(o, _)| o == k))
+                })
+                .count();
+            if bad > 0 {
+                out.push((i, s.bones[k].name.clone(), bad));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The bone that owns each cell of the grid (the last bone, in file order, whose selection takes
 /// it), `room` (left, top) being the empty cells round the drawing.
 fn owners(s: &Sprite, g: &Grid, (l, t): (i32, i32)) -> Vec<Option<usize>> {
@@ -388,15 +443,17 @@ fn bone_offset(b: &Bone, p: &bones::Posed) -> (i32, i32) {
 /// moved to where its pivot landed, in file order (parents before children, so children are on
 /// top); a `behind` bone only lands on empty cells. Smears on `pose` and `reach` lines then fill
 /// the empty cells the bone swept since the frame before.
-/// Gives, per cell, the bone whose cell (and char) it holds, and each bone's number of cells.
-fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], (l, t): (i32, i32)) -> (Vec<Option<(usize, char)>>, Vec<usize>) {
+/// A bone with an angle sheet (`angles=`) is drawn from its entry for the frame (`snap`, else the
+/// entry nearest its angle) instead of turned; a free turn's cells are marked in `turned`.
+fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], snap: &[(usize, usize)], (l, t): (i32, i32), turned: &mut [bool]) -> Tracked {
     let asks = asks(ops);
     if s.bones.is_empty() || asks.is_empty() {
-        return (Vec::new(), Vec::new());
+        return Tracked { who: Vec::new(), owned: Vec::new(), drawn: vec![Vec::new(); s.bones.len()] };
     }
     let owner = owners(s, g, (l, t));
     let mut who: Vec<Option<(usize, char)>> = owner.iter().zip(&g.cells).map(|(o, &c)| o.map(|k| (k, c))).collect();
-    let owned: Vec<usize> = (0..s.bones.len()).map(|k| owner.iter().filter(|o| **o == Some(k)).count()).collect();
+    let mut owned: Vec<usize> = (0..s.bones.len()).map(|k| owner.iter().filter(|o| **o == Some(k)).count()).collect();
+    let mut drawn: Vec<Vec<(i32, i32, char)>> = vec![Vec::new(); s.bones.len()];
     let posed = bones::solve(&s.bones, &asks);
     let moved: Vec<bool> = s
         .bones
@@ -405,7 +462,7 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], (l, t): (i32, i32)) -> (Vec
         .map(|(b, p)| bones::norm(p.world).abs() > 1e-6 || bone_offset(b, p) != (0, 0))
         .collect();
     if !moved.iter().any(|&m| m) {
-        return (who, owned);
+        return Tracked { who, owned, drawn };
     }
     let (w, h) = (g.w as i32, g.h as i32);
     let src = g.cells.clone();
@@ -440,11 +497,28 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], (l, t): (i32, i32)) -> (Vec
         let (ox, oy) = bone_offset(b, &posed[k]);
         let pivot = (b.pivot.0 + l as f64, b.pivot.1 + t as f64);
         let behind = behind_now(k);
-        for (x, y, ch) in rotate::rotate_with(&own(k), pivot, posed[k].world, b.method) {
+        let (cells, free) = match s.sheets.get(&k) {
+            Some(sh) => {
+                let e = snap.iter().find(|p| p.0 == k).map_or_else(|| super::sheet::index(sh.n, posed[k].world), |p| p.1);
+                let cells: Vec<rotate::Cell> = if e == 0 {
+                    own(k)
+                } else {
+                    sh.entries[e].iter().filter_map(|&(x, y, c)| s.held_char.get(&c).map(|&ch| (x + l, y + t, ch))).collect()
+                };
+                owned[k] = cells.len();
+                (cells, false)
+            }
+            None => (rotate::rotate_with(&own(k), pivot, posed[k].world, b.method), rotate::quarter(posed[k].world).is_none()),
+        };
+        for (x, y, ch) in cells {
             let (x, y) = (x + ox, y + oy);
+            if s.sheets.contains_key(&k) {
+                drawn[k].push((x, y, ch));
+            }
             if x >= 0 && y >= 0 && x < w && y < h && !(behind && g.cells[(y * w + x) as usize] != EMPTY) {
                 g.cells[(y * w + x) as usize] = ch;
                 who[(y * w + x) as usize] = Some((k, ch));
+                turned[(y * w + x) as usize] = free;
             }
         }
     }
@@ -457,7 +531,7 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], (l, t): (i32, i32)) -> (Vec
             smear_cells(g, &cells, pivot, sm.from, posed[*bone].world, sm.ch, sm.depth);
         }
     }
-    (who, owned)
+    Tracked { who, owned, drawn }
 }
 
 /// Fills the empty cells a part swept turning from `from` to `to` degrees about `pivot` with `ch`:
@@ -632,6 +706,16 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             clip.frames.push(tween(prev, k, k.ease.at(j as f64 / steps as f64), rig));
         }
     }
+    // Sheet bones: the entry each frame takes, kept until the angle is past 0.6 of a step.
+    for (k, b) in rig.iter().enumerate() {
+        if b.angles == 0 {
+            continue;
+        }
+        let angles: Vec<f64> = clip.frames.iter().map(|f| bones::solve(rig, &asks(&f.ops))[k].world).collect();
+        for (f, e) in clip.frames.iter_mut().zip(super::sheet::hold(b.angles, &angles)) {
+            f.snap.push((k, e));
+        }
+    }
     // Smears turn from the same turn's angle in the frame before (the last one's in a loop), or
     // from the drawing; a bone's from its world angle in the frame before.
     let n = clip.frames.len();
@@ -673,7 +757,7 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
                 dy -= parent[i].1 as i32;
             }
             if (dx, dy) != (0, 0) {
-                f.ops.push(Op::Move { sel: fo.sel.clone(), dx, dy, fill: fo.fill.clone() });
+                f.ops.push(Op::Move { sel: fo.sel.clone(), dx, dy, fill: fo.fill.clone(), behind: fo.behind });
             }
         }
     }
@@ -810,6 +894,46 @@ fn pieces(s: &Sprite) -> Result<HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64
     Ok(out)
 }
 
+/// A bone's angle sheet as pictures, one per angle, each outlined in the style's ink: with
+/// `compare`, each angle twice, first turned live (the bone's rotation method on its region chars,
+/// shaded by the style, as a bone without a sheet is drawn), then the sheet's entry. Each picture
+/// is cut to the box of every angle's cells, with a pixel round it.
+pub fn angle_pictures(s: &Sprite, bone: &str, compare: bool) -> Result<Vec<(f64, bool, Frame)>, String> {
+    let k = s.bones.iter().position(|b| b.name == bone).ok_or_else(|| format!("no bone '{}'", bone))?;
+    let sh = s.sheets.get(&k).ok_or_else(|| format!("bone {} has no angles=", bone))?;
+    let b = &s.bones[k];
+    let g0 = s.grid(None)?;
+    let w = g0.w as i32;
+    let owner = owners(s, &g0, (0, 0));
+    let own: Vec<rotate::Cell> = (0..g0.cells.len()).filter(|&i| owner[i] == Some(k)).map(|i| (i as i32 % w, i as i32 / w, g0.cells[i])).collect();
+    let mut sets: Vec<(f64, bool, Vec<rotate::Cell>)> = Vec::new();
+    for e in 0..sh.n {
+        let a = e as f64 * 360.0 / sh.n as f64;
+        if compare {
+            sets.push((a, false, rotate::rotate_with(&own, b.pivot, a, b.method)));
+        }
+        let cells = if e == 0 { own.clone() } else { sh.entries[e].iter().filter_map(|&(x, y, c)| s.held_char.get(&c).map(|&ch| (x, y, ch))).collect() };
+        sets.push((a, true, cells));
+    }
+    let all = sets.iter().flat_map(|s| s.2.iter());
+    let (x0, y0, x1, y1) = all.fold((i32::MAX, i32::MAX, i32::MIN, i32::MIN), |b, &(x, y, _)| (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y)));
+    let (gw, gh) = ((x1 - x0 + 3) as usize, (y1 - y0 + 3) as usize);
+    let mut out = Vec::new();
+    for (a, sheet, cells) in sets {
+        let mut g = Grid::empty(gw, gh);
+        for (x, y, ch) in cells {
+            g.cells[(y - y0 + 1) as usize * gw + (x - x0 + 1) as usize] = ch;
+        }
+        out.push((a, sheet, style::apply(s, &g, false)));
+    }
+    Ok(out)
+}
+
+/// Each sheet bone's entries and pivot, by bone name, for `held` items.
+fn held(s: &Sprite) -> HashMap<String, (Vec<Vec<(i32, i32, Rgb)>>, (f64, f64))> {
+    s.sheets.iter().map(|(&k, sh)| (s.bones[k].name.clone(), (sh.entries.clone(), sh.pivot))).collect()
+}
+
 /// Every frame of a clip, with its duration in ms.
 pub fn render_clip(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
     render_clip_with(s, name, false)
@@ -819,7 +943,8 @@ pub fn render_clip(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> 
 pub fn render_bones(s: &Sprite, view: Option<&str>) -> Result<Frame, String> {
     let clip = Clip { frames: vec![ClipFrame { view: view.map(|v| v.to_string()), ..ClipFrame::default() }], ..Clip::default() };
     let pieces = pieces(s)?;
-    let lib = Library { pics: &s.pics, pieces: &pieces };
+    let held = held(s);
+    let lib = Library { pics: &s.pics, pieces: &pieces, held: &held };
     render_frame(s, s, &clip, &clip.frames[0], false, &lib, true)
 }
 
@@ -830,7 +955,8 @@ pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64,
         format!("{}: no clip '{}' (has: {})", s.name, name, names.join(", "))
     })?;
     let pieces = pieces(s)?;
-    let lib = Library { pics: &s.pics, pieces: &pieces };
+    let held = held(s);
+    let lib = Library { pics: &s.pics, pieces: &pieces, held: &held };
     // With room round the drawing, the style's own points (lamp, glints, sparks) move with it.
     let (l, t, _, _) = clip.room;
     let roomy;
@@ -1003,7 +1129,7 @@ mod tests {
     #[test]
     fn a_moved_head_leaves_the_neck_below() {
         let mut g = grid(&[".h.", ".h.", ".b."]);
-        shift_cells(&mut g, |_, _, c| c == 'h', Some((0, -1)), &Fill::Below);
+        shift_cells(&mut g, |_, _, c| c == 'h', Some((0, -1)), &Fill::Below, false);
         // The lower head cell is filled from below; the upper one falls off the top.
         assert_eq!(text(&g), ".h./.b./.b.");
     }
@@ -1011,10 +1137,10 @@ mod tests {
     #[test]
     fn a_cut_part_closes_from_the_side() {
         let mut g = grid(&["asb", "asb"]);
-        shift_cells(&mut g, |_, _, c| c == 's', None, &Fill::Side);
+        shift_cells(&mut g, |_, _, c| c == 's', None, &Fill::Side, false);
         assert_eq!(text(&g), "aab/aab");
         let mut g = grid(&["asb"]);
-        shift_cells(&mut g, |_, _, c| c == 's', None, &Fill::None);
+        shift_cells(&mut g, |_, _, c| c == 's', None, &Fill::None, false);
         assert_eq!(text(&g), "a.b");
     }
 
@@ -1051,7 +1177,7 @@ mod tests {
 
     #[test]
     fn a_tween_ends_exactly_on_its_key() {
-        let a = ClipFrame { ms: 100.0, ops: vec![turn(-30.0), Op::Move { sel: Sel::default(), dx: 0, dy: 0, fill: Fill::None }], shift: (0, 0), ..ClipFrame::default() };
+        let a = ClipFrame { ms: 100.0, ops: vec![turn(-30.0), Op::Move { sel: Sel::default(), dx: 0, dy: 0, fill: Fill::None, behind: false }], shift: (0, 0), ..ClipFrame::default() };
         let b = ClipFrame { ms: 50.0, ops: vec![turn(150.0)], shift: (3, -2), tween: 4, ease: Ease::In, ..ClipFrame::default() };
         let mut clip = Clip { frames: vec![a, b.clone()], ..Clip::default() };
         finish(&mut clip, &[]);
@@ -1087,10 +1213,10 @@ mod tests {
     fn a_body_follower_trails_the_shift() {
         let f = |dx: i32| ClipFrame { ms: 100.0, shift: (dx, 0), ..ClipFrame::default() };
         let cape = Sel { chars: Some("c".into()), ..Sel::default() };
-        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None }], ..Clip::default() };
+        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false }], ..Clip::default() };
         finish(&mut clip, &[]);
         // Frame 1: the body jumped 2 right, the cape still where the body was.
-        assert_eq!(clip.frames[1].ops, vec![Op::Move { sel: cape, dx: -2, dy: 0, fill: Fill::None }]);
+        assert_eq!(clip.frames[1].ops, vec![Op::Move { sel: cape, dx: -2, dy: 0, fill: Fill::None, behind: false }]);
         assert!(clip.frames[0].ops.is_empty() && clip.frames[2].ops.is_empty());
     }
 

@@ -43,7 +43,8 @@ On Windows, run `regress.sh` in Git Bash.
    against the app sheets cut down to what Doug makes.
 6. **Held items:** `doug check` on `examples/rig/rigman.char`, `examples/vults/knight_motion.char`
    and the skill's `imp.char`: in every frame that poses bones, each bone with `visible=F` (a held
-   weapon) shows at least that share of its cells.
+   weapon) shows at least that share of its cells; every angle of an angle sheet is faithful to
+   the item at rest, and no frame cuts or changes the entry it draws.
 7. **Lint:** `doug lint --summary` on the 30 warriors (their 112 drawings): the spread of every
    artist quality rule is printed as a report, and the run fails if a hand-made drawing passes a
    rule's fail level (the levels must let hand-made art pass; see sprites.md, Lint).

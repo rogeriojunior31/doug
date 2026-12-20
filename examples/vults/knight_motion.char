@@ -4,7 +4,8 @@
 #   slash: from rest, the sword wrenched up from the ground and swung behind the head (held a beat),
 #          brought over and down in front with a smear, driven toward the ground, then planted again,
 #          so it starts and ends on the idle pose.
-#   run:   the app's run with the sword swinging with the stride and the cape trailing.
+#   run:   the app's run with the sword swinging with the stride and the cape trailing; the sword is
+#          drawn from its angle sheet (`held`), as in the slash.
 extends knight.char
 clear clips
 
@@ -14,6 +15,11 @@ region Z smear
 group chest rows=11-22 not=hvykcwsgq
 group cape chars=cw rows=11-26
 group sword chars=sgq rows=16-35 cols=12-17
+# The cape behind his back only (the cloak showing between his legs stays put, so it never moves
+# over the sword planted in front of them).
+# Clean-up of the arms turned live (a doubled corner, a bite, a lone cell), before shading.
+pass clean
+group capeback chars=cw rows=11-26 cols=0-7
 
 clip idle canvas=36x44 at=2,8 floor loop
 follow head to=chest lag=1 fill=below
@@ -39,12 +45,12 @@ bone chest chest pivot=15,22
 bone head head pivot=14,11 parent=chest fill=below
 bone rarm chars=m rows=17-18 cols=18-20 pivot=19.5,16.5 parent=chest tip=20,19.5 fill=a
 bone rfore chars=m rows=19 cols=16-19 pivot=20,19.5 parent=rarm tip=15,18.5 fill=a
-bone sword sword pivot=15,18.5 parent=rfore steady fill=side visible=0.6
+bone sword sword pivot=15,18.5 parent=rfore steady fill=side visible=0.6 angles=16
 bone larm chars=M pivot=8,16.5 parent=chest tip=8.5,19.5 fill=a
 bone lfore chars=m rows=19 cols=9-13 pivot=8.5,19.5 parent=larm tip=15,18.5 fill=a
 
 clip slash canvas=72x48 at=10,10 room=10,10,20,2 floor loop
-follow cape to=body lag=1 fill=below
+follow capeback to=body lag=1 fill=below behind
 frame 400
   pose sword angle=0
 frame 90 tween=3 ease=out
@@ -111,7 +117,7 @@ frame 110
   over line 18,18 22,16 plateS:3 beside=plateS:1
   over line 20,14 18,18 plateS:0 offset=2
   over line 18,18 22,16 plateS:0 offset=2
-  over piece weapon 22,16 angle=-42
+  over held sword 22,15.5 angle=228
   over pic fist-iron 20,14
   fx line -1,14 3,14 #55545f every=2
   fx line 0,22 3,22 #55545f every=2
@@ -130,7 +136,7 @@ frame 90
   over line 18,19 22,17 plateS:3 beside=plateS:1
   over line 20,15 18,19 plateS:0 offset=2
   over line 18,19 22,17 plateS:0 offset=2
-  over piece weapon 22,17 angle=-58
+  over held sword 22,16.5 angle=212
   over pic fist-iron 20,15
   fx puff 4,34 r=2 #55545f inner=#7c7b86
 frame 110
@@ -149,7 +155,7 @@ frame 110
   over line 18,18 22,16 plateS:3 beside=plateS:1
   over line 20,14 18,18 plateS:0 offset=2
   over line 18,18 22,16 plateS:0 offset=2
-  over piece weapon 22,16 angle=-70
+  over held sword 22,15.5 angle=200
   over pic fist-iron 20,14
   fx line -1,14 3,14 #55545f every=2
   fx line 0,22 3,22 #55545f every=2
@@ -168,7 +174,7 @@ frame 90
   over line 18,19 22,17 plateS:3 beside=plateS:1
   over line 20,15 18,19 plateS:0 offset=2
   over line 18,19 22,17 plateS:0 offset=2
-  over piece weapon 22,17 angle=-56
+  over held sword 22,16.5 angle=214
   over pic fist-iron 20,15
   fx puff 20,34 r=2 #55545f inner=#7c7b86
 end

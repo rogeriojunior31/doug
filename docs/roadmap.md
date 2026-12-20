@@ -30,9 +30,16 @@
     - [x] `doug lint`: orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps,
       flat, tones, colours; boil, pop, still, wrap in clips; ramps in Oklab. Levels from the 112
       reference drawings.
+    - [x] Angle sheets (`angles=N`, `angle` blocks, `held`, `--angles`), fidelity in `doug check`,
+      `pass clean`; the knight's slash and run use his sword's sheet.
   - [ ] Lint does not yet check pixelcore's head size (7x7 at least), a figure's contrast with the
     background, the black-fill silhouette at 1x, an eye's jump between frames or a prop appearing;
     nor animation cadence (alternating holds of n and n+1 frames).
+  - [ ] Angle sheets redraw straight items drawn along a pixel axis; a weapon drawn at a slant,
+    or curved (an axe head, a scythe), is turned with cleanEdge and wants approved `angle` blocks.
+    `turn` operations and `piece` items (the converted warriors) do not use sheets.
+  - [ ] Sheet entries are flat colours: the body's lamp and `lift-dark` do not reach them, and the
+    selective outline is plain ink round them.
   - [ ] Bones turn whole cells: 1-pixel limbs (the knight's arms) read as thin lines at an angle;
     a per-angle redrawn part (or a sub-pixel pass) would help.
   - [ ] IK is two bones; no constraint on joint angles (an elbow can bend backwards if `bend=`

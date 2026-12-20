@@ -33,6 +33,27 @@ pub fn strip(frames: &[&Frame], gap: usize) -> Frame {
     out
 }
 
+/// Frames in rows of `cols`, `gap` empty pixels between them, on `bg` when given (all frames share
+/// a size).
+pub fn tile(frames: &[&Frame], cols: usize, gap: usize, bg: Option<Rgb>) -> Frame {
+    let (fw, fh) = (frames[0].w, frames[0].h);
+    let cols = cols.max(1).min(frames.len());
+    let rows = (frames.len() + cols - 1) / cols;
+    let (w, h) = (cols * fw + (cols - 1) * gap, rows * fh + (rows - 1) * gap);
+    let mut out = Frame { w, h, px: vec![bg; w * h] };
+    for (k, f) in frames.iter().enumerate() {
+        let (ox, oy) = ((k % cols) * (fw + gap), (k / cols) * (fh + gap));
+        for y in 0..fh.min(f.h) {
+            for x in 0..fw.min(f.w) {
+                if let Some(c) = f.px[y * f.w + x] {
+                    out.px[(oy + y) * w + ox + x] = Some(c);
+                }
+            }
+        }
+    }
+    out
+}
+
 // ---- PNG ----
 
 fn crc32(data: &[u8]) -> u32 {

@@ -166,6 +166,8 @@ cd "$DOUG_REPO" && cargo build --release && cargo test --release && bash tools/d
 - **A weapon turned about the chest vanishes into the body.** Make it a bone, child of the hand,
   with `visible=0.6`; move the hand with `reach` so the blade sticks out past the shoulder or over
   the head; `doug check` lists frames that hide it.
+- **A weapon turned live is not quite the same weapon at each angle.** Give its bone `angles=16`:
+  it is drawn from an angle sheet, faithful at every angle ([quality.md](reference/quality.md)).
 - **Only moves, turns, bones and the shift are tweened.** `dissolve`, `recolor` and items hold for a key's
   in-betweens: write one frame per step for a dissolve.
 - **A follower must not be in its parent's selection** (`group chest ... not=` or `cols=` to keep

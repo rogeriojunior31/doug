@@ -45,3 +45,50 @@ highest between the ends. These are warnings: a ramp that breaks the hue rule on
 
 **Done when** `doug lint` exits 0 on the drawings, and for new art every clip frame too
 (`doug lint FILE.char --clips`).
+
+## Held weapons: the angle sheet
+
+A weapon turned live every frame is never quite the same weapon: each angle resamples it, the
+style re-shades it (its light edge wanders) and in-betweens land on free angles. Give its bone
+`angles=16` (or 32): Doug draws it once per angle and every frame takes the nearest entry, with
+hysteresis, never a live turn. A straight weapon (blade, shaft: drawn along a pixel axis) is
+redrawn from its measured parts with clean pixel lines, constant width and its own tones; any
+other is turned with cleanEdge on its colours.
+
+```text
+bone sword sword pivot=15,18.5 parent=rfore steady fill=side visible=0.6 angles=16
+```
+
+Look at the sheet, and check it:
+
+```sh
+doug sprite "$DOUG_REPO/examples/vults/knight_motion.char" --angles sword --compare -o sword_angles.png --scale 6
+doug sprite "$DOUG_REPO/examples/vults/knight_motion.char" --angles sword -o sword_angles.txt
+doug check "$DOUG_REPO/examples/vults/knight_motion.char"
+```
+
+The PNG shows each angle turned live above the sheet's entry. The text has one `angle` block per
+entry with its fidelity (blade length within 1, constant width, whole guard, same colours, no
+loose pixel). When an angle reads wrong, paste its block into the `.char`, fix the pixels, and it
+replaces the generated one; `doug check` measures approved entries too, and fails a frame where a
+later operation cuts or changes the drawn entry (a cape `follow` should be `behind`). A weapon
+drawn as an item (over a fist) is `over held BONE X,Y angle=A`, from the same sheet.
+
+## Clean-up after turning
+
+Parts turned live (limbs, a `turn`) can leave the habits rotation causes. `pass clean` (in the
+`.char` or the style) runs on the cells a free turn put there, before shading, so the outline is
+drawn again round them: `perfect` takes out an L-corner of a 1-pixel line, `orphans` a cell
+cut off from its char; `notches=1` also fills one-cell bites (off by default: it fills a star's
+points too). It never touches an unturned drawing.
+
+## The artist's workflow
+
+1. Key poses first: draw or pose the extremes (contact, anticipation, impact) and look at each at
+   1x and at scale 6.
+2. In-betweens with tweens and easing; secondary motion with followers (`follow ... behind` for a
+   cape behind a weapon).
+3. Weapon from the angle sheet; fix any angle that reads wrong as an approved `angle` block.
+4. `doug lint FILE.char --clips` and `doug check FILE.char`: fix what they list, by hand in the
+   rows or with a frame's `set`, until both pass.
+5. Look again: tile every frame (`--columns 8 --bg #1c1a20 --scale 6`) and read it like an artist.

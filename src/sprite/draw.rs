@@ -32,6 +32,9 @@ pub enum Item {
     /// A piece of the sprite's own drawing (`piece` lines), its pivot at (x, y), turned to point at
     /// `angle` degrees (0 is right, 90 down).
     Piece { name: String, x: f64, y: f64, angle: f64 },
+    /// A bone's angle sheet entry nearest `angle` (the bone's angle on screen: 0 as drawn), its
+    /// pivot at (x, y): a held item drawn as the bone draws it.
+    Held { bone: String, x: f64, y: f64, angle: f64 },
     /// A filled disc in rings of colour: `colours[k]` where the distance from the centre over
     /// `r + pad` has passed `k` of the `stops`.
     Disc { x: f64, y: f64, r: f64, pad: f64, colours: Vec<Rgb>, stops: Vec<f64> },
@@ -145,6 +148,8 @@ pub struct Library<'a> {
     pub pics: &'a std::collections::HashMap<String, super::Pic>,
     /// Each piece's pixels (x, y, colour) in the drawing, its pivot and the angle it points at.
     pub pieces: &'a std::collections::HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64), f64)>,
+    /// Each sheet bone's entries (cells in the drawing, as if at rest) and its pivot.
+    pub held: &'a std::collections::HashMap<String, (Vec<Vec<(i32, i32, Rgb)>>, (f64, f64))>,
 }
 
 /// Draws items in order; returns the pixels they inked (for an outline).
@@ -219,6 +224,15 @@ pub fn draw(cv: &mut Canvas, items: &[Item], shift: (i32, i32), odd: bool, lib: 
                 if let Some((cells, pivot, at)) = lib.pieces.get(name) {
                     for (px, py, c) in turned(cells, *pivot, *at, *x, *y, *angle) {
                         put(cv, px as f64, py as f64, c);
+                    }
+                }
+            }
+            Item::Held { bone, x, y, angle } => {
+                if let Some((entries, pivot)) = lib.held.get(bone) {
+                    let e = &entries[super::sheet::index(entries.len(), *angle)];
+                    let (ox, oy) = (js_round(x - pivot.0), js_round(y - pivot.1));
+                    for &(px, py, c) in e {
+                        put(cv, px as f64 + ox, py as f64 + oy, c);
                     }
                 }
             }

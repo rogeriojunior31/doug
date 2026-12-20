@@ -44,6 +44,8 @@ doug sprite examples/vults/pyromancer.char -o odd.png --odd        # the odd fra
 doug sprite examples/vults/knight.char -o knight.txt               # pixel text, to compare
 doug sprite examples/vults/knight.char --grid -o knight.grid.txt    # the region grid, to edit
 doug sprite examples/rig/rigman.char --bones -o rig.png --scale 8   # the bones over the drawing
+doug sprite examples/vults/knight_motion.char --angles sword --compare -o sword.png --scale 8
+    # a held weapon's angle sheet (under each angle turned live); -o sword.txt: angle blocks to paste
 doug check examples/vults/knight_motion.char                        # held items show in every frame
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
@@ -83,7 +85,8 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `rows` ... `end` | The drawing, one row per line, tokens separated by spaces: a run is a count then a char (`8. 5h k 2y k 7v` is 8 empty, 5 `h`, `k`, 2 `y`, `k`, 7 `v`); any other token is its chars, one per pixel (`..hhk`). A row shorter than the width is padded with empty cells, a longer one cut |
 | `view NAME` ... `end` | Another drawing of the same character |
 | `group NAME SEL` | A named selection of cells clips move (`group head chars=hvyk rows=0-10`) |
-| `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones |
+| `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones. `angles=N`: drawn from an angle sheet (see Angle sheets) |
+| `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C]` | Part of the drawing a frame can place again, turned (a held weapon), see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
@@ -145,7 +148,7 @@ of group `head` that are also in rows 0 to 4.
 |---|---|
 | `frame MS [tween=N] [ease=E]` | Starts a frame shown for `MS` milliseconds; the lines after it belong to it. With `tween=N` it is a **key**: see Keyframes |
 | `view NAME` | Starts from another drawing (a profile, a pose without the weapon) |
-| `move SEL by=DX,DY [fill=F]` | Moves the cells by whole pixels; cells moved off the grid are lost |
+| `move SEL by=DX,DY [fill=F] [behind]` | Moves the cells by whole pixels; cells moved off the grid are lost. `behind`: they land only on empty cells (and their own holes) |
 | `cut SEL [fill=F]` | Takes the cells away (a weapon put down, the body closing over it with `fill=side`) |
 | `set SEL to=C` | Turns the cells into region char `C`, `to=.` empties them (a blink, a dropped arm) |
 | `turn SEL about=X,Y angle=A [fill=F] [behind] [smear=C] [depth=D] [method=M]` | Turns the cells `A` degrees (clockwise) about the point `X,Y`, with a pixel-art rotation (see Turning; `method=cleanedge`, the default, or `rotsprite`). `behind`: the turned cells only land on empty cells, so the part passes behind the body. `smear=C`: the arc the part swept since the previous frame is filled with region char `C` (see Smears) |
@@ -164,7 +167,7 @@ Clip lines outside any frame:
 
 | Line | Does |
 |---|---|
-| `follow SEL to=GROUP\|body [lag=N] [drag=D] [fill=F]` | Secondary motion: the cells move as the parent moved `lag` frames earlier (default 1), see Followers |
+| `follow SEL to=GROUP\|body [lag=N] [drag=D] [fill=F] [behind]` | Secondary motion: the cells move as the parent moved `lag` frames earlier (default 1), see Followers; `behind`: they pass behind what is there (a cape behind a held sword) |
 
 Operations run in the order written. `F`, what a moved or cut cell leaves behind: `none` (empty,
 the default), `below` (the cell below, else left, else right: a head lifted off its neck), `side`
@@ -273,6 +276,47 @@ canvas), and fail when there is one. `regress.sh` runs it on the examples. Keep 
 of the silhouette: move the hands (with `reach`) so the blade sticks out past the shoulder or over
 the head, rather than turning it about a point in the chest.
 
+### Angle sheets
+
+A held item turned live every frame drifts: each angle resamples it, the style re-shades it by its
+new box (the blade's light edge moves), and in-betweens land on free angles, so the same sword
+differs from frame to frame. `angles=N` (16 or 32; 4 to 64) on its bone makes Doug draw the item
+once at each of N angles (k * 360 / N degrees) and every frame takes an entry, never a live turn:
+
+- The item at rest is styled once (the main drawing as the style shades it) and every entry is
+  made of those colours, so a turned blade keeps its tones and no new colour appears.
+- A **straight** item (its axis, pivot to tip, within 12 degrees of a pixel axis; every slice
+  across it one run) is **redrawn** from its measured parts: its slices group into segments of one
+  width (pommel, grip, guard, blade, tip). One 8-connected line runs along the axis; each long
+  segment's lanes are that line moved one pixel per lane along its minor axis (so lanes are
+  parallel, touching and the width constant, with no doubled corner); a wide segment (the guard)
+  is a line across through the axis pixel at its slice, centred on the blade. Each pixel takes the
+  colour its slice and lane had at rest.
+- Any other item is turned with cleanEdge on its colours (each colour a symbol, so none is new).
+- Entry 0 is the drawing itself (its region chars, shaded with the body as at rest).
+- In a clip, the entry changes only when the bone's angle is more than 0.6 of a step from the
+  entry it has (hysteresis, as pixelcore holds a prop's angle), so an angle wavering between two
+  steps does not flicker between entries. Outside clips, and for `held` items, the nearest entry.
+- The entries are flat colours to the style: the body's outline is drawn round them, nothing
+  re-shades them.
+
+`doug sprite FILE.char --angles BONE -o OUT.txt` writes every entry as an `angle` block with its
+fidelity (below); paste one into the `.char` (above or below the clips), edit its pixels, and it
+replaces the generated entry: the artist's fix of one angle. `-o OUT.png` draws the sheet, 8 angles
+a row (`--compare`: each row under the same angles turned live, and in the text the live turn's
+fidelity too). `held BONE X,Y angle=A` draws an entry as an item (a sword in a fist drawn with
+items).
+
+`doug check` measures every entry against the item at rest: the blade (its longest long segment)
+within 1 of its length, its width across constant and equal to the drawn width, the guard (its
+widest wide segment) one piece within 1 of its span, every colour kept and none added, no loose
+pixel, one piece; and in every clip frame that poses bones, the entry shows cell for cell except
+where something covers it (a later `move` that cuts or changes it is a fault). The knight's sword
+(`knight_motion.char`, blade 13 by 2, guard 6, grip 3, pommel 2): all 16 entries faithful, and all
+32 at `angles=32`; turned live with cleanEdge (its colours kept), 8 of the 15 free angles at 16 and
+16 of 31 at 32 are faithful: the others have a blade 2 to 3 wide; and turned live the style
+re-shades it, so its tones drift (`out/v2/m9/sword_angles.png`: top rows live, bottom rows sheet).
+
 `examples/rig/rigman.char` is a small swordsman drawn with one region char per limb (upper arm,
 forearm, hand, thigh, shin, foot, torso, head, sword) and rigged this way, with `idle`, `walk`
 (the feet put on the ground by `reach`) and `slash` clips using bones only.
@@ -331,6 +375,7 @@ rounds to (halves up). Items that flicker use the frame's parity (odd frames).
 | `strip X0,Y0 X1,Y1 width=W lanes=C,C,... [lanes2=...]` | A band W pixels wide, coloured lane by lane across it (dark edge, lit edge); `lanes2` colours the half nearer the end. A lane `A/B` is a checker: `A` where x + y is odd, `B` where even (a chain) |
 | `pic NAME X,Y` | A `pic`, its top-left at (X, Y) |
 | `piece NAME X,Y [angle=A]` | A `piece`, its pivot at (X, Y), pointing at `A` degrees (0 right, 90 down) |
+| `held BONE X,Y [angle=A]` | The entry of a bone's angle sheet nearest `A` (the bone's angle on screen: 0 as drawn, clockwise), its pivot at (X, Y): a held weapon drawn exactly as the bone draws it |
 | `disc X,Y r=R colours=C,C,... [stops=S,S,...] [pad=P]` | A filled disc in rings: the distance from the centre over `R + P` picks the colour by how many stops it passes |
 | `arc X,Y r=R from=A0 to=A1 COLOUR [width=N] [inner=COLOUR]` | An arc thickening toward its end up to N pixels inward, the inner pixels in `inner` (a weapon's smear) |
 | `ring X,Y r=R or r=RX,RY COLOUR [dotted]` | An ellipse; `dotted` drops every third point, shifting on odd frames |
@@ -350,8 +395,9 @@ points as drawn; `fill=X,Y0-Y1,C` adds the cells at column X, rows Y0 to Y1, tha
 ### Clip output
 
 `--clip NAME -o OUT` writes `OUT.txt` (pixel text, one block per frame: `frame I ms=MS` and the
-frame's pixel text), `OUT.png` (all frames in one row) with `OUT.json` (frame size, count and each
-frame's duration in ms) and `OUT.gif` (each frame its exact colours and its own duration, rounded
+frame's pixel text), `OUT.png` (all frames in one row; with `--columns N` in rows of N with a pixel
+between frames, and `--bg #rrggbb` puts them on a background) with `OUT.json` (frame size, columns,
+rows, count and each frame's duration in ms) and `OUT.gif` (each frame its exact colours and its own duration, rounded
 to hundredths of a second, empty pixels transparent). Ending `OUT` in `.txt`, `.png` or `.gif`
 writes only that one. `--scale N` enlarges the PNG and the GIF.
 
@@ -544,6 +590,7 @@ regions their ramp's step 1.
 | `glints` | `color=#f6f8fb` | The sprite's glints |
 | `sparks` | `color=#ffd25a` | The sprite's sparks |
 | `outline` | `mode=selective soften=0.2` | One pixel of ink around the ink; `selective` uses a light material's darkest step under or left of it; `full` is all ink |
+| `clean` | `perfect=1 orphans=1 notches=0` | Clean-up of the cells a free turn put on the grid (a `turn`, a bone turned live), run on the region grid when a frame is posed, before the other passes, wherever the line stands; an unturned drawing never changes. `perfect`: a cell making an L in a 1-pixel line of its char goes (the pixel-perfect rule); `orphans`: a turned cell with no 8-neighbour of its char takes its neighbours'; `notches`: an empty cell with 3 sides on one turned char is filled (off by default: it also fills a star's points) |
 
 ## Lint
 
@@ -636,7 +683,7 @@ hand on top of `knight.char` (`extends`). Every clip uses the one sword of his d
 blade, `g` guard and `q` grip, the `sword` group, or the `weapon` piece cut from the same cells), so
 the clips agree with each other. `idle`: the chest rises over tweened frames, the head follows a
 frame late and the cape two frames late; the sword stays planted. `slash` (bones,
-milestone 8): his arms (`m`, `M`) and the sword are bones; the right forearm reaches with IK and
+milestone 8; the sword from its angle sheet, milestone 9): his arms (`m`, `M`) and the sword are bones; the right forearm reaches with IK and
 the left forearm reaches onto the sword's grip, so both hands hold it in every frame. From the idle
 pose the hands take the sword back and up over his left shoulder, behind him (anticipation,
 held), bring it straight up over the head and cut it forward and down in front of him with a thin
@@ -645,7 +692,8 @@ back to planted. He faces right, so back is left: the sword's angle rises from 0
 322 degrees, never the other way round. The sword shows in every frame (`visible=0.6`,
 checked by `doug check`). `run`: the
 app's run with the sword swinging with the stride, the arms, fist and sword rising with the body,
-and the cape trailing. Compare with the app's clips:
+and the cape trailing; the sword is `held` from the same angle sheet as in the slash. The
+file's `pass clean` cleans his arms where they are turned live. Compare with the app's clips:
 
 ```
 doug sprite examples/vults/knight.char --clip signature --beside examples/vults/knight_motion.char:slash -o out/slash.gif --scale 8
