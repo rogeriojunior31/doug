@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- `knight_motion.char`: every clip uses the knight's own greatsword. `slash` starts and ends on
+  the idle pose (sword planted), winds up behind him and cuts in short arcs with a thin tip smear
+  (one pivot for every turn); a new `run` swings the sword with the stride and lifts arms, fist
+  and sword with the body. Its recorded frames and Aseprite export are re-recorded.
+
 ### Added
 
 - Region grids finished by style files: `.char` characters (run-length rows, regions from ramps,

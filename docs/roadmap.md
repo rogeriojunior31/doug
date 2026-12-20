@@ -12,8 +12,8 @@
     text, a PNG sheet and a GIF. All 1110 clips (8903 frames) of the 30 warriors pixel-identical.
   - [x] Milestone 4: better motion. `turn` (RotSprite-style rotation on the region grid, with
     `behind` and `smear=`), keyframes (`frame MS tween=N ease=E`), `follow` (secondary motion with
-    lag and drag), clip `room`, `--beside`. The knight's idle and an attack remade in
-    `examples/vults/knight_motion.char`.
+    lag and drag), clip `room`, `--beside`. The knight's idle, an attack and his run remade in
+    `examples/vults/knight_motion.char`, all with his own sword.
   - [x] Milestone 5: templates. `slot`, `${...}`, `extends`, `clear`, `.parts` libraries, `place`
     with roles, `doug new`; a part library cut from the warriors, the `humanoid.char` template
     (default slots: the knight, pixel-identical) and three new warriors made from it.

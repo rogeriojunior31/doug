@@ -1,137 +1,20 @@
-# Carrion Knight with milestone-4 motion: turned parts, tweens, followers and smears.
-# The drawing is knight.char's; the armed view, the rig and the clips are written by hand.
-sprite knight_motion 30x36
-style vults.style
-include ramps.txt
+# Carrion Knight with milestone-4 motion. One sword in every clip: his own greatsword (the `s`
+# blade, `g` guard and `q` grip of his drawing), planted in front of him at rest.
+#   idle:  breathing, the head and cape a beat behind the chest; the sword stays planted.
+#   slash: from rest, the sword wrenched up from the ground and swung behind the head (held a beat),
+#          brought over and down in front with a smear, driven toward the ground, then planted again,
+#          so it starts and ends on the idle pose.
+#   run:   the app's run with the sword swinging with the stride and the cape trailing.
+extends knight.char
+clear clips
 
-region h iron
-region v iron
-region y #ffb347
-region k #15141a
-region r ash
-region c cloak
-region w lining
-region p iron
-region a ironD
-region m iron
-region M ironD
-region g gold
-region q leather
-region s steel
-region b leather
-region t iron
-region l ironD
-region L blackD
-region n iron
-region f iron
-region A plateS
-region G iron
-mark 4,23 2,33 w
-mark 12,14 12,15 t
-mark 8,26 8,33 L
-glint 11,2
-glint 12,2
-glint 10,3
-glint 18,13
-glint 19,13
-glint 6,13
-glint 20,6
-
-rows
-""
-"12. 4h"
-"10. 8h"
-"9. 10h"
-"8. 12h"
-"8. 9h 5v"
-"8. 6h 9v"
-"8. 5h k 2y k 7v"
-"8. 5h 11v"
-"8. 6h 5v 3. 2v"
-"9. 6h 3v 5. v"
-"6. 13r"
-"4. c 15r"
-"3. 2c 5p 6a 6p"
-"3. c 6p 6a 7p"
-"3. c 6p 6a 7p"
-"3. 2c 4p 5a 2g a 5p"
-"3. 3c 2M 6a 2q 2a 3m"
-"3. 3c 3M 5a 2q 2a 3m"
-"3. 3c 3a 5m 2q 4m"
-"3. 3c 3a 12g"
-"3. 4c 7b 2s 4b c"
-"3. 4c 7t 2s 4t c"
-"3. 4c 7t 2s 4t c"
-"2. 5c 6t c 2s 4t 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"2. 6c 4n 2c 2s 4n 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"2. 6c 4l 2c 2s 4l 2c"
-"1. 7c 4l 2c 2s 4l 3c"
-"1. 7c 4l 2c 2s 4l 3c"
-"1. c . 4c 5f 2. s . 6f c"
-"2. c . 2c . 5f 4. 6f"
-end
-
-# The extra parts of the armed view: the near arm, its fist, the sword it holds, and the smear.
 ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
-region R plateS
-region H iron
-region O gold
-region S steel
 region Z smear
 
-# The knight with his near arm hanging and his sword pointing down beside him, drawn as its own
-# parts (R arm, H fist, O guard, S blade) so a clip can turn them.
-view armed
-""
-"12. 4h"
-"10. 8h"
-"9. 10h"
-"8. 12h"
-"8. 9h 5v"
-"8. 6h 9v"
-"8. 5h k 2y k 7v"
-"8. 5h 11v"
-"8. 6h 5v 3. 2v"
-"9. 6h 3v 5. v"
-"6. 13r"
-"4. c 15r"
-"3. 2c 5p 6a 6p"
-"3. c 6p 2a t 3a 7p"
-"3. c 6p 2a t 3a 7p"
-"3. 2c 3A p 8a 2p A 3R"
-"3. 2c 3A 11a A 3R"
-"3. 2c 3A 11a A 3R"
-"3. 2c 3A 11a A 3R"
-"3. 2c 3A a 10g A 3R"
-"3. 2c 3G 11b G 3H"
-"3. 2c 3G 11t G 3H"
-"3. c w 2c 12t 5O"
-"2. 2c w 2c 6t 3c 4t c 2S"
-"2. c 2w 3c 4l 4c 4l c 2S"
-"2. c w 4c L 3l 4c 4l c 2S"
-"2. c w 4c L 3l 4c 4l c 2S"
-"2. c w 4c L 3n 4c 4n c 2S"
-"2. c w 4c L 3l 4c 4l c 2S"
-"2. 2w 4c L 3l 4c 4l c 2S"
-"2. w 5c L 3l 4c 4l c 2S"
-". c w 5c L 3l 4c 4l c 2S"
-". c w 5c L 3l 4c 4l c 2S"
-". c . 4c 5f 4. 5f 2S"
-"2. c . 2c . 5f 4. 5f 2S"
-end
-
-# The rig.
-group head chars=hvyk rows=0-10
-group chest rows=11-22 not=hvykcwRHOS
+group chest rows=11-22 not=hvykcwsgq
 group cape chars=cw rows=11-26
-group arm chars=RHOS
+group sword chars=sgq rows=16-35 cols=12-17
 
-# Idle: the chest rises and falls; the head follows a frame late, the cape two frames late.
 clip idle canvas=36x44 at=2,8 floor loop
 follow head to=chest lag=1 fill=below
 follow cape to=chest lag=2 fill=below
@@ -147,41 +30,118 @@ frame 110
 frame 700
 end
 
-# Slash: en garde, the sword raised behind the head (anticipation, held a beat), a fast swing over
-# and down in front with a smear, the blade driven on toward the ground (follow-through), and back.
-clip slash canvas=64x44 at=2,8 room=0,6,16,2 floor loop
+clip slash canvas=64x44 at=2,8 room=0,8,20,2 floor loop
 follow cape to=body lag=1 fill=below
 follow head to=chest lag=1 fill=below
-frame 400
-  view armed
-  turn arm about=21.5,16 angle=-60 fill=side
-frame 70 tween=3 ease=out
-  view armed
-  turn arm behind about=21.5,16 angle=-200 fill=side
-  move chest by=-1,0 fill=below
-  shift -1,1
-frame 240
-  view armed
-  turn arm behind about=21.5,16 angle=-206 fill=side
-  move chest by=-1,0 fill=below
-  shift -1,1
-frame 40 tween=3 ease=in
-  view armed
-  turn arm about=21.5,16 angle=-40 fill=side smear=Z depth=0.35
+frame 500
+frame 80 tween=3 ease=in-out
+  turn sword behind about=14.5,17 angle=135 fill=side
+  move chest by=-1,-1 fill=below
+  shift -1,0
+frame 280
+  turn sword behind about=14.5,17 angle=142 fill=side
+  move chest by=-1,-1 fill=below
+  shift -1,0
+frame 45
+  turn sword behind about=14.5,17 angle=185 fill=side
+  move chest by=0,-1 fill=below
+frame 40
+  turn sword about=14.5,17 angle=225 fill=side smear=Z depth=0.15
+  move chest by=1,0 fill=below
+  shift 1,0
+frame 40
+  turn sword about=14.5,17 angle=265 fill=side smear=Z depth=0.15
   move chest by=1,0 fill=below
   shift 2,0
-frame 80
-  view armed
-  turn arm about=21.5,16 angle=-12 fill=side smear=Z depth=0.35
-  move chest by=1,0 fill=below
+frame 60
+  turn sword about=14.5,17 angle=305 fill=side smear=Z depth=0.15
+  move chest by=1,1 fill=below
   shift 2,0
-  fx puff 31,35 r=2 #55545f inner=#7c7b86
-frame 320
-  view armed
-  turn arm about=21.5,16 angle=-12 fill=side
-  move chest by=1,0 fill=below
+  fx puff 30,35 r=2 #55545f inner=#7c7b86
+frame 340
+  turn sword about=14.5,17 angle=312 fill=side
+  move chest by=1,1 fill=below
   shift 2,0
 frame 110 tween=4 ease=in-out
-  view armed
-  turn arm about=21.5,16 angle=-60 fill=side
+  turn sword about=14.5,17 angle=360 fill=side
+end
+
+clip run canvas=36x44 at=2,8 floor loop
+follow cape to=upper lag=1 fill=side
+frame 110
+  view bare
+  move chars=lnLf rows=25-35 cols=6-12 by=-2,-3
+  move chars=lnf rows=25-35 cols=15-22 by=1,0
+  move rows=0-24 by=0,-1 fill=below
+  move upper by=1,0 fill=below
+  cut chars=sgq fill=side
+  set chars=AG rows=16-22 cols=4-22 to=.
+  over line 6,14 14,15 plateS:3 beside=plateS:1
+  over line 14,15 21,16 plateS:3 beside=plateS:1
+  over line 6,14 14,15 plateS:0 offset=2
+  over line 14,15 21,16 plateS:0 offset=2
+  over line 20,14 18,18 plateS:3 beside=plateS:1
+  over line 18,18 22,16 plateS:3 beside=plateS:1
+  over line 20,14 18,18 plateS:0 offset=2
+  over line 18,18 22,16 plateS:0 offset=2
+  over piece weapon 22,16 angle=-42
+  over pic fist-iron 20,14
+  fx line -1,14 3,14 #55545f every=2
+  fx line 0,22 3,22 #55545f every=2
+frame 90
+  view bare
+  move chars=lnLf rows=25-35 cols=6-12 by=-1,0
+  move chars=lnf rows=25-35 cols=15-22 by=1,0
+  move upper by=1,0 fill=below
+  cut chars=sgq fill=side
+  set chars=AG rows=16-22 cols=4-22 to=.
+  over line 6,15 14,16 plateS:3 beside=plateS:1
+  over line 14,16 21,17 plateS:3 beside=plateS:1
+  over line 6,15 14,16 plateS:0 offset=2
+  over line 14,16 21,17 plateS:0 offset=2
+  over line 20,15 18,19 plateS:3 beside=plateS:1
+  over line 18,19 22,17 plateS:3 beside=plateS:1
+  over line 20,15 18,19 plateS:0 offset=2
+  over line 18,19 22,17 plateS:0 offset=2
+  over piece weapon 22,17 angle=-58
+  over pic fist-iron 20,15
+  fx puff 4,34 r=2 #55545f inner=#7c7b86
+frame 110
+  view bare
+  move chars=lnLf rows=25-35 cols=6-12 by=-1,0
+  move chars=lnf rows=25-35 cols=15-22 by=2,-3
+  move rows=0-24 by=0,-1 fill=below
+  move upper by=1,0 fill=below
+  cut chars=sgq fill=side
+  set chars=AG rows=16-22 cols=4-22 to=.
+  over line 6,14 14,15 plateS:3 beside=plateS:1
+  over line 14,15 21,16 plateS:3 beside=plateS:1
+  over line 6,14 14,15 plateS:0 offset=2
+  over line 14,15 21,16 plateS:0 offset=2
+  over line 20,14 18,18 plateS:3 beside=plateS:1
+  over line 18,18 22,16 plateS:3 beside=plateS:1
+  over line 20,14 18,18 plateS:0 offset=2
+  over line 18,18 22,16 plateS:0 offset=2
+  over piece weapon 22,16 angle=-70
+  over pic fist-iron 20,14
+  fx line -1,14 3,14 #55545f every=2
+  fx line 0,22 3,22 #55545f every=2
+frame 90
+  view bare
+  move chars=lnLf rows=25-35 cols=6-12 by=-1,0
+  move chars=lnf rows=25-35 cols=15-22 by=1,0
+  move upper by=1,0 fill=below
+  cut chars=sgq fill=side
+  set chars=AG rows=16-22 cols=4-22 to=.
+  over line 6,15 14,16 plateS:3 beside=plateS:1
+  over line 14,16 21,17 plateS:3 beside=plateS:1
+  over line 6,15 14,16 plateS:0 offset=2
+  over line 14,16 21,17 plateS:0 offset=2
+  over line 20,15 18,19 plateS:3 beside=plateS:1
+  over line 18,19 22,17 plateS:3 beside=plateS:1
+  over line 20,15 18,19 plateS:0 offset=2
+  over line 18,19 22,17 plateS:0 offset=2
+  over piece weapon 22,17 angle=-56
+  over pic fist-iron 20,15
+  fx puff 20,34 r=2 #55545f inner=#7c7b86
 end

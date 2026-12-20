@@ -187,7 +187,9 @@ in-betweens ease by `ease`: `linear` (the default), `in` (slow start, a swing ga
 `out` (fast start, settling), `in-out`, or `hold` (stay, then jump on the last frame). What eases:
 each `move`'s offset and each `turn`'s angle (matched with the same operation, same selection and
 pivot, in the frame before; one it lacks starts from rest, one only the frame before has eases
-back to rest) and the `shift`. Offsets round to whole pixels. Everything else in the key (its view,
+back to rest) and the `shift`. Keep one pivot for a part through a clip: a `turn` with another
+pivot is another operation, so it eases from rest (and a smear on it sweeps from 0 degrees, round
+the whole body). Offsets round to whole pixels. Everything else in the key (its view,
 `cut`, `set`, colours, lamp, items) holds for all its frames. The last in-between is exactly the key.
 
 ```
@@ -425,7 +427,7 @@ drawing's box within a cell). Each clip is one row of the PNG and every cell has
 that holds every clip's canvas lined up on the drawing, so frames of different clips stay aligned
 (a wide clip, such as the warriors' `fly`, widens every cell: list the clips to leave it out).
 Checked by decoding the PNG and comparing every cell with `doug sprite --clip` (the knight's 37
-clips, 305 frames, and `knight_motion.char`'s 2 clips, 25 frames); `regress.sh` guards the
+clips, 305 frames, and `knight_motion.char`'s 3 clips, 29 frames); `regress.sh` guards the
 `knight_motion` export against change (`tests/sprites/sheets/`). Doug does not read Aseprite files.
 
 ## `.style` lines
@@ -463,13 +465,18 @@ sheets leave them out. A clip loops (`loop`) as the app plays it, which for `fai
 and `signature` differs from the design page the frames come from (it loops them).
 
 `knight_motion.char` is the knight with motion the app does not have (milestone 4), written by
-hand: an `armed` view with the near arm and sword as their own parts, and two clips. `idle`: the
-chest rises over tweened frames, the head follows a frame late and the cape two frames late. `slash`:
-en garde, the sword turned up behind the head (anticipation, held), a swing over and down in front
-eased in with a smear, the blade driven on (follow-through) with a puff of dust, and an eased
-return; the cape trails the lunge. Compare with the app's clips:
+hand on top of `knight.char` (`extends`). Every clip uses the one sword of his drawing (its `s`
+blade, `g` guard and `q` grip, the `sword` group, or the `weapon` piece cut from the same cells), so
+the clips agree with each other. `idle`: the chest rises over tweened frames, the head follows a
+frame late and the cape two frames late; the sword stays planted. `slash`: from the idle pose, the
+sword swung back behind him and held (anticipation), brought over the head and down in front in
+short arcs with a thin smear at the tip, driven into the ground in front with a puff of dust
+(follow-through), and eased back to planted, so it starts and ends on the idle pose. `run`: the
+app's run with the sword swinging with the stride, the arms, fist and sword rising with the body,
+and the cape trailing. Compare with the app's clips:
 
 ```
 doug sprite examples/vults/knight.char --clip signature --beside examples/vults/knight_motion.char:slash -o out/slash.gif --scale 8
 doug sprite examples/vults/knight.char --clip idle --beside examples/vults/knight_motion.char:idle -o out/idle.gif --scale 8
+doug sprite examples/vults/knight.char --clip run --beside examples/vults/knight_motion.char:run -o out/run.gif --scale 8
 ```
