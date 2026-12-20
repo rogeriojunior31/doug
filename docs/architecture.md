@@ -1,0 +1,49 @@
+# Architecture
+
+Doug turns text files into pixel-art frames. Only `cli.rs` reads and writes files; every other
+module computes.
+
+```
+.char / .style / .parts ──► sprite::template (slots, extends, part libraries) ──► sprite::format (parse)
+                                                                                        │
+                                                                                        ▼
+                         frame: region grid (sprite::grid) ◄── pose (sprite::anim, sprite::rotate)
+                                                                                        │
+                         style passes (sprite::style) ◄─────────────────────────────────┘
+                                │  drawn items (sprite::draw), layers, floor
+                                ▼
+                  Frame (pixels) ──► io (PNG, GIF, strip) / format::pixel_text / adapt (app sheet, Aseprite)
+```
+
+| Module | Holds |
+|---|---|
+| `main.rs` | Entry point |
+| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`), `new`, `export`, `import`, `diff` |
+| `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
+| `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
+| `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |
+| `sprite/style.rs` | The style passes: `shade`, `despeckle`, `lamp`, `lift-dark`, `glints`, `sparks`, `outline` |
+| `sprite/anim.rs` | Clips, selections, rig operations, tweens and easing, followers, smears, frame assembly |
+| `sprite/rotate.rs` | Pixel-art rotation of part of a region grid (Scale2x up, nearest turn, sample down) |
+| `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
+| `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |
+| `sprite/template.rs` | Slots, `${...}`, `extends`, part libraries, `place`, expansion to a plain `.char` |
+| `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`) |
+
+## How a frame is made
+
+1. The file is expanded (template slots, `extends`, placed library parts) and parsed into a `Sprite`.
+2. The frame's drawing or view becomes a region grid, with its marks stroked over ink.
+3. The frame's operations pose the grid: `move`, `cut`, `set`, `turn` (with smears), followers, the
+   whole-body shift and the floor.
+4. The style's passes turn the grid into colours, in the order the style file lists them.
+5. Drawn items and layers (`under`, `back`, `over`, `fx`) are added; `back` and `over` are
+   outlined in the style's ink.
+6. The frame goes out as pixel text, a PNG, a strip of frames, a GIF or an adapter's format.
+
+## Tools
+
+- `tools/doug/regress.sh`: unit tests and every recorded frame (see development.md).
+- `tools/doug/skill_check.sh`: runs the agent skill's commands as written.
+- `tools/vults/`: scripts that read the reference warriors app (read only) to regenerate the
+  examples and their expected frames.

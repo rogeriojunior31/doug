@@ -1,0 +1,9 @@
+# Ramp shading lit from the top left, then a selective outline: the hand-drawn warriors' look.
+ink #15141a
+pass shade weights=0.45,0.55 cuts=0.3,0.75 light=top-left
+pass despeckle times=2
+pass lamp near=0.55 mix=0.42 mix-odd=0.5 far=0.3
+pass lift-dark below=0.13
+pass glints color=#f6f8fb
+pass sparks color=#ffd25a
+pass outline mode=selective soften=0.2

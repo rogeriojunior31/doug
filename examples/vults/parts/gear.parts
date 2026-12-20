@@ -1,0 +1,99 @@
+# Gear on or round the head: hoods, halos, ruffs.
+# Cut from the example warriors by tools/vults/parts.py; anchors and points are in each part's own frame.
+
+# A ranger's hood with a brim, eyes glowing in its shadow
+part hood-hunter anchor=6,15
+region Q #3c4662
+region R #282e44
+region S #6a7898
+region T #5e1a22
+region U #1c1e2c
+region V #12121c
+region W #ff9a2a
+region X #ffe08a
+region q #08080c
+region r #08080c
+region s #ece4cc
+rows
+"8. Q"
+"4. R 2. Q S R"
+"4. R T . Q T S R"
+"3. U R T Q S T 2S R"
+"2. U R 4Q 5S Q"
+". U R 5Q 6S 5Q U"
+". U R 2Q 3R 2Q 9S Q"
+"V U R 2Q R W X 11Q 3. q"
+"V U 10R 8U"
+"V U 2R 2r q s 7q s 4q"
+end
+view bare
+"8. Q"
+"4. R 2. Q S R"
+"4. R T . Q T S R"
+"3. U R T Q S T 2S R"
+"2. U R 4Q 5S Q"
+". U R 5Q 6S 5Q U"
+". U R 2Q 3R 2Q 9S 2Q q"
+"V U R 2Q R W X 13Q 2q"
+"V U 10R 9U 2q"
+"V U 2R 2r q s 7q s 4q"
+end
+view front
+"4. S 12. Q"
+"4. Q S 10. Q R"
+"3. R T Q S 8. Q R T R"
+"3. R 2T 9Q R 2T R"
+"3. R 5Q 4S 2Q 4R"
+"3. 2R Q W X R 4S R W X 3R"
+"3. U 5R S 2. S 5R U"
+"3. U 4R Q S 2. S Q 4R U"
+"3. V U 3R 2Q 2q 2Q 3R U V"
+"3. V s 12q s V"
+end
+end
+
+# A sun halo round the head
+part halo-king anchor=5,8
+region Q #fff1a8
+region R #f2cf6a
+rows
+"4. 2Q 5R"
+"2. 3Q 5. 3R"
+". 2Q 9. 2R"
+"2Q"
+"Q"
+"R"
+"R 13. R"
+"2R 11. 2R"
+". 2R 9. 2R"
+"12. R"
+end
+view front
+"5. 2Q 6R"
+"3. 3Q 6. 3R"
+"2. 2Q 10. 2R"
+". Q 14. R"
+". Q 14. R"
+". R 14. 2R"
+". R 14. R"
+". R 14. R"
+"2. 2R 11. R"
+end
+end
+
+# A condor's white neck ruff
+part ruff-condor anchor=3,0
+region Q #c4c4d0
+region R #f2f2f6
+region S #8a8a9a
+rows
+"3. Q 5R Q"
+". S Q 7R Q S"
+"7. R Q 2R Q S"
+end
+view front
+"S Q 5R 5Q 2S"
+"2R Q 2R Q R Q S 2Q S 2Q"
+"2R Q 3R Q S 3Q S 2Q"
+end
+end

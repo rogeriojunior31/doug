@@ -1,0 +1,111 @@
+# Bodies: torso and legs. `point neck` is where heads, gear and capes go; `point hand` where a weapon held in front has its grip, `point side` one held at the side.
+# Cut from the example warriors by tools/vults/parts.py; anchors and points are in each part's own frame.
+
+# An armoured torso and legs (the knight's), the head, cape and weapon taken out
+part body-knight anchor=-4,-11
+region a ash
+region b iron
+region c ironD
+region d ironD
+region e iron
+region f gold
+region g leather
+region h iron
+region i ironD
+region j iron
+region k iron
+region l plateS
+region m iron
+region n blackD
+glint 14,2
+glint 15,2
+glint 2,2
+mark 8,3 8,4 h
+mark 4,15 4,22 n
+point neck 5,0
+point hand 11,8
+point side 18,8
+value chest 11-24
+value waist 20
+rows
+"2. 13a"
+". 15a"
+". 5b 6c 6b"
+"6b 6c 7b"
+"6b 6c 7b"
+". 4b 8c 5b"
+"2. 2d 10c 3e"
+"2. 3d 9c 3e"
+"2. 3c 11e"
+"2. 3c 12f"
+"3. 13g"
+"3. 13h"
+"3. 13h"
+"3. 6h . 6h"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"4. 4j 2. 6j"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"4. 4i 2. 6i"
+"3. 5k 2. k . 6k"
+"3. 5k 4. 6k"
+end
+view bare
+"2. 13a"
+". 15a"
+". 5b 6c 6b"
+"6b 2c h 3c 7b"
+"6b 2c h 3c 7b"
+". 3l b 8c 2b 3l"
+". 3l 11c 3l"
+". 3l 11c 3l"
+". 3l 11c 3l"
+". 3l c 10f 3l"
+". 3m 11g 3m"
+". 3m 11h 3m"
+"3. 13h"
+"3. 6h . 6h"
+"4. 4i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3j 2. 6j"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"3. 5k 2. k . 6k"
+"3. 5k 4. 6k"
+end
+view front
+"2. 13a"
+". 15a"
+". 5b 6c 6b"
+"6b 2c h 3c 7b"
+"6b 2c h 3c 7b"
+". 3l b 8c 2b 3l"
+". 3l 11c 3l"
+". 3l 11c 3l"
+". 3l 11c 3l"
+". 3l c 10f 3l"
+". 3m 11g 3m"
+". 3m 11h 3m"
+"3. 13h"
+"3. 6h . 6h"
+"4. 4i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3j 2. 6j"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"4. n 3i 2. 6i"
+"3. 5k 2. k . 6k"
+"3. 5k 4. 6k"
+end
+end

@@ -1,0 +1,50 @@
+# Outputs, export and import
+
+Full reference: `docs/sprites.md`, "Clip output" and "Adapters".
+
+## From `doug sprite`
+
+| Command | Writes |
+|---|---|
+| `doug sprite F.char -o F.png [--scale N] [--view V] [--odd]` | the drawing (or a view; `--odd` the odd frame of flicker and sparks) |
+| `doug sprite F.char -o F.txt` | pixel text: colours with letters, then letter rows. Two frames are identical exactly when their pixel text is |
+| `doug sprite F.char --grid -o F.grid.txt [--view V]` | the region grid as an editable `rows` block |
+| `doug sprite F.char --clip C -o OUT [--scale N]` | `OUT.png` (frames in one row), `OUT.json` (frame size, durations), `OUT.gif`, `OUT.txt` |
+| `doug sprite F.char --clip C -o OUT.gif` | only the one output the extension names (`.png`, `.gif`, `.txt`) |
+| `doug sprite F.char --clip C --beside G.char:C2 -o OUT.gif` | two clips side by side on one timeline, to compare two takes |
+
+`--set SLOT=VALUE` works on all of them for a template.
+
+## Sheets for engines and editors
+
+```sh
+doug export imp.char --format aseprite -o imp_sheet.json
+doug export imp.char --format aseprite --clips idle -o imp_idle_sheet.json
+```
+
+Aseprite's array-mode sheet JSON plus `imp_sheet.png`: one row per clip, every cell the same size
+(the box holding every clip's canvas), `frameTags` per clip, each frame's `duration` in ms,
+`"repeat": "1"` on clips without `loop`. It follows Aseprite's documented array-mode export, the
+shape engine importers for Aseprite sheets read; no engine or Aseprite build was run against it.
+Doug does not read Aseprite files. The PNG is at scale 1.
+
+```sh
+doug export imp.char --format app -o imp_app.json
+```
+
+The app sheet format: a letter palette, frames cropped to their ink as letter rows (each distinct
+picture once), clips whose frames place them with their ms. `--fit-top ROW` brings loose ink over
+the head down to drawing row `ROW` (the example warriors' app needs `--fit-top -1`).
+
+## Import and compare
+
+```sh
+doug import imp_app.json -o imp_back.char
+doug export imp_back.char --format app -o imp_app2.json
+doug diff imp_app.json imp_app2.json
+```
+
+`import` turns an app sheet into a `.char` of flat pictures per frame (letters as flat regions, no
+rig): editable pixel by pixel, not by part. `diff` compares two sheets frame by frame (pixels, ms,
+loop, length) and exits non-zero when they differ: export before and after an edit to see exactly
+which frames changed.

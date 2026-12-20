@@ -1,0 +1,816 @@
+// The text files: `.char` (a character), `.style` (a style), and any file of shared lines
+// (ramps) pulled in with `include`. One line per fact; `rows` and `view NAME` open a block of
+// drawing rows closed by `end`. A comment starts with `# ` or a line's first `#`; inside a block,
+// where `#` can be a region char, only a whole line starting with `# ` is a comment.
+//
+//   sprite knight 30x36
+//   style vults.style            # passes and ink, from another file
+//   include ramps.txt            # shared `ramp` lines
+//   ramp iron #2a2d37 #4a505e #767e90 #b4bccb
+//   region h iron                # shaded from a ramp
+//   region v rustD tone=0        # one step of a ramp
+//   region y #ffb347             # one colour
+//   region "#" #a8a8b6           # a char a line would read as a comment, quoted
+//   mark 4,23 2,33 w             # a seam of `w`, over ink only
+//   glint 11,2 [on=hv]
+//   lamp 25,7 r=13 #ffa040
+//   flicker O #f08428            # a flat region's colour on odd frames
+//   spark 0 26,0                 # a spark pixel on even (0) or odd (1) frames
+//   sparks-need W                # sparks only while the grid holds W
+//   sheet name "Carrion Knight"  # a field a sheet adapter writes (JSON, carried as written)
+//   rows ... end                 # the drawing: run-length rows; quoted, comma-separated rows
+//   view front ... end           #   pasted from code are read as they are
+//
+// A style file holds `ink #hex` and `pass NAME key=value ...` lines, run in order:
+//   pass shade weights=0.45,0.55 cuts=0.3,0.75 light=top-left
+//   pass despeckle times=2
+//   pass lamp near=0.55 mix=0.42 mix-odd=0.5 far=0.3
+//   pass lift-dark below=0.13
+//   pass glints color=#f6f8fb
+//   pass sparks color=#ffd25a
+//   pass outline mode=selective soften=0.2
+
+use super::anim::{self, Clip, ClipFrame, Ease, Fill, Follow, Op, PieceDef, Sel, Smear};
+use super::draw::{Item, Lane};
+use super::style::Pass;
+use super::{hex, hex_of, Frame, Glint, Lamp, Mark, Pic, Region, Rgb, Sprite};
+use std::collections::HashMap;
+
+/// Reads a file's text by path; `parse` asks it for `style` and `include` targets.
+pub type Loader<'a> = dyn Fn(&str) -> Result<String, String> + 'a;
+
+pub(crate) fn strip_comment(line: &str) -> &str {
+    let t = line.trim_start();
+    if t.starts_with('#') && !t.get(1..7).map_or(false, |h| h.chars().all(|c| c.is_ascii_hexdigit())) {
+        return "";
+    }
+    // `#` then a space or the line's end starts a comment; `#rrggbb` is a colour.
+    for (i, _) in line.match_indices(" #") {
+        let rest = &line[i + 2..];
+        if rest.is_empty() || rest.starts_with(' ') {
+            return &line[..i];
+        }
+    }
+    line
+}
+
+/// The rows on one line of a block: each quoted string, or the whole line when nothing is quoted.
+pub(crate) fn block_rows(line: &str) -> Vec<String> {
+    if !line.contains('"') {
+        return vec![line.trim().to_string()];
+    }
+    line.split('"').skip(1).step_by(2).map(|s| s.to_string()).collect()
+}
+
+fn xy(s: &str) -> Result<(i32, i32), String> {
+    let (a, b) = s.split_once(',').ok_or_else(|| format!("expected X,Y, got '{}'", s))?;
+    let p = |v: &str| v.trim().parse::<i32>().map_err(|_| format!("expected a whole number, got '{}'", v));
+    Ok((p(a)?, p(b)?))
+}
+
+fn colour(s: &str) -> Result<Rgb, String> {
+    hex(s).ok_or_else(|| format!("expected a colour #rrggbb, got '{}'", s))
+}
+
+fn num(s: &str) -> Result<f64, String> {
+    s.parse::<f64>().map_err(|_| format!("expected a number, got '{}'", s))
+}
+
+/// A region char; `"#"` quoted for the chars a line would otherwise read as a comment or a quote.
+fn one_char(s: &str) -> Result<char, String> {
+    let s = if s.len() > 2 && s.starts_with('"') && s.ends_with('"') { &s[1..s.len() - 1] } else { s };
+    let mut it = s.chars();
+    match (it.next(), it.next()) {
+        (Some(c), None) if c != '.' => Ok(c),
+        _ => Err(format!("expected one char (not '.'), got '{}'", s)),
+    }
+}
+
+fn pass(words: &[&str]) -> Result<Pass, String> {
+    let kv: HashMap<&str, &str> = words[1..].iter().filter_map(|w| w.split_once('=')).collect();
+    for w in &words[1..] {
+        if !w.contains('=') {
+            return Err(format!("pass {}: expected key=value, got '{}'", words[0], w));
+        }
+    }
+    let f = |k: &str, d: f64| kv.get(k).map_or(Ok(d), |v| num(v));
+    let pair = |k: &str, d: (f64, f64)| -> Result<(f64, f64), String> {
+        match kv.get(k) {
+            None => Ok(d),
+            Some(v) => {
+                let (a, b) = v.split_once(',').ok_or_else(|| format!("{}: expected A,B", k))?;
+                Ok((num(a)?, num(b)?))
+            }
+        }
+    };
+    let c = |k: &str, d: Rgb| kv.get(k).map_or(Ok(d), |v| colour(v));
+    let known = |keys: &[&str]| -> Result<(), String> {
+        match kv.keys().find(|k| !keys.contains(k)) {
+            Some(k) => Err(format!("pass {}: unknown setting '{}' (has: {})", words[0], k, keys.join(", "))),
+            None => Ok(()),
+        }
+    };
+    Ok(match words[0] {
+        "shade" => {
+            known(&["weights", "cuts", "light"])?;
+            let (wx, wy) = pair("weights", (0.45, 0.55))?;
+            let right = match kv.get("light").copied().unwrap_or("top-left") {
+                "top-left" => false,
+                "top-right" => true,
+                v => return Err(format!("pass shade: light is top-left or top-right, got '{}'", v)),
+            };
+            Pass::Shade { wx, wy, cuts: pair("cuts", (0.3, 0.75))?, right }
+        }
+        "despeckle" => {
+            known(&["times"])?;
+            Pass::Despeckle { times: f("times", 2.0)? as usize }
+        }
+        "lamp" => {
+            known(&["near", "mix", "mix-odd", "far"])?;
+            Pass::Lamp { near: f("near", 0.55)?, mix: f("mix", 0.42)?, mix_odd: f("mix-odd", 0.5)?, far: f("far", 0.3)? }
+        }
+        "lift-dark" => {
+            known(&["below"])?;
+            Pass::LiftDark { below: f("below", 0.13)? }
+        }
+        "glints" => {
+            known(&["color"])?;
+            Pass::Glints { color: c("color", [0xf6, 0xf8, 0xfb])? }
+        }
+        "sparks" => {
+            known(&["color"])?;
+            Pass::Sparks { color: c("color", [0xff, 0xd2, 0x5a])? }
+        }
+        "outline" => {
+            known(&["mode", "soften"])?;
+            let selective = match kv.get("mode").copied().unwrap_or("selective") {
+                "selective" => true,
+                "full" => false,
+                v => return Err(format!("pass outline: mode is selective or full, got '{}'", v)),
+            };
+            Pass::Outline { selective, soften: f("soften", 0.2)? }
+        }
+        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, outline)", p)),
+    })
+}
+
+/// Parses a `.char` file (and the files it names, through `load`).
+pub fn parse(text: &str, load: &Loader) -> Result<Sprite, String> {
+    parse_with(text, load, &[])
+}
+
+/// Parses a `.char` file; a template (`extends`, `slot`, `place`...) is expanded first, with
+/// `sets` filling its slots (`template::expand`).
+pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Result<Sprite, String> {
+    let expanded;
+    let text = if super::template::uses_templates(text) {
+        expanded = super::template::expand(text, load, sets)?;
+        expanded.as_str()
+    } else if let Some((k, _)) = sets.first() {
+        return Err(format!("--set {}: this file has no slots", k));
+    } else {
+        text
+    };
+    let mut s = Sprite::default();
+    let mut ink_set = false;
+    read_into(&mut s, text, load, &mut ink_set, 0)?;
+    if s.w == 0 || s.h == 0 {
+        return Err("missing `sprite NAME WxH` line".to_string());
+    }
+    for (ch, r) in &s.regions {
+        if let Region::Ramp(n) | Region::Tone(n, _) = r {
+            if !s.ramps.contains_key(n) {
+                return Err(format!("region {}: no ramp '{}'", ch, n));
+            }
+        }
+    }
+    // A picture's char with no key of its own takes the colour of the flat region of that char.
+    for p in s.pics.values_mut() {
+        for row in &p.rows {
+            for ch in row.chars() {
+                if let (false, Some(Region::Flat(c))) = (p.keys.contains_key(&ch), s.regions.get(&ch)) {
+                    p.keys.insert(ch, *c);
+                }
+            }
+        }
+    }
+    Ok(s)
+}
+
+fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, depth: usize) -> Result<(), String> {
+    if depth > 8 {
+        return Err("include nested too deep".to_string());
+    }
+    // The block being read: the main drawing, a view, or a picture; and the clip being read.
+    let mut block: Option<Block> = None;
+    let mut rows: Vec<String> = Vec::new();
+    let mut clip: Option<Clip> = None;
+    for (n, raw) in text.lines().enumerate() {
+        // In a drawing block `#` is a region char: only a line starting with `# ` is a comment.
+        let line = if block.is_some() {
+            let t = raw.trim();
+            if t == "#" || t.starts_with("# ") { "" } else { t }
+        } else {
+            strip_comment(raw).trim()
+        };
+        let err = |e: String| format!("line {}: {}", n + 1, e);
+        if let Some(b) = &block {
+            if line == "end" {
+                match block.take() {
+                    Some(Block::Rows) => s.rows = std::mem::take(&mut rows),
+                    Some(Block::View(v)) => {
+                        s.views.insert(v, std::mem::take(&mut rows));
+                    }
+                    Some(Block::Pic(name, keys)) => {
+                        s.pics.insert(name, Pic { keys, rows: std::mem::take(&mut rows) });
+                    }
+                    None => {}
+                }
+            } else if !line.is_empty() {
+                // A picture's rows are literal, one char per pixel; a drawing's are run-length.
+                match b {
+                    Block::Pic(..) => rows.push(line.trim_matches('"').to_string()),
+                    _ => rows.extend(block_rows(line)),
+                }
+            }
+            continue;
+        }
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(c) = clip.as_mut() {
+            if line == "end" {
+                let mut c = clip.take().unwrap_or_default();
+                anim::finish(&mut c);
+                s.clips.push(c);
+            } else {
+                clip_line(s, c, line).map_err(err)?;
+            }
+            continue;
+        }
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let arg = |i: usize| words.get(i).copied().ok_or_else(|| err(format!("{}: missing value", words[0])));
+        match words[0] {
+            "sprite" => {
+                s.name = arg(1)?.to_string();
+                let (w, h) = arg(2)?.split_once('x').ok_or_else(|| err("size is WxH".to_string()))?;
+                s.w = w.parse().map_err(|_| err("size is WxH".to_string()))?;
+                s.h = h.parse().map_err(|_| err("size is WxH".to_string()))?;
+            }
+            "style" | "include" => {
+                let t = load(arg(1)?).map_err(err)?;
+                read_into(s, &t, load, ink_set, depth + 1).map_err(|e| format!("{}: {}", arg(1).unwrap_or(""), e))?;
+            }
+            "ink" => {
+                s.style.ink = colour(arg(1)?).map_err(err)?;
+                *ink_set = true;
+            }
+            "pass" => s.style.passes.push(pass(&words[1..]).map_err(err)?),
+            "ramp" => {
+                let tones = words[2..].iter().map(|w| colour(w)).collect::<Result<Vec<_>, _>>().map_err(err)?;
+                if tones.len() < 2 {
+                    return Err(err("a ramp has at least 2 tones".to_string()));
+                }
+                s.ramps.insert(arg(1)?.to_string(), tones);
+            }
+            "region" => {
+                let ch = one_char(arg(1)?).map_err(err)?;
+                let what = arg(2)?;
+                let r = if what.starts_with('#') {
+                    Region::Flat(colour(what).map_err(err)?)
+                } else if let Some(t) = words.get(3).and_then(|w| w.strip_prefix("tone=")) {
+                    Region::Tone(what.to_string(), t.parse().map_err(|_| err("tone is a step number".to_string()))?)
+                } else {
+                    Region::Ramp(what.to_string())
+                };
+                s.regions.insert(ch, r);
+            }
+            "mark" => {
+                let (x0, y0) = xy(arg(1)?).map_err(err)?;
+                let (x1, y1) = xy(arg(2)?).map_err(err)?;
+                s.marks.push(Mark { x0, y0, x1, y1, ch: one_char(arg(3)?).map_err(err)? });
+            }
+            "glint" => {
+                let (x, y) = xy(arg(1)?).map_err(err)?;
+                let on = words.get(2).and_then(|w| w.strip_prefix("on=")).map(|v| v.to_string());
+                s.glints.push(Glint { x, y, on });
+            }
+            "lamp" => {
+                let (x, y) = arg(1)?.split_once(',').ok_or_else(|| err("lamp X,Y r=R #colour".to_string()))?;
+                let (x, y) = (num(x).map_err(err)?, num(y).map_err(err)?);
+                let r = num(arg(2)?.strip_prefix("r=").ok_or_else(|| err("lamp X,Y r=R #colour".to_string()))?).map_err(err)?;
+                s.lamp = Some(Lamp { x, y, r, c: colour(arg(3)?).map_err(err)? });
+            }
+            "flicker" => {
+                s.flicker.insert(one_char(arg(1)?).map_err(err)?, colour(arg(2)?).map_err(err)?);
+            }
+            "spark" => {
+                let f: usize = arg(1)?.parse().ok().filter(|&f: &usize| f < 2).ok_or_else(|| err("spark 0|1 X,Y".to_string()))?;
+                s.sparks[f].push(xy(arg(2)?).map_err(err)?);
+            }
+            "sparks-need" => s.spark_need = Some(one_char(arg(1)?).map_err(err)?),
+            "sheet" => {
+                // The value is read from the raw line: it is JSON, which may hold ` # `.
+                let key = arg(1)?.to_string();
+                let rest = raw.trim().strip_prefix("sheet").unwrap_or("").trim_start();
+                let value = rest.strip_prefix(key.as_str()).unwrap_or("").trim();
+                s.sheet.push((key, if value.is_empty() { None } else { Some(value.to_string()) }));
+            }
+            "rows" => block = Some(Block::Rows),
+            "view" => block = Some(Block::View(arg(1)?.to_string())),
+            "pic" => {
+                let mut keys = HashMap::new();
+                for w in &words[2..] {
+                    let (k, v) = w.split_once('=').ok_or_else(|| err(format!("pic: expected CHAR=COLOUR, got '{}'", w)))?;
+                    keys.insert(one_char(k).map_err(err)?, colour_ref(v, s).map_err(err)?);
+                }
+                block = Some(Block::Pic(arg(1)?.to_string(), keys));
+            }
+            "group" => {
+                let (bare, kv) = split_words(&words[2..]);
+                if !bare.is_empty() {
+                    return Err(err(format!("group: unexpected '{}'", bare[0])));
+                }
+                s.groups.insert(arg(1)?.to_string(), sel(&[], &kv, &[]).map_err(err)?);
+            }
+            "piece" => {
+                let (_, kv) = split_words(&words[2..]);
+                s.pieces.insert(arg(1)?.to_string(), piece(&kv).map_err(err)?);
+            }
+            "clip" => {
+                let (bare, kv) = split_words(&words[2..]);
+                let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
+                for k in kv.keys() {
+                    if !["canvas", "at", "room"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room)", k)));
+                    }
+                }
+                if let Some(v) = kv.get("room") {
+                    let p: Vec<i32> = v.split(',').map(|n| n.parse::<i32>()).collect::<Result<_, _>>().map_err(|_| err("room is N or L,T,R,B".to_string()))?;
+                    c.room = match p[..] {
+                        [n] if n >= 0 => (n, n, n, n),
+                        [l, t, r, b] if l >= 0 && t >= 0 && r >= 0 && b >= 0 => (l, t, r, b),
+                        _ => return Err(err("room is N or L,T,R,B (not negative)".to_string())),
+                    };
+                }
+                if let Some(v) = kv.get("canvas") {
+                    let (w, h) = v.split_once('x').ok_or_else(|| err("canvas is WxH".to_string()))?;
+                    c.canvas = Some((w.parse().map_err(|_| err("canvas is WxH".to_string()))?, h.parse().map_err(|_| err("canvas is WxH".to_string()))?));
+                }
+                if let Some(v) = kv.get("at") {
+                    c.origin = xy(v).map_err(err)?;
+                }
+                for b in bare {
+                    match b {
+                        "loop" => c.looped = true,
+                        "floor" => c.floor = true,
+                        _ => return Err(err(format!("clip: unknown flag '{}' (loop, floor)", b))),
+                    }
+                }
+                clip = Some(c);
+            }
+            w => return Err(err(format!("unknown line '{}'", w))),
+        }
+    }
+    if block.is_some() {
+        return Err("a rows, view or pic block has no `end`".to_string());
+    }
+    if clip.is_some() {
+        return Err("a clip has no `end`".to_string());
+    }
+    Ok(())
+}
+
+enum Block {
+    Rows,
+    View(String),
+    Pic(String, HashMap<char, Rgb>),
+}
+
+/// A line's words split into bare words and `key=value` settings.
+fn split_words<'a>(words: &[&'a str]) -> (Vec<&'a str>, HashMap<&'a str, &'a str>) {
+    let mut bare = Vec::new();
+    let mut kv = HashMap::new();
+    for w in words {
+        match w.split_once('=') {
+            Some((k, v)) => {
+                kv.insert(k, v);
+            }
+            None => bare.push(*w),
+        }
+    }
+    (bare, kv)
+}
+
+/// `A-B` (inclusive) or `A`; A may be negative.
+fn range(s: &str) -> Result<(i32, i32), String> {
+    let p = |v: &str| v.parse::<i32>().map_err(|_| format!("expected a range A-B, got '{}'", s));
+    match s.get(1..).and_then(|t| t.find('-')).map(|i| i + 1) {
+        Some(i) => Ok((p(&s[..i])?, p(&s[i + 1..])?)),
+        None => {
+            let v = p(s)?;
+            Ok((v, v))
+        }
+    }
+}
+
+/// A colour: `#rrggbb`, or `RAMP:STEP`, a step of one of the sprite's ramps (defined above it).
+fn colour_ref(v: &str, s: &Sprite) -> Result<Rgb, String> {
+    if v.starts_with('#') {
+        return colour(v);
+    }
+    let (r, k) = v.split_once(':').ok_or_else(|| format!("expected a colour #rrggbb or RAMP:STEP, got '{}'", v))?;
+    let ramp = s.ramps.get(r).ok_or_else(|| format!("no ramp '{}' (define ramps above their use)", r))?;
+    let k: usize = k.parse().map_err(|_| format!("{}: the step is a whole number", v))?;
+    ramp.get(k).copied().ok_or_else(|| format!("{}: ramp '{}' has {} steps", v, r, ramp.len()))
+}
+
+/// A selection from a group name (`bare`) and `chars=`, `not=`, `rows=`, `cols=`; `allowed` lists
+/// the other settings the line itself reads.
+fn sel(bare: &[&str], kv: &HashMap<&str, &str>, allowed: &[&str]) -> Result<Sel, String> {
+    for k in kv.keys() {
+        if !["chars", "not", "rows", "cols"].contains(k) && !allowed.contains(k) {
+            return Err(format!("unknown setting '{}'", k));
+        }
+    }
+    if bare.len() > 1 {
+        return Err(format!("one group name at most, got '{}'", bare.join(" ")));
+    }
+    Ok(Sel {
+        group: bare.first().map(|g| g.to_string()),
+        chars: kv.get("chars").map(|v| v.to_string()),
+        not: kv.get("not").map(|v| v.to_string()),
+        rows: kv.get("rows").map(|v| range(v)).transpose()?,
+        cols: kv.get("cols").map(|v| range(v)).transpose()?,
+    })
+}
+
+fn fill(v: Option<&&str>) -> Result<Fill, String> {
+    Ok(match v.copied() {
+        None | Some("none") => Fill::None,
+        Some("below") => Fill::Below,
+        Some("side") => Fill::Side,
+        Some(c) => Fill::With(one_char(c).map_err(|_| format!("fill is none, below, side or one region char, got '{}'", c))?),
+    })
+}
+
+fn fxy(s: &str) -> Result<(f64, f64), String> {
+    let (a, b) = s.split_once(',').ok_or_else(|| format!("expected X,Y, got '{}'", s))?;
+    Ok((num(a)?, num(b)?))
+}
+
+fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
+    for k in kv.keys() {
+        if !["chars", "rows", "cols", "pivot", "angle", "fill"].contains(k) {
+            return Err(format!("piece: unknown setting '{}' (chars, rows, cols, pivot, angle, fill)", k));
+        }
+    }
+    let fill = match kv.get("fill") {
+        None => None,
+        Some(v) => {
+            let p: Vec<&str> = v.split(',').collect();
+            if p.len() != 3 {
+                return Err("piece fill is X,Y0-Y1,CHAR".to_string());
+            }
+            let x = p[0].parse().map_err(|_| "piece fill is X,Y0-Y1,CHAR".to_string())?;
+            let (y0, y1) = range(p[1])?;
+            Some((x, y0, y1, one_char(p[2])?))
+        }
+    };
+    Ok(PieceDef {
+        chars: kv.get("chars").ok_or("piece: chars= is required")?.to_string(),
+        rows: kv.get("rows").map(|v| range(v)).transpose()?,
+        cols: kv.get("cols").map(|v| range(v)).transpose()?,
+        pivot: fxy(kv.get("pivot").ok_or("piece: pivot=X,Y is required")?)?,
+        angle: kv.get("angle").map_or(Ok(0.0), |v| num(v))?,
+        fill,
+    })
+}
+
+/// One line inside a `clip` block.
+fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    if words[0] == "frame" {
+        let ms = num(words.get(1).ok_or("frame MS: missing duration")?)?;
+        let (bare, kv) = split_words(&words[2..]);
+        if let Some(b) = bare.first() {
+            return Err(format!("frame: unexpected '{}'", b));
+        }
+        if let Some(k) = kv.keys().find(|k| !["tween", "ease"].contains(k)) {
+            return Err(format!("frame: unknown setting '{}' (tween, ease)", k));
+        }
+        let tween = kv.get("tween").map_or(Ok(1), |v| v.parse::<usize>().ok().filter(|&n| n >= 1).ok_or("tween is a whole number of frames, at least 1"))?;
+        let ease = match kv.get("ease").copied().unwrap_or("linear") {
+            "linear" => Ease::Linear,
+            "in" => Ease::In,
+            "out" => Ease::Out,
+            "in-out" => Ease::InOut,
+            "hold" => Ease::Hold,
+            e => return Err(format!("ease is linear, in, out, in-out or hold, got '{}'", e)),
+        };
+        c.frames.push(ClipFrame { ms, tween, ease, ..ClipFrame::default() });
+        return Ok(());
+    }
+    if words[0] == "follow" {
+        let (bare, kv) = split_words(&words[1..]);
+        let to = kv.get("to").ok_or("follow: to=GROUP or to=body is required")?.to_string();
+        if to != "body" && !s.groups.contains_key(&to) {
+            return Err(format!("follow: no group '{}' (define it above the clip, or use to=body)", to));
+        }
+        let lag = kv.get("lag").map_or(Ok(1), |v| v.parse::<usize>().map_err(|_| "follow: lag is a whole number of frames"))?;
+        let drag = kv.get("drag").map_or(Ok(0.0), |v| num(v))?;
+        if !(0.0..1.0).contains(&drag) {
+            return Err("follow: drag is from 0 up to (not including) 1".to_string());
+        }
+        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill"])?, to, lag, drag, fill: fill(kv.get("fill"))? });
+        return Ok(());
+    }
+    let f = c.frames.last_mut().ok_or_else(|| format!("'{}' before the clip's first `frame MS`", words[0]))?;
+    let (bare, kv) = split_words(&words[1..]);
+    let arg = |i: usize| words.get(i).copied().ok_or_else(|| format!("{}: missing value", words[0]));
+    match words[0] {
+        "view" => f.view = Some(arg(1)?.to_string()),
+        "move" => {
+            let (dx, dy) = xy(kv.get("by").ok_or("move: by=DX,DY is required")?)?;
+            f.ops.push(Op::Move { sel: sel(&bare, &kv, &["by", "fill"])?, dx, dy, fill: fill(kv.get("fill"))? });
+        }
+        "cut" => f.ops.push(Op::Cut { sel: sel(&bare, &kv, &["fill"])?, fill: fill(kv.get("fill"))? }),
+        "turn" => {
+            let about = fxy(kv.get("about").ok_or("turn: about=X,Y is required")?)?;
+            let angle = num(kv.get("angle").ok_or("turn: angle=DEGREES is required")?)?;
+            let smear = match kv.get("smear") {
+                None => None,
+                Some(v) => Some(Smear { ch: one_char(v)?, depth: kv.get("depth").map_or(Ok(0.5), |d| num(d))?, from: 0.0 }),
+            };
+            if kv.contains_key("depth") && smear.is_none() {
+                return Err("turn: depth= goes with smear=".to_string());
+            }
+            let behind = bare.contains(&"behind");
+            let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
+            f.ops.push(Op::Turn { sel: sel(&bare, &kv, &["about", "angle", "fill", "smear", "depth"])?, about, angle, fill: fill(kv.get("fill"))?, smear, behind });
+        }
+        "set" => {
+            let to = kv.get("to").ok_or("set: to=CHAR is required")?;
+            let to = if *to == "." { super::grid::EMPTY } else { one_char(to)? };
+            f.ops.push(Op::Set { sel: sel(&bare, &kv, &["to"])?, to });
+        }
+        "shift" => f.shift = xy(arg(1)?)?,
+        "recolor" => f.recolor.push((one_char(arg(1)?)?, colour_ref(arg(2)?, s)?)),
+        "lamp" => {
+            if arg(1)? == "none" {
+                f.lamp = Some(None);
+            } else {
+                let (x, y) = fxy(arg(1)?)?;
+                let r = num(kv.get("r").ok_or("lamp X,Y r=R COLOUR")?)?;
+                f.lamp = Some(Some(Lamp { x, y, r, c: colour_ref(arg(3)?, s)? }));
+            }
+        }
+        "dissolve" => {
+            let edge = kv.get("edge").map(|v| colour_ref(v, s)).transpose()?;
+            f.dissolve = Some((num(arg(1)?)?, edge));
+        }
+        "under" | "back" | "over" | "fx" => {
+            let it = item(s, &words[1..])?;
+            match words[0] {
+                "under" => f.under.push(it),
+                "back" => f.back.push(it),
+                "over" => f.over.push(it),
+                _ => f.fx.push(it),
+            }
+        }
+        w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, shift, recolor, lamp, dissolve, under, back, over, fx)", w)),
+    }
+    Ok(())
+}
+
+/// A drawn item: its kind, then points `X,Y`, colours (`#rrggbb`, `RAMP:STEP`), names, settings.
+fn item(s: &Sprite, words: &[&str]) -> Result<Item, String> {
+    let kind = *words.first().ok_or("missing item kind")?;
+    let mut pts = Vec::new();
+    let mut cols = Vec::new();
+    let mut names = Vec::new();
+    let mut kv = HashMap::new();
+    for w in &words[1..] {
+        if let Some((k, v)) = w.split_once('=') {
+            kv.insert(k, v);
+        } else if w.starts_with('#') || w.contains(':') {
+            cols.push(colour_ref(w, s)?);
+        } else if w.contains(',') {
+            pts.push(fxy(w)?);
+        } else {
+            names.push(*w);
+        }
+    }
+    let known = |keys: &[&str]| -> Result<(), String> {
+        match kv.keys().find(|k| !keys.contains(k)) {
+            Some(k) => Err(format!("{}: unknown setting '{}'", kind, k)),
+            None => Ok(()),
+        }
+    };
+    let pt = |i: usize| pts.get(i).copied().ok_or_else(|| format!("{}: expected {} point(s) X,Y", kind, i + 1));
+    let col = |i: usize| cols.get(i).copied().ok_or_else(|| format!("{}: expected a colour", kind));
+    let n = |k: &str, d: Option<f64>| -> Result<f64, String> {
+        match kv.get(k) {
+            Some(v) => num(v),
+            None => d.ok_or_else(|| format!("{}: {}= is required", kind, k)),
+        }
+    };
+    let opt_col = |k: &str| kv.get(k).map(|v| colour_ref(v, s)).transpose();
+    let name = || names.first().map(|v| v.to_string()).ok_or_else(|| format!("{}: expected a name", kind));
+    let lanes = |k: &str| -> Result<Vec<Lane>, String> {
+        match kv.get(k) {
+            None => Ok(Vec::new()),
+            Some(v) => v
+                .split(',')
+                .map(|l| match l.split_once('/') {
+                    Some((a, b)) => Ok(Lane { c: colour_ref(a, s)?, even: Some(colour_ref(b, s)?) }),
+                    None => Ok(Lane { c: colour_ref(l, s)?, even: None }),
+                })
+                .collect(),
+        }
+    };
+    Ok(match kind {
+        "dots" => {
+            known(&[])?;
+            Item::Dots { c: col(0)?, pts: pts.clone() }
+        }
+        "line" => {
+            known(&["beside", "offset", "every"])?;
+            Item::Line { a: pt(0)?, b: pt(1)?, c: col(0)?, beside: opt_col("beside")?, offset: n("offset", Some(0.0))? as i32, every: n("every", Some(1.0))? as usize }
+        }
+        "strip" => {
+            known(&["width", "lanes", "lanes2"])?;
+            let l = lanes("lanes")?;
+            if l.is_empty() {
+                return Err("strip: lanes= is required".to_string());
+            }
+            Item::Strip { a: pt(0)?, b: pt(1)?, width: n("width", None)?, lanes: l, lanes2: lanes("lanes2")? }
+        }
+        "pic" => {
+            known(&[])?;
+            let nm = name()?;
+            if !s.pics.contains_key(&nm) {
+                return Err(format!("pic: no picture '{}' (define it above its use)", nm));
+            }
+            let (x, y) = pt(0)?;
+            Item::Pic { name: nm, x, y }
+        }
+        "piece" => {
+            known(&["angle"])?;
+            let nm = name()?;
+            if !s.pieces.contains_key(&nm) {
+                return Err(format!("piece: no piece '{}' (define it above its use)", nm));
+            }
+            let (x, y) = pt(0)?;
+            Item::Piece { name: nm, x, y, angle: n("angle", Some(0.0))? }
+        }
+        "disc" => {
+            known(&["r", "pad", "colours", "stops"])?;
+            let (x, y) = pt(0)?;
+            let colours = kv.get("colours").ok_or("disc: colours= is required")?.split(',').map(|v| colour_ref(v, s)).collect::<Result<Vec<_>, _>>()?;
+            let stops = match kv.get("stops") {
+                None => Vec::new(),
+                Some(v) => v.split(',').map(num).collect::<Result<Vec<_>, _>>()?,
+            };
+            Item::Disc { x, y, r: n("r", None)?, pad: n("pad", Some(0.0))?, colours, stops }
+        }
+        "arc" => {
+            known(&["r", "from", "to", "width", "inner"])?;
+            let (x, y) = pt(0)?;
+            let c = col(0)?;
+            Item::Arc { x, y, r: n("r", None)?, from: n("from", None)?, to: n("to", None)?, c, width: n("width", Some(1.0))?, inner: opt_col("inner")?.unwrap_or(c) }
+        }
+        "ring" => {
+            known(&["r"])?;
+            let (x, y) = pt(0)?;
+            let r = kv.get("r").ok_or("ring: r=R or r=RX,RY is required")?;
+            let (rx, ry) = if r.contains(',') { fxy(r)? } else { (num(r)?, num(r)?) };
+            Item::Ring { x, y, rx, ry, c: col(0)?, dotted: names.contains(&"dotted") }
+        }
+        "burst" => {
+            known(&["r", "tip", "core"])?;
+            let (x, y) = pt(0)?;
+            let c = col(0)?;
+            Item::Burst { x, y, r: n("r", None)?, c, tip: opt_col("tip")?.unwrap_or(c), core: opt_col("core")?.unwrap_or(c) }
+        }
+        "puff" => {
+            known(&["r", "inner"])?;
+            let (x, y) = pt(0)?;
+            let c = col(0)?;
+            Item::Puff { x, y, r: n("r", None)?, c, inner: opt_col("inner")?.unwrap_or(c) }
+        }
+        "pillar" => {
+            known(&["edge"])?;
+            let ((x0, y0), (x1, y1)) = (pt(0)?, pt(1)?);
+            let core = col(0)?;
+            Item::Pillar { x0, y0, x1, y1, core, edge: opt_col("edge")?.unwrap_or(core) }
+        }
+        k => return Err(format!("unknown item '{}' (dots, line, strip, pic, piece, disc, arc, ring, burst, puff, pillar)", k)),
+    })
+}
+
+/// A frame as text: its colours, one letter each in order of first use, then its rows.
+/// Byte-identical text means pixel-identical frames.
+pub fn pixel_text(f: &Frame) -> String {
+    const KEYS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!$%&()*+,-/:;<=>?@[]^_{|}~";
+    let mut key: Vec<(Rgb, char)> = Vec::new();
+    let mut rows = String::new();
+    for y in 0..f.h {
+        for x in 0..f.w {
+            rows.push(match f.px[y * f.w + x] {
+                None => '.',
+                Some(c) => match key.iter().find(|k| k.0 == c) {
+                    Some(k) => k.1,
+                    None => {
+                        let k = KEYS.chars().nth(key.len()).unwrap_or('?');
+                        key.push((c, k));
+                        k
+                    }
+                },
+            });
+        }
+        rows.push('\n');
+    }
+    let mut out = format!("size {}x{}\n", f.w, f.h);
+    for (c, k) in &key {
+        out.push_str(&format!("color {} {}\n", k, hex_of(*c)));
+    }
+    out.push_str("rows\n");
+    out.push_str(&rows);
+    out.push_str("end\n");
+    out
+}
+
+/// A clip's frames as text: a header, then each frame's duration and pixel text.
+pub fn clip_text(name: &str, frames: &[(f64, Frame)]) -> String {
+    let mut out = format!("clip {} frames={}\n", name, frames.len());
+    for (i, (ms, f)) in frames.iter().enumerate() {
+        out.push_str(&format!("frame {} ms={}\n", i, ms));
+        out.push_str(&pixel_text(f));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comments_keep_colours() {
+        assert_eq!(strip_comment("region y #ffb347   # the eye"), "region y #ffb347  ");
+        assert_eq!(strip_comment("# a note"), "");
+        assert_eq!(strip_comment("#ffb347"), "#ffb347");
+    }
+
+    #[test]
+    fn pasted_rows_read_as_written() {
+        assert_eq!(block_rows("\"\", \"12. 4h\", \"10. 8h\","), vec!["", "12. 4h", "10. 8h"]);
+        assert_eq!(block_rows("8. 5h k"), vec!["8. 5h k"]);
+    }
+
+    #[test]
+    fn a_small_sprite_renders() {
+        let text = "sprite dot 5x4\nink #000000\npass shade\npass outline mode=full\nramp r #100000 #200000 #300000 #400000\nregion a r\nrows\n.\n. 3a\n. 3a\nend\n";
+        let s = parse(text, &|_| Err("no files".to_string())).unwrap();
+        let t = pixel_text(&s.render(None, false).unwrap());
+        assert!(t.starts_with("size 5x4\ncolor a #000000\n"), "{}", t);
+        assert!(t.contains("rows\n.aaa.\n"), "{}", t);
+    }
+
+    #[test]
+    fn a_clip_poses_shifts_and_draws() {
+        let text = "sprite dot 4x3\nink #000000\nregion a #ff0000\nregion b #00ff00\nramp g #101010 #202020\n\
+pic hand x=g:1\nx\nend\ngroup top rows=0-0\nrows\n. a\n. b\nend\n\
+clip wave canvas=6x4 at=1,1 loop\nframe 100\n  move top by=1,0\nframe 50\n  set chars=b to=a\n  shift 0,-1\n  over pic hand 0,0\nend\n";
+        let s = parse(text, &|_| Err("no files".to_string())).unwrap();
+        let f = super::super::anim::render_clip(&s, "wave").unwrap();
+        assert_eq!(f.len(), 2);
+        let t = clip_text("wave", &f);
+        // Frame 0: the top cell moved right, nothing filled behind it.
+        assert!(t.contains("frame 0 ms=100\nsize 6x4\ncolor a #ff0000\ncolor b #00ff00\nrows\n......\n...a..\n..b...\n......\nend\n"), "{}", t);
+        // Frame 1: both cells red, shifted up a row; the hand at (0, 0) moves with the shift and is
+        // outlined in ink where it meets nothing.
+        assert!(t.contains("frame 1 ms=50\nsize 6x4\ncolor a #000000\ncolor b #202020\ncolor c #ff0000\nrows\nabc...\n.ac...\n......\n......\nend\n"), "{}", t);
+    }
+
+    #[test]
+    fn a_clip_turns_tweens_and_makes_room() {
+        // A 3-cell bar standing up from a pivot at its bottom cell, turned a quarter right over two
+        // tweened frames, with a cell of room on the right so the turned bar fits.
+        let text = "sprite bar 2x3\nregion s #ffffff\nregion z #888888\nrows\ns\ns\ns\nend\ngroup bar chars=s\n\
+clip swing room=0,0,2,0\nframe 100\nframe 60 tween=2 ease=out\n  turn bar about=0.5,2.5 angle=90 smear=z\nend\n";
+        let s = parse(text, &|_| Err("no files".to_string())).unwrap();
+        assert_eq!(s.clips[0].frames.len(), 3);
+        let f = super::super::anim::render_clip(&s, "swing").unwrap();
+        let rows = |k: usize| f[k].1.px.chunks(f[k].1.w).map(|r| r.iter().map(|p| match p { None => '.', Some(c) if c[0] == 255 => 's', Some(_) => 'z' }).collect::<String>()).collect::<Vec<_>>().join("/");
+        assert_eq!(rows(0), "s./s./s.");
+        // The canvas is the sprite's size: the bar turned flat runs off its right edge into the room.
+        assert_eq!(rows(2), "../../ss");
+        // The in-between (ease out: 67.5 degrees) shows the smear over the arc swept so far.
+        assert_eq!(rows(1), "zz/.z/ss");
+        // Unknown settings are refused.
+        assert!(parse("sprite a 1x1\nclip c\nframe 1 tween=0\nend\n", &|_| Err(String::new())).is_err());
+        assert!(parse("sprite a 1x1\nclip c\nframe 1 ease=bounce\nend\n", &|_| Err(String::new())).is_err());
+        assert!(parse("sprite a 1x1\nclip c\nfollow chars=a to=nothing\nframe 1\nend\n", &|_| Err(String::new())).is_err());
+    }
+}

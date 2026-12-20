@@ -1,0 +1,4 @@
+# A second look for the same characters: each part one flat tone, a full black outline.
+# Proves nothing in the engine is tied to one style: only the passes listed here run.
+ink #000000
+pass outline mode=full

@@ -1,0 +1,154 @@
+# Carrion Knight, Black vulture. Converted from the app's warrior sources.
+sprite knight 30x36
+style flat.style
+include ramps.txt
+
+region h iron
+region v iron
+region y #ffb347
+region k #15141a
+region r ash
+region c cloak
+region w lining
+region p iron
+region a ironD
+region m iron
+region M ironD
+region g gold
+region q leather
+region s steel
+region b leather
+region t iron
+region l ironD
+region L blackD
+region n iron
+region f iron
+region A plateS
+region G iron
+mark 4,23 2,33 w
+mark 12,14 12,15 t
+mark 8,26 8,33 L
+glint 11,2
+glint 12,2
+glint 10,3
+glint 18,13
+glint 19,13
+glint 6,13
+glint 20,6
+
+rows
+""
+"12. 4h"
+"10. 8h"
+"9. 10h"
+"8. 12h"
+"8. 9h 5v"
+"8. 6h 9v"
+"8. 5h k 2y k 7v"
+"8. 5h 11v"
+"8. 6h 5v 3. 2v"
+"9. 6h 3v 5. v"
+"6. 13r"
+"4. c 15r"
+"3. 2c 5p 6a 6p"
+"3. c 6p 6a 7p"
+"3. c 6p 6a 7p"
+"3. 2c 4p 5a 2g a 5p"
+"3. 3c 2M 6a 2q 2a 3m"
+"3. 3c 3M 5a 2q 2a 3m"
+"3. 3c 3a 5m 2q 4m"
+"3. 3c 3a 12g"
+"3. 4c 7b 2s 4b c"
+"3. 4c 7t 2s 4t c"
+"3. 4c 7t 2s 4t c"
+"2. 5c 6t c 2s 4t 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"2. 6c 4n 2c 2s 4n 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"2. 6c 4l 2c 2s 4l 2c"
+"1. 7c 4l 2c 2s 4l 3c"
+"1. 7c 4l 2c 2s 4l 3c"
+"1. c . 4c 5f 2. s . 6f c"
+"2. c . 2c . 5f 4. 6f"
+end
+
+view bare
+""
+"12. 4h"
+"10. 8h"
+"9. 10h"
+"8. 12h"
+"8. 9h 5v"
+"8. 6h 9v"
+"8. 5h k 2y k 7v"
+"8. 5h 11v"
+"8. 6h 5v 3. 2v"
+"9. 6h 3v 5. v"
+"6. 13r"
+"4. c 15r"
+"3. 2c 5p 6a 6p"
+"3. c 6p 2a t 3a 7p"
+"3. c 6p 2a t 3a 7p"
+"3. 2c 3A p 5a 2g a 2p 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A a 10g 3A"
+"3. 2c 3G 6b 2s 3b 3G"
+"3. 2c 3G 6t 2s 3t 3G"
+"3. c w 2c 7t 2s 4t c"
+"2. 2c w 2c 6t c 2s 4t 2c"
+"2. c 2w 3c 4l 2c 2s 4l 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. c w 4c L 3n 2c 2s 4n 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. 2w 4c L 3l 2c 2s 4l 2c"
+"2. w 5c L 3l 2c 2s 4l 2c"
+". c w 5c L 3l 2c 2s 4l 3c"
+". c w 5c L 3l 2c 2s 4l 3c"
+". c . 4c 5f 2. s . 6f c"
+"2. c . 2c . 5f 4. 6f"
+end
+
+view front
+""
+"12. 4h"
+"10. 8h"
+"9. 10h"
+"8. 12h"
+"8. 4h 4v 4h"
+"8. 2h 8v 2h"
+"8. h k 2y k 2v k 2y k h"
+"8. 2h 8v 2h"
+"9. 3h 4v 3h"
+"10. 3h 2v 3h"
+"6. 13r"
+"4. c 15r"
+"3. 2c 5p 6a 6p"
+"3. c 6p 2a t 3a 7p"
+"3. c 6p 2a t 3a 7p"
+"3. 2c 3A p 5a 2g a 2p 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A 6a 2q 3a 3A"
+"3. 2c 3A a 10g 3A"
+"3. 2c 3G 6b 2s 3b 3G"
+"3. 2c 3G 6t 2s 3t 3G"
+"3. c w 2c 7t 2s 4t c"
+"2. 2c w 2c 6t c 2s 4t 2c"
+"2. c 2w 3c 4l 2c 2s 4l 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. c w 4c L 3n 2c 2s 4n 2c"
+"2. c w 4c L 3l 2c 2s 4l 2c"
+"2. 2w 4c L 3l 2c 2s 4l 2c"
+"2. w 5c L 3l 2c 2s 4l 2c"
+". c w 5c L 3l 2c 2s 4l 3c"
+". c w 5c L 3l 2c 2s 4l 3c"
+". c . 4c 5f 2. s . 6f c"
+"2. c . 2c . 5f 4. 6f"
+end

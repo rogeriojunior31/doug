@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Doug regression check: unit tests, then every example drawing, view and clip against its recorded
+# frames (tests/sprites), templates, adapters and the agent skill. Run from anywhere:
+# tools/doug/regress.sh
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+echo "== cargo test"
+cargo test --release --quiet 2>&1 | grep -E "test result|FAILED|panicked"
+cargo build --release --quiet 2>/dev/null
+exe=target/release/doug
+[ -f "$exe.exe" ] && exe="$exe.exe"
+
+echo "== sprites (examples/vults/*.char against tests/sprites/vults/*.txt)"
+ok=0
+for want in tests/sprites/vults/*.txt; do
+  b=$(basename "$want" .txt); id=${b%%.*}; rest=${b#"$id"}; rest=${rest#.}
+  case "$rest" in "") set -- ;; odd) set -- --odd ;; *) set -- --view "$rest" ;; esac
+  "$exe" sprite "examples/vults/$id.char" -o "$tmp/sprite.txt" "$@"
+  if ! cmp -s "$tmp/sprite.txt" "$want"; then
+    echo "FAIL: $b differs"; diff "$tmp/sprite.txt" "$want" | head -10; exit 1
+  fi
+  ok=$((ok+1))
+done
+echo "ok: $ok frames pixel-identical"
+echo "== clips (examples/vults/*.char --clip against tests/sprites/vults/clips/*.txt)"
+ok=0
+for want in tests/sprites/vults/clips/*.txt; do
+  b=$(basename "$want" .txt); id=${b%%.*}; clip=${b#"$id".}
+  "$exe" sprite "examples/vults/$id.char" --clip "$clip" -o "$tmp/clip.txt"
+  if ! cmp -s "$tmp/clip.txt" "$want"; then
+    echo "FAIL: clip $b differs"; diff "$tmp/clip.txt" "$want" | head -10; exit 1
+  fi
+  ok=$((ok+1))
+done
+frames=$(cat tests/sprites/vults/clips/*.txt | grep -c '^frame ')
+echo "ok: $ok clips, $frames frames pixel-identical"
+echo "== motion (milestone-4 clips against tests/sprites/motion/*.txt, recorded from Doug itself)"
+ok=0
+for want in tests/sprites/motion/*.txt; do
+  b=$(basename "$want" .txt); id=${b%%.*}; clip=${b#"$id".}
+  "$exe" sprite "examples/vults/$id.char" --clip "$clip" -o "$tmp/clip.txt"
+  if ! cmp -s "$tmp/clip.txt" "$want"; then
+    echo "FAIL: motion clip $b differs"; diff "$tmp/clip.txt" "$want" | head -10; exit 1
+  fi
+  ok=$((ok+1))
+done
+echo "ok: $ok motion clips unchanged"
+echo "== templates (examples/vults/humanoid.char and the warriors made from it)"
+# The template with its default slots is the knight: drawn directly, and through `doug new`.
+"$exe" new examples/vults/humanoid.char -o examples/vults/.knight_new.char
+trap 'rm -rf "$tmp" examples/vults/.knight_new.char' EXIT
+for v in "" bare front; do
+  want=tests/sprites/vults/knight${v:+.$v}.txt
+  for f in examples/vults/humanoid.char examples/vults/.knight_new.char; do
+    "$exe" sprite "$f" -o "$tmp/sprite.txt" ${v:+--view $v}
+    if ! cmp -s "$tmp/sprite.txt" "$want"; then
+      echo "FAIL: $f ${v:-main} is not the knight"; diff "$tmp/sprite.txt" "$want" | head -10; exit 1
+    fi
+  done
+done
+rm -f examples/vults/.knight_new.char
+echo "ok: the template's defaults draw the knight (main, bare, front) pixel-identically"
+# The new warriors are what `doug new` writes, and draw as recorded, with no unknown (magenta) pixel.
+"$exe" new examples/vults/humanoid.char --set name=turkeyknight --set head=head-turkey --set weapon=staff --set hold=side --set cloth=moss -o examples/vults/.t1.char
+"$exe" new examples/vults/humanoid.char --set name=kinghunter --set head=head-king --set gear=hood-hunter --set cape=cape-hunter --set metal=leather --set metal_dark=walnut --set trim=bronze -o examples/vults/.t2.char
+"$exe" new examples/vults/robed.char --set name=condorcleric --set head=head-condor --set gear=ruff-condor -o examples/vults/.t3.char
+trap 'rm -rf "$tmp" examples/vults/.t[123].char' EXIT
+for pair in 1:turkey_knight 2:king_hunter 3:condor_cleric; do
+  if ! cmp -s "examples/vults/.t${pair%%:*}.char" "examples/vults/${pair#*:}.char"; then
+    echo "FAIL: examples/vults/${pair#*:}.char is not what doug new writes"; diff "examples/vults/.t${pair%%:*}.char" "examples/vults/${pair#*:}.char" | head -10; exit 1
+  fi
+done
+rm -f examples/vults/.t[123].char
+ok=0
+for want in tests/sprites/templates/*.txt; do
+  b=$(basename "$want" .txt); id=${b%%.*}; clip=${b#"$id"}; clip=${clip#.}
+  if [ -z "$clip" ]; then "$exe" sprite "examples/vults/$id.char" -o "$tmp/t.txt"; else "$exe" sprite "examples/vults/$id.char" --clip "$clip" -o "$tmp/t.txt"; fi
+  if grep -qi "#ff00ff" "$tmp/t.txt"; then echo "FAIL: $b has unknown-region (magenta) pixels"; exit 1; fi
+  if ! cmp -s "$tmp/t.txt" "$want"; then
+    echo "FAIL: $b differs"; diff "$tmp/t.txt" "$want" | head -10; exit 1
+  fi
+  ok=$((ok+1))
+done
+echo "ok: 3 warriors made with doug new; $ok drawings and clips as recorded, no magenta"
+echo "== adapters (app sheets in and out, Aseprite)"
+# An app sheet imported and exported again comes back byte for byte; the converted warrior exported
+# as an app sheet is, clip by clip and frame by frame, the app's own (doug diff compares the clips
+# both have: all but the app's takeoff and land and Doug's fly). The fixture is the knight's sheet;
+# with the Vults checkout beside Doug, all its sheets (tools/vults/sheets.mjs also checks bytes).
+sheets=tests/sprites/sheets/knight.json
+[ -d ../Vults/ui/src/character/casts/warriors ] && sheets=$(ls ../Vults/ui/src/character/casts/warriors/*.json | grep -v -e cast.json -e pack.json)
+ok=0; frames=0
+for sh in $sheets; do
+  id=$(basename "$sh" .json)
+  "$exe" import "$sh" -o "$tmp/imp.char"
+  "$exe" export "$tmp/imp.char" --format app -o "$tmp/rt.json"
+  if ! cmp -s "$tmp/rt.json" "$sh"; then echo "FAIL: $id: import + export is not byte-identical"; "$exe" diff "$sh" "$tmp/rt.json" | tail -5; exit 1; fi
+  "$exe" export "examples/vults/$id.char" --format app --fit-top -1 -o "$tmp/own.json"
+  if ! "$exe" diff "$sh" "$tmp/own.json" > "$tmp/diff.txt"; then echo "FAIL: $id: the converted warrior's export differs from its sheet"; tail -5 "$tmp/diff.txt"; exit 1; fi
+  grep -q "^36 clips" "$tmp/diff.txt" || { echo "FAIL: $id: expected 36 clips in common"; tail -1 "$tmp/diff.txt"; exit 1; }
+  frames=$((frames + $(tail -1 "$tmp/diff.txt" | sed -E 's/.* ([0-9]+) frames compared.*/\1/')))
+  ok=$((ok+1))
+done
+echo "ok: $ok app sheets round-trip byte-identically; the converted warriors' exports match them ($frames frames)"
+"$exe" export examples/vults/knight_motion.char --format aseprite -o "$tmp/knight_motion_aseprite.json"
+for e in json png; do
+  if ! cmp -s "$tmp/knight_motion_aseprite.$e" "tests/sprites/sheets/knight_motion_aseprite.$e"; then echo "FAIL: the Aseprite export ($e) changed"; exit 1; fi
+done
+echo "ok: Aseprite export as recorded"
+echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
+bash tools/doug/skill_check.sh
+echo "all checks passed"

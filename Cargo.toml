@@ -1,0 +1,17 @@
+[package]
+name = "doug"
+version = "0.1.0"
+edition = "2021"
+description = "Pixel-art characters and animations from text files"
+license = "MIT"
+
+[[bin]]
+name = "doug"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

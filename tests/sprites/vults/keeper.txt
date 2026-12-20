@@ -1,0 +1,73 @@
+size 30x36
+color a #15141a
+color b #1c1a22
+color c #2a282e
+color d #5a5866
+color e #a2a0ae
+color f #7a7886
+color g #48464e
+color h #6a6872
+color i #8a8892
+color j #0c0a10
+color k #d2fff2
+color l #56535e
+color m #a6a2ac
+color n #3e3c48
+color o #6af0c8
+color p #d8ceb8
+color q #243c2a
+color r #3e6040
+color s #6a9050
+color t #a49a84
+color u #a8a8b6
+color v #7a7a88
+color w #3a2a1c
+color x #5a4430
+color y #30443a
+color z #405848
+color A #56705e
+color B #d8c8a0
+color C #22302a
+color D #18221e
+color E #3a2a20
+color F #6e4a30
+color G #101614
+color H #24a088
+rows
+..abbbbba..aaccccca...........
+.abdeefdbaaccgghhhca..........
+abdefbffdbcgghiihhgca.........
+abdebbbfdbcghihhggbbcaaaaa....
+abdffbffdbgghhgggjkgcllmmmaa..
+abdffbfdnbgggggggjogclmmmmppa.
+abqrsrqrqbcgggggggggcalmmmpta.
+abuvuvuvubacgggggggca.aaaata..
+.aaabwbaaaabccgggcca......a...
+....awa.aabdfffffdba..........
+....axaanbbdndndndbbaaaa......
+....awqssqffdnqaaaaabbbbaa....
+....axsssrqdnqsqjujjujedbba...
+...ayzArqssqrssrqbdfeffefdba..
+..aqyzArsrrBrrrrbdfbbbbbbfdba.
+..aqyzAqrqrqrqCqbdfbdffdbfnba.
+..aqyzADqyqqzqCCbdbdfeefdbdba.
+..aqEFEDzqCDzyqCbdbffjjffbnba.
+...aEEEDzqCDzyCCbdbfdoodfbnba.
+...aGwCDzyCCDzyCbdbffooffbnba.
+...aGxCDzyCCDzyCbdbdfoHfdbnba.
+...aGwCDzyCCDzyCbdbdffffdbnba.
+..afwxfwwfvuvwwfbdfbbbbbbfnba.
+..aGDwDzyvCDzuCCjujjujfdfdnba.
+..aGDvDzyCvuvyCCbdeeeeedfHnba.
+..aGDwDryCwDwyrCbdejeejdfHnba.
+..aGrxDeyrvruzfCbdeoeeodfdnba.
+..aGnwrerdudvrfrbdfeeeedfdnba.
+.abrdxbfddrnbfddbdfejjefddnba.
+.abndwHbdddbefddbdHdffdfdnnba.
+.abndxHbbddbefddbdHdffdfdnnba.
+.abndwendfdnndfdbrdfddfdnrnba.
+.abndvndfenndfenbqrsrqrsrqqba.
+..aaawbdffdbdffdbbbbbbbbbbba..
+....axbbbbbbbbbbbaaaaaaaaaa...
+.....aaaaaaaaaaaa.............
+end

@@ -1,0 +1,182 @@
+# Motion: rig, clips, recipes
+
+Full reference: `docs/sprites.md`, "Clips" (frame lines, selections, turning, keyframes, followers,
+smears, items). Every recipe here is a clip of `../examples/imp.char`, a 21x22 imp (the starter
+redrawn with horns and a pitchfork in its right hand): read its rows beside a recipe, render it
+with `doug sprite`, then adjust rows, columns, pivots and offsets to your drawing.
+
+## Anatomy
+
+```text
+group head rows=0-9 cols=0-14      # selections by rows, columns, chars (chars=, not=)
+group eyes chars=e
+group weapon chars=af cols=12-20   # the arm and the pitchfork, not the other arm
+
+clip NAME canvas=WxH at=X,Y [room=L,T,R,B] [floor] [loop]
+follow SEL to=GROUP|body lag=N [drag=D] [fill=F]   # before the first frame
+frame MS [tween=N] [ease=linear|in|out|in-out|hold]
+  operation lines (move, cut, set, turn, shift, recolor, lamp, dissolve)
+  item lines (under, back, over, fx + dots, line, pic, puff, ring, ...)
+end
+```
+
+- A frame starts from the drawing at rest; it does not inherit the previous frame's operations.
+  To hold a pose, repeat its lines (as the attack below does).
+- `canvas` and `at` place the drawing in a bigger frame; leave space where the body goes (a hop
+  needs `at=` rows above it). Operations and items use the drawing's coordinates.
+- `floor`: a body shifted down keeps its feet on the ground, the legs pressed shorter (a crouch).
+- `room=L,T,R,B`: cells round the drawing for parts turned or moved out past it.
+- `tween=N`: this frame is a key reached over N frames from the frame before; `move`, `turn` and
+  `shift` amounts ease, everything else holds.
+- Timing: 80 to 150 ms for motion frames, 300 to 900 ms for held poses, 40 to 60 ms for a fast swing.
+
+**See what a group selects** with a probe clip: an unknown char renders magenta.
+
+```text
+clip probe
+frame 100
+  set weapon to=@
+end
+```
+
+`doug sprite FILE.char --clip probe -o probe.png --scale 8`, look, then delete the clip.
+
+## Idle: breathing, a lagging head, a blink
+
+```char
+group chest rows=10-16 cols=0-11
+clip idle canvas=25x26 at=2,3 floor loop
+follow head to=chest lag=1 fill=below
+follow weapon to=chest lag=0
+frame 700
+frame 120 tween=2 ease=in-out
+  move chest by=0,-1 fill=below
+frame 600
+  move chest by=0,-1 fill=below
+frame 120 tween=2 ease=in-out
+frame 400
+frame 100
+  set eyes to=h
+frame 500
+end
+```
+
+`fill=below` closes the hole a lifted part leaves with the cell under it. The eye blink paints the
+eyes with the skin char.
+
+## Attack: anticipation, swing with a smear, impact, return
+
+```char
+ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
+region _ smear
+
+clip attack canvas=36x30 at=4,6 room=2,6,14,2 floor loop
+follow head to=body lag=1 fill=below
+frame 300
+frame 70 tween=2 ease=out
+  turn weapon about=13.5,13 angle=-30
+  shift -1,1
+frame 240
+  turn weapon about=13.5,13 angle=-30
+  shift -1,1
+frame 50 tween=2 ease=in
+  turn weapon about=13.5,13 angle=80 smear=_ depth=0.4
+  shift 1,0
+frame 300
+  turn weapon about=13.5,13 angle=80
+  shift 1,0
+  fx puff 27,20 r=2 #55545f inner=#7c7b86
+frame 100 tween=3 ease=in-out
+end
+```
+
+`angle` is degrees clockwise; the pivot is the shoulder. Wind-up against the blow, a held beat,
+the swing fast (short frames, `ease=in`), the hit held, then an eased return (the last key has no
+operations: back to rest). Add `behind` to a `turn` so the part passes behind the body.
+
+## Hurt: a flash and a knock back
+
+```char
+clip hurt canvas=25x26 at=2,3 floor
+frame 60
+  recolor h #ffffff
+  recolor a #ffffff
+  shift -1,0
+frame 80
+  shift -2,1
+  set eyes to=m
+frame 300 tween=3 ease=out
+end
+```
+
+## Death: a burn away, one frame per step
+
+`dissolve` is not tweened, so write each step:
+
+```char
+clip die canvas=25x26 at=2,3 floor
+frame 120
+  set eyes to=m
+frame 90
+  set eyes to=m
+  shift 0,1
+  dissolve 0.2 edge=#e0604c
+frame 90
+  set eyes to=m
+  shift 0,2
+  dissolve 0.45 edge=#e0604c
+frame 90
+  shift 0,3
+  dissolve 0.9 edge=#e0604c
+frame 400
+  dissolve 1.2
+end
+```
+
+## Hop: crouch, rise, hang, land
+
+```char
+clip hop canvas=25x32 at=2,9 floor loop
+frame 300
+frame 90 tween=2 ease=out
+  shift 0,2
+frame 80 tween=3 ease=out
+  shift 0,-6
+frame 160
+  shift 0,-7
+frame 80 tween=3 ease=in
+  shift 0,0
+frame 90
+  shift 0,2
+frame 160 tween=2 ease=out
+end
+```
+
+A follower (`follow head to=body lag=1`) on a motion this big tears the head off for a frame
+(the body moves 7 pixels while the head is a frame behind): keep followers for small motion.
+
+## Step in place
+
+```char
+group legl rows=17-20 cols=0-8
+group legr rows=17-20 cols=9-12
+clip walk canvas=25x26 at=2,3 loop
+follow head to=body lag=1 fill=below
+frame 140
+  move legl by=0,-1
+  shift 0,-1
+frame 140
+frame 140
+  move legr by=0,-1
+  shift 0,-1
+frame 140
+end
+```
+
+## Effects
+
+Items draw round the body: `fx` (over everything, fixed on the canvas), `over`/`back` (outlined,
+moving with the shift), `under`. Useful ones: `fx puff X,Y r=R COLOUR inner=COLOUR` (dust),
+`fx ring X,Y r=R COLOUR [dotted]` (a spell), `fx burst X,Y r=R COLOUR` (a hit spark), `fx dots
+COLOUR X,Y X,Y` (sparks), `over pic NAME X,Y` (a small literal picture defined in a `pic` block).
+`lamp X,Y r=R COLOUR` lights the frame's edges near a point (a cast spell, fire).

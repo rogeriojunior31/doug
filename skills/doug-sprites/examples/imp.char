@@ -1,0 +1,147 @@
+# The imp of the skill's motion recipes (reference/motion.md): the starter (starter/goblin.char)
+# redrawn with horns and a pitchfork. Every clip block of motion.md is in this file as written;
+# tools/doug/skill_check.sh checks that and renders every clip.
+sprite imp 21x22
+style ../../../examples/vults/vults.style
+
+ramp skin  #4a1416 #7a2224 #b83a34 #e0604c
+ramp horn  #6b6250 #a39a80 #d4ccb2 #f2ecdc
+ramp tunic #1c1f28 #2a2e3a #3c4252 #565e72
+ramp pants #221a28 #35293e #4c3c57 #67536f
+ramp brass #6b4a1e #9c7430 #d0a64a #f2d98a
+ramp iron  #2a2d37 #4a505e #767e90 #b4bccb
+region h skin
+region a skin
+region n horn
+region b tunic
+region l pants
+region t brass
+region f iron
+region e #ffd25a
+region m #15141a
+
+rows
+    .....................
+    .....n......n...f.f..
+    .....nhhhhhhn...f.f..
+    .....hhhhhhhh...fff..
+    ....hhhhhhhhhh...f...
+    ....hheehhheeh...f...
+    ....hhhhhhhhhh...f...
+    .....hhhmmhhh....f...
+    ......hhhhhh.....f...
+    ........hh.......f...
+    ......bbbbbb.....f...
+    .....abbbbbba....f...
+    ....aabbbbbbaa...f...
+    ....aabbbbbbaaaaaa...
+    ....aabbbbbb.....f...
+    ......tttttt.....f...
+    ......bbbbbb.....f...
+    ......ll..ll.....f...
+    ......ll..ll.....f...
+    ......ll..ll.....f...
+    .....lll..lll....f...
+    .....................
+end
+glint 7,3
+
+group head rows=0-9 cols=0-14
+group eyes chars=e
+group weapon chars=af cols=12-20
+
+group chest rows=10-16 cols=0-11
+clip idle canvas=25x26 at=2,3 floor loop
+follow head to=chest lag=1 fill=below
+follow weapon to=chest lag=0
+frame 700
+frame 120 tween=2 ease=in-out
+  move chest by=0,-1 fill=below
+frame 600
+  move chest by=0,-1 fill=below
+frame 120 tween=2 ease=in-out
+frame 400
+frame 100
+  set eyes to=h
+frame 500
+end
+
+ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
+region _ smear
+
+clip attack canvas=36x30 at=4,6 room=2,6,14,2 floor loop
+follow head to=body lag=1 fill=below
+frame 300
+frame 70 tween=2 ease=out
+  turn weapon about=13.5,13 angle=-30
+  shift -1,1
+frame 240
+  turn weapon about=13.5,13 angle=-30
+  shift -1,1
+frame 50 tween=2 ease=in
+  turn weapon about=13.5,13 angle=80 smear=_ depth=0.4
+  shift 1,0
+frame 300
+  turn weapon about=13.5,13 angle=80
+  shift 1,0
+  fx puff 27,20 r=2 #55545f inner=#7c7b86
+frame 100 tween=3 ease=in-out
+end
+
+clip hurt canvas=25x26 at=2,3 floor
+frame 60
+  recolor h #ffffff
+  recolor a #ffffff
+  shift -1,0
+frame 80
+  shift -2,1
+  set eyes to=m
+frame 300 tween=3 ease=out
+end
+
+clip die canvas=25x26 at=2,3 floor
+frame 120
+  set eyes to=m
+frame 90
+  set eyes to=m
+  shift 0,1
+  dissolve 0.2 edge=#e0604c
+frame 90
+  set eyes to=m
+  shift 0,2
+  dissolve 0.45 edge=#e0604c
+frame 90
+  shift 0,3
+  dissolve 0.9 edge=#e0604c
+frame 400
+  dissolve 1.2
+end
+
+clip hop canvas=25x32 at=2,9 floor loop
+frame 300
+frame 90 tween=2 ease=out
+  shift 0,2
+frame 80 tween=3 ease=out
+  shift 0,-6
+frame 160
+  shift 0,-7
+frame 80 tween=3 ease=in
+  shift 0,0
+frame 90
+  shift 0,2
+frame 160 tween=2 ease=out
+end
+
+group legl rows=17-20 cols=0-8
+group legr rows=17-20 cols=9-12
+clip walk canvas=25x26 at=2,3 loop
+follow head to=body lag=1 fill=below
+frame 140
+  move legl by=0,-1
+  shift 0,-1
+frame 140
+frame 140
+  move legr by=0,-1
+  shift 0,-1
+frame 140
+end

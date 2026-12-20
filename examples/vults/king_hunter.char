@@ -1,0 +1,260 @@
+# Made with `doug new examples/vults/humanoid.char --set name=kinghunter --set head=head-king --set gear=hood-hunter --set cape=cape-hunter --set metal=leather --set metal_dark=walnut --set trim=bronze`. A plain file: edit it freely.
+# Slots: name=kinghunter size=30x36 body=body-knight head=head-king gear=hood-hunter cape=cape-hunter weapon=greatsword hold=hand metal=leather metal_dark=walnut trim=bronze cloth=cloak lining=lining
+sprite kinghunter 30x36
+style vults.style
+include ramps.txt
+
+# The smear a swung weapon leaves.
+ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
+region _ smear
+
+# part body-knight (body)
+region a ash
+region b leather
+region c walnut
+region d walnut
+region e leather
+region f bronze
+region g leather
+region h leather
+region i walnut
+region j leather
+region k leather
+region l plateS
+region m leather
+region n blackD
+mark 12,14 12,15 h
+mark 8,26 8,33 n
+glint 18,13
+glint 19,13
+glint 6,13
+# part cape-hunter (cape)
+region u #12121c
+region v #1c1e2c
+region w #282e44
+region x #08080c
+# part head-king (head)
+region A #8a6aa8
+region B #5a4278
+region C #34264a
+region D #c8601e
+region E #f7a12b
+region F #d2302f
+region G #f6f1e6
+region H #120e10
+region I #3a3240
+region J #e8582f
+region K #d9452f
+region L #f0952e
+region M #a8281e
+region N #f7c84a
+# part hood-hunter (gear)
+region Q #3c4662
+region R #282e44
+region S #6a7898
+region T #5e1a22
+region U #1c1e2c
+region V #12121c
+region W #ff9a2a
+region X #ffe08a
+region q #08080c
+region r #08080c
+region s #ece4cc
+# part greatsword (weapon)
+region Y gold
+region Z leather
+region % steel
+
+rows
+"5. U R 4Q 5S Q"
+"4. U R 5Q 6S 5Q U"
+"4. U R 2Q 3R 2Q 9S Q"
+"3. V U R 2Q R W X 11Q 3. q"
+"3. V U 10R 8U"
+"3. V U 2R 2r q s 7q s 4q"
+"3. u v 2w x 5B F B 3I 2J"
+"3. u v 2w x C B 2K 2L C 2I 2. 2J"
+"3. u v 2w x . M K L 2N L"
+"3. u v 2w x"
+"3. u v 3w"
+"2. x u v w 13a"
+"2. x u v 15a"
+"2. x u v 5b 6c 6b"
+"2. x u 6b 6c 7b"
+"2. x u 6b 6c 7b"
+"2. x u v 4b 5c 2Y c 5b"
+"2. x u v w 2d 6c 2Z 2c 3e"
+"2. x u v w 3d 5c 2Z 2c 3e"
+"2. x u v w 3c 5e 2Z 4e"
+"2. x u v w 3c 12f"
+"2. x u v 2w 7g 2% 4g"
+". x u v 3w 7h 2% 4h"
+". x u v 3w 7h 2% 4h"
+". u v w . 2w 6h . 2% 4h"
+". u v w 2. w . 4i 2. 2% 4i"
+"2. u v 2. w . 4i 2. 2% 4i"
+"3. u 4. 4i 2. 2% 4i"
+"8. 4j 2. 2% 4j"
+"8. 4i 2. 2% 4i"
+"8. 4i 2. 2% 4i"
+"8. 4i 2. 2% 4i"
+"8. 4i 2. 2% 4i"
+"8. 4i 2. 2% 4i"
+"7. 5k 2. % . 6k"
+"7. 5k 4. 6k"
+end
+
+# The other drawings the body has: the weapon put away, and turned to face you.
+view bare
+"5. U R 4Q 5S Q"
+"4. U R 5Q 6S 5Q U"
+"4. U R 2Q 3R 2Q 9S 2Q q"
+"3. V U R 2Q R W X 13Q 2q"
+"3. V U 10R 9U 2q"
+"3. V U 2R 2r q s 7q s 4q"
+"3. u v 2w x 5B F B 3I 2J"
+"3. u v 2w x C B 2K 2L C 2I 2. 2J"
+"3. u v 2w x . M K L 2N L"
+"3. u v 2w x"
+"3. u v 3w"
+"2. x u v w 13a"
+"2. x u v 15a"
+"2. x u v 5b 6c 6b"
+"2. x u 6b 2c h 3c 7b"
+"2. x u 6b 2c h 3c 7b"
+"2. x u v 3l b 5c 2Y c 2b 3l"
+"2. x u v 3l 6c 2Z 3c 3l"
+"2. x u v 3l 6c 2Z 3c 3l"
+"2. x u v 3l 6c 2Z 3c 3l"
+"2. x u v 3l c 10f 3l"
+"2. x u v 3m 6g 2% 3g 3m"
+". x u v w 3m 6h 2% 3h 3m"
+". x u v 3w 7h 2% 4h"
+". u v w . 2w 6h . 2% 4h"
+". u v w 2. w . 4i 2. 2% 4i"
+"2. u v 2. w . n 3i 2. 2% 4i"
+"3. u 4. n 3i 2. 2% 4i"
+"8. n 3j 2. 2% 4j"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"7. 5k 2. % . 6k"
+"7. 5k 4. 6k"
+end
+view front
+"6. R 5Q 4S 2Q 4R"
+"6. 2R Q W X R 4S R W X 3R"
+"6. U 5R S 2B S 5R U"
+"6. U 4R Q S 2B S Q 4R U"
+"6. V U 3R 2Q 2q 2Q 3R U V"
+"6. V s 12q s V"
+"6. u . B F G H 2I H G F C"
+"6. u v C K 2B 2I 2B K C"
+"6. u v . M K L 2J L K M"
+"6. u v"
+"6. u v"
+"6. 13a"
+"5. 15a"
+"5. 5b 6c 6b"
+"4. 6b 2c h 3c 7b"
+"4. 6b 2c h 3c 7b"
+"5. 3l b 5c 2Y c 2b 3l"
+"5. 3l 6c 2Z 3c 3l"
+"5. 3l 6c 2Z 3c 3l"
+"5. 3l 6c 2Z 3c 3l"
+"5. 3l c 10f 3l"
+"5. 3m 6g 2% 3g 3m"
+"5. 3m 6h 2% 3h 3m"
+"6. u 7h 2% 4h"
+"7. 6h . 2% 4h"
+"8. 4i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3j 2. 2% 4j"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"8. n 3i 2. 2% 4i"
+"7. 5k 2. % . 6k"
+"7. 5k 4. 6k"
+end
+
+# The rig, by role: clips below work for any parts placed as these roles.
+group head chars=ABCDEFGHIJKLMNURQSVWXqrs
+group eyes chars=G
+group cape chars=uvwx
+group weapon chars=YZ%
+group chest rows=11-24 not=ABCDEFGHIJKLMNURQSVWXqrsuvwxYZ%
+
+# Idle: the chest rises and falls; the head follows a frame late, the cape two frames late; a blink.
+clip idle canvas=36x44 at=3,6 floor loop
+follow head to=chest lag=1 fill=below
+follow cape to=chest lag=2 fill=below
+follow weapon to=chest lag=0
+frame 900
+frame 120 tween=3 ease=in-out
+  move chest by=0,-1 fill=below
+frame 800
+  move chest by=0,-1 fill=below
+frame 120 tween=3 ease=in-out
+frame 600
+frame 110
+  set eyes to=B
+frame 700
+end
+
+# Attack: the weapon drawn back (anticipation, held a beat, the body leaning back), a fast swing
+# with a smear, the blow held, and an eased return. The weapon's own turns (raise, strike) come from
+# its part, so a sword and a staff each swing their own way; `rest` brings it back round.
+clip attack canvas=64x56 at=14,14 room=14,14,20,4 floor loop
+follow head to=chest lag=1 fill=below
+follow cape to=body lag=1 fill=below
+frame 300
+frame 70 tween=3 ease=out
+  turn weapon behind about=15,19 angle=150
+  move chest by=-1,0 fill=below
+  shift -1,1
+frame 260
+  turn weapon behind about=15,19 angle=150
+  move chest by=-1,0 fill=below
+  shift -1,1
+frame 45 tween=3 ease=in
+  turn weapon about=15,19 angle=300 smear=_ depth=0.4
+  move chest by=1,0 fill=below
+  shift 2,0
+frame 320
+  turn weapon about=15,19 angle=300
+  move chest by=1,0 fill=below
+  shift 2,0
+  fx puff 34,35 r=2 #55545f inner=#7c7b86
+frame 110 tween=4 ease=in-out
+  turn weapon about=15,19 angle=360
+end
+
+# Cheer: a crouch, a hop with the weapon held up high, a landing that squashes onto the feet.
+clip cheer canvas=48x52 at=9,12 room=10,14,10,2 floor loop
+follow head to=body lag=1 drag=0.3 fill=below
+follow cape to=body lag=2 fill=below
+frame 300
+frame 90 tween=2 ease=out
+  shift 0,2
+frame 80 tween=3 ease=out
+  turn weapon about=15,19 angle=180
+  move weapon by=0,-2
+  shift 0,-5
+frame 200
+  turn weapon about=15,19 angle=180
+  move weapon by=0,-2
+  shift 0,-6
+  set eyes to=B
+frame 80 tween=3 ease=in
+  turn weapon about=15,19 angle=180
+  move weapon by=0,-2
+  shift 0,0
+frame 90
+  shift 0,2
+frame 160 tween=2 ease=out
+end

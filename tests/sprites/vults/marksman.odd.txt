@@ -1,0 +1,91 @@
+size 30x36
+color a #bfb498
+color b #d8d0b4
+color c #efe6c8
+color d #15141a
+color e #3a3e4a
+color f #8a92a4
+color g #5a3418
+color h #3a2010
+color i #425440
+color j #2c3a2f
+color k #6a4a14
+color l #a87a24
+color m #1d2620
+color n #8a1e1e
+color o #2e313c
+color p #8ae0f0
+color q #904228
+color r #faf8f2
+color s #e0402e
+color t #45454c
+color u #141218
+color v #f2e6a0
+color w #86868e
+color x #2a2522
+color y #682b1c
+color z #2e2628
+color A #1e2028
+color B #2e3440
+color C #b82e2a
+color D #dc4a3a
+color E #7e5636
+color F #6a7486
+color G #cdb58e
+color H #ab9068
+color I #909aac
+color J #485060
+color K #5a1414
+color L #8a7050
+color M #5a3a26
+color N #e6d4b0
+color O #7e4e26
+color P #5e6474
+color Q #5e4024
+color R #ab8456
+color S #a46e3c
+color T #3a2614
+color U #86603a
+color V #8c8c96
+color W #d4d4da
+color X #b4b4bc
+color Y #a87a50
+color Z #3a2418
+rows
+....ababcdcd...........efd....
+...abgbgchcdddd........efed...
+....dggghhdiiiid.......efed...
+.....dghhdjjjjjjd......efed...
+......kldmmmmmmmmd.....efeddd.
+......dddnnnnnnnnndd...efeoood
+.....djjjjjjjjjjjjjjd..efeopod
+......dqrrrrrrrrcccd...efelod.
+......dqrcccaaaasaadttttfeood.
+......dqbbbbauusvsuuwwwwfeood.
+......dqqbbbbcccsbuttttxfelod.
+.......dyybaaaaaazzddddxfeAood
+......BBaCCDDDDnnzznd..efeEdd.
+.....BFFcGGnnnnHHcIFB..efeEd..
+....BFJBcGGGnKGHLcIFJB.efeEd..
+....BFJBcMGGGKGHLcIJJJBdfeeMd.
+....BFJBcNMlGHHHLcJJJBBOOPelMd
+....BFJBbNNMGlHLLcJBBdhhhQPlMd
+....BBBBbHHHMLlLLcddd.ddRQPMd.
+....dOOabHLLLLMLLcd....dRQMd..
+....dhhabbbaaaMbbbd....dRQMd..
+.....ddklMMMMMMMld.....dRQQEd.
+........dSlSSSSglhd....dRQTEd.
+........dSSOOgggghd....dUQTEd.
+........dSgghdOgghd....dUQTEd.
+........dOgghdOgghd....dUQTEd.
+........dOgghdOhhhd....dUQQTd.
+........dhhhhdhhhhd....dUQQTd.
+........VWWWWVWWWWd....dUQQTd.
+........VWXXVVWXXVd....dUQTTd.
+........VVVVVVVVVVd...dUQQTTd.
+........dYYMMdYYYYd...dUQQTTd.
+........dEMMZdYMMZd...dUQQTTd.
+........dEMMZdYMMZd...dTTTTTd.
+.......dMMMZZdMMMMZd..dPPPPPd.
+......dMZZZZZdMZZZZZd..ddddd..
+end

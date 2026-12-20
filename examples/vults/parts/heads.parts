@@ -1,0 +1,189 @@
+# Heads, one per species. `chars eyes` are the eye chars a blink paints, `chars lid` what it paints them with.
+# Cut from the example warriors by tools/vults/parts.py; anchors and points are in each part's own frame.
+
+# Black vulture in a closed helm (the knight)
+part head-black-helm anchor=1,10
+region A iron
+region B iron
+region C #15141a
+region D #ffb347
+glint 3,1
+glint 4,1
+glint 2,2
+glint 12,5
+chars eyes D
+chars lid C
+rows
+"4. 4A"
+"2. 8A"
+". 10A"
+"12A"
+"9A 5B"
+"6A 9B"
+"5A C 2D C 7B"
+"5A 11B"
+"6A 5B 3. 2B"
+". 6A 3B 5. B"
+end
+view front
+"4. 4A"
+"2. 8A"
+". 10A"
+"12A"
+"4A 4B 4A"
+"2A 8B 2A"
+"A C 2D C 2B C 2D C A"
+"2A 8B 2A"
+". 3A 4B 3A"
+"2. 3A 2B 3A"
+end
+end
+
+# Turkey vulture: bare red head, pale bill (the hunter)
+part head-turkey anchor=1,6
+region A #6a1a1c
+region B #a82c28
+region C #d4564a
+region D #ea7a60
+region E #ece2c6
+region F #bcae8c
+region G #f2e8d0
+region H #120e10
+region I #7e7460
+chars eyes G
+chars lid B
+rows
+"A B C 2D C 2E F"
+"A 2B G H B 4E F"
+"2A 4B F 3E F I"
+". 2A 2B 4. 2I"
+"2. 2A B"
+end
+view front
+"2. A 2C 2D 2C A"
+". A G H B 2E B H G A"
+". A 3B 2E 3B A"
+"2. A 2B 2F 2B A"
+"3. 2A 2I 2A"
+end
+end
+
+# King vulture: dark crown, orange wattles (the cleric)
+part head-king anchor=1,9
+region A #8a6aa8
+region B #5a4278
+region C #34264a
+region D #c8601e
+region E #f7a12b
+region F #d2302f
+region G #f6f1e6
+region H #120e10
+region I #3a3240
+region J #e8582f
+region K #d9452f
+region L #f0952e
+region M #a8281e
+region N #f7c84a
+chars eyes G
+chars lid B
+rows
+"2. 2A 2B"
+". 2A 4B C"
+"2A 5B C D 2E"
+"A 3B F G H C D 3E"
+"5B F B 3I 2J"
+"C B 2K 2L C 2I 2. 2J"
+". M K L 2N L"
+end
+view front
+"3. 2A 2B"
+". 3A 4B C"
+"2A 7B C"
+"A 2B D 2E D 2B C"
+"B F G H 2I H G F C"
+"C K 2B 2I 2B K C"
+". M K L 2J L K M"
+end
+end
+
+# Andean condor: dark head, red comb (the sentinel)
+part head-condor anchor=2,9
+region A #7a1a24
+region B #b03440
+region C #4a3238
+region D #a08084
+region E #7a5a60
+region F #6a5a60
+region G #f2f2f6
+region H #ff5a3c
+region I #e8dcc0
+region J #b0a488
+chars eyes HG
+chars lid C
+rows
+"3. 2A B A"
+"2. C 2A 2B 2A"
+". C D 2E A 2B 2A"
+"C D 4E 2C 2A F"
+"C 5E G H C F 2I"
+"C 4E 4C F 3I"
+". C 3E 4C . J I J"
+"2. C 2E 3C 3. J"
+end
+view front
+"4. A B 2A"
+"3. C A B 2A C"
+"2. C D A B 2A E C"
+". C D 2E 2A 2C E C"
+". C 3E 6C"
+". C E H E 2A C H 2C"
+". C E C F 2I F 3C"
+"2. 2C F 2I F 2C"
+end
+end
+
+# Hooded vulture under a cowl (the necromancer)
+part head-hooded anchor=5,10
+region A #4e6a5e
+region B #36504a
+region C #263a34
+region D #1a2824
+region E #7e6630
+region F #070b0a
+region G #d6d0c4
+region H #8e8a80
+region I #6a4448
+region J #946468
+region K #b88484
+region L #0c080e
+region M #6af0c8
+region N #b4a47e
+region O #6e6450
+region P #111a18
+chars eyes M
+chars lid J
+rows
+"6. A B 2C D"
+"4. 2A 2B 4C D"
+"3. 2A D 2B 4C 2D"
+"2. 2A D 4B 3C 3D"
+"D . 2A D B D B E 2F 3G H D"
+". A B D C D E F 2G 2H I 2J F"
+". B C 2D E 2F K L M L J I 2N"
+". B C 2D E F 4J 2I 4N O"
+". 2B C 2D E F 3J 3I 3. O"
+"2B 2C D P E 2F J 2I"
+end
+view front
+"7. A 2B 2C D"
+"5. 2A 3B 3C 2D"
+"4. D 2A 2B 4C 3D"
+"3. A D B F E 4F E F 3D"
+"3. A D F 7G H F 2D"
+"2. A B D F 4G 4H F 2D P"
+"2. B D B F K L M 2J M L I F 2D P"
+"2. B D B F K J I 2N 3I F 2D P"
+"2. B D B F I 2J 2N O 2I F 2D P"
+". 2B D B C F I J N O 2I F 3D 2P"
+end
+end

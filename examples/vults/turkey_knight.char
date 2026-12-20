@@ -1,0 +1,247 @@
+# Made with `doug new examples/vults/humanoid.char --set name=turkeyknight --set head=head-turkey --set weapon=staff --set hold=side --set cloth=moss`. A plain file: edit it freely.
+# Slots: name=turkeyknight size=30x36 body=body-knight head=head-turkey gear=none cape=cape-knight weapon=staff hold=side metal=iron metal_dark=ironD trim=gold cloth=moss lining=lining
+sprite turkeyknight 30x36
+style vults.style
+include ramps.txt
+
+# The smear a swung weapon leaves.
+ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
+region _ smear
+
+# part body-knight (body)
+region a ash
+region b iron
+region c ironD
+region d ironD
+region e iron
+region f gold
+region g leather
+region h iron
+region i ironD
+region j iron
+region k iron
+region l plateS
+region m iron
+region n blackD
+mark 12,14 12,15 h
+mark 8,26 8,33 n
+glint 18,13
+glint 19,13
+glint 6,13
+# part cape-knight (cape)
+region u moss
+region v lining
+mark 4,23 2,33 v
+# part head-turkey (head)
+region A #6a1a1c
+region B #a82c28
+region C #d4564a
+region D #ea7a60
+region E #ece2c6
+region F #bcae8c
+region G #f2e8d0
+region H #120e10
+region I #7e7460
+# part staff (weapon)
+region Y #e8b84a
+region Z #fff1a8
+region % #a87a26
+region & #5a3a1a
+region * #9a6a30
+region + #6e4a30
+region ! #946a44
+region ? #4a3020
+
+rows
+""
+""
+"20. Y . Y . Y"
+"21. Y Z Y"
+"20. Y 2Z Y %"
+"8. A B C 2D C 2E F 4. 2Y %"
+"8. A 2B G H B 4E F . % . % . %"
+"8. 2A 4B F 3E F I 2. &"
+"9. 2A 2B 4. 2I 3. *"
+"10. 2A B 9. *"
+"22. *"
+"6. 13a 3. &"
+"4. u 15a 2. *"
+"3. 2u 5b 6c 6b *"
+"3. u 6b 6c 6b *"
+"3. u 6b 6c 6b *"
+"3. 2u 4b 8c 5b &"
+"3. 3u 2d 10c 3e . *"
+"3. 3u 3d 9c 3e + ! +"
+"3. 3u 3c 11e . ? + ?"
+"3. 3u 3c 12f 3?"
+"3. 4u 13g u . &"
+"3. 4u 13h u . *"
+"3. 4u 13h u . *"
+"2. 5u 6h u 6h 2u *"
+"2. 6u 4i 2u 6i 2u *"
+"2. 6u 4i 2u 6i 2u &"
+"2. 6u 4i 2u 6i 2u *"
+"2. 6u 4j 2u 6j 2u *"
+"2. 6u 4i 2u 6i 2u *"
+"2. 6u 4i 2u 6i 2u *"
+"2. 6u 4i 2u 6i 2u &"
+". 7u 4i 2u 6i 2u *"
+". 7u 4i 2u 6i 2u *"
+". u . 4u 5k 2. k . 6k *"
+"2. u . 2u . 5k 4. 6k *"
+end
+
+# The other drawings the body has: the weapon put away, and turned to face you.
+view bare
+""
+""
+""
+""
+""
+"8. A B C 2D C 2E F"
+"8. A 2B G H B 4E F"
+"8. 2A 4B F 3E F I"
+"9. 2A 2B 4. 2I"
+"10. 2A B"
+""
+"6. 13a"
+"4. u 15a"
+"3. 2u 5b 6c 6b"
+"3. u 6b 2c h 3c 7b"
+"3. u 6b 2c h 3c 7b"
+"3. 2u 3l b 8c 2b 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l c 10f 3l"
+"3. 2u 3m 11g 3m"
+"3. 2u 3m 11h 3m"
+"3. u v 2u 13h u"
+"2. 2u v 2u 6h u 6h 2u"
+"2. u 2v 3u 4i 2u 6i 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. u v 4u n 3j 2u 6j 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. 2v 4u n 3i 2u 6i 2u"
+"2. v 5u n 3i 2u 6i 2u"
+". u v 5u n 3i 2u 6i 3u"
+". u v 5u n 3i 2u 6i 3u"
+". u . 4u 5k 2. k . 6k u"
+"2. u . 2u . 5k 4. 6k"
+end
+view front
+""
+""
+""
+""
+""
+"10. A 2C 2D 2C A"
+"9. A G H B 2E B H G A"
+"9. A 3B 2E 3B A"
+"10. A 2B 2F 2B A"
+"11. 2A 2I 2A"
+""
+"6. 13a"
+"4. u 15a"
+"3. 2u 5b 6c 6b"
+"3. u 6b 2c h 3c 7b"
+"3. u 6b 2c h 3c 7b"
+"3. 2u 3l b 8c 2b 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l 11c 3l"
+"3. 2u 3l c 10f 3l"
+"3. 2u 3m 11g 3m"
+"3. 2u 3m 11h 3m"
+"3. u v 2u 13h u"
+"2. 2u v 2u 6h u 6h 2u"
+"2. u 2v 3u 4i 2u 6i 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. u v 4u n 3j 2u 6j 2u"
+"2. u v 4u n 3i 2u 6i 2u"
+"2. 2v 4u n 3i 2u 6i 2u"
+"2. v 5u n 3i 2u 6i 2u"
+". u v 5u n 3i 2u 6i 3u"
+". u v 5u n 3i 2u 6i 3u"
+". u . 4u 5k 2. k . 6k u"
+"2. u . 2u . 5k 4. 6k"
+end
+
+# The rig, by role: clips below work for any parts placed as these roles.
+group head chars=ABCDEFGHI
+group eyes chars=G
+group cape chars=uv
+group weapon chars=YZ%&*+!?
+group chest rows=11-24 not=ABCDEFGHIuvYZ%&*+!?
+
+# Idle: the chest rises and falls; the head follows a frame late, the cape two frames late; a blink.
+clip idle canvas=36x44 at=3,6 floor loop
+follow head to=chest lag=1 fill=below
+follow cape to=chest lag=2 fill=below
+follow weapon to=chest lag=0
+frame 900
+frame 120 tween=3 ease=in-out
+  move chest by=0,-1 fill=below
+frame 800
+  move chest by=0,-1 fill=below
+frame 120 tween=3 ease=in-out
+frame 600
+frame 110
+  set eyes to=B
+frame 700
+end
+
+# Attack: the weapon drawn back (anticipation, held a beat, the body leaning back), a fast swing
+# with a smear, the blow held, and an eased return. The weapon's own turns (raise, strike) come from
+# its part, so a sword and a staff each swing their own way; `rest` brings it back round.
+clip attack canvas=64x56 at=14,14 room=14,14,20,4 floor loop
+follow head to=chest lag=1 fill=below
+follow cape to=body lag=1 fill=below
+frame 300
+frame 70 tween=3 ease=out
+  turn weapon behind about=22.5,19 angle=-35
+  move chest by=-1,0 fill=below
+  shift -1,1
+frame 260
+  turn weapon behind about=22.5,19 angle=-35
+  move chest by=-1,0 fill=below
+  shift -1,1
+frame 45 tween=3 ease=in
+  turn weapon about=22.5,19 angle=60 smear=_ depth=0.4
+  move chest by=1,0 fill=below
+  shift 2,0
+frame 320
+  turn weapon about=22.5,19 angle=60
+  move chest by=1,0 fill=below
+  shift 2,0
+  fx puff 34,35 r=2 #55545f inner=#7c7b86
+frame 110 tween=4 ease=in-out
+  turn weapon about=22.5,19 angle=0
+end
+
+# Cheer: a crouch, a hop with the weapon held up high, a landing that squashes onto the feet.
+clip cheer canvas=48x52 at=9,12 room=10,14,10,2 floor loop
+follow head to=body lag=1 drag=0.3 fill=below
+follow cape to=body lag=2 fill=below
+frame 300
+frame 90 tween=2 ease=out
+  shift 0,2
+frame 80 tween=3 ease=out
+  turn weapon about=22.5,19 angle=-10
+  move weapon by=0,-2
+  shift 0,-5
+frame 200
+  turn weapon about=22.5,19 angle=-10
+  move weapon by=0,-2
+  shift 0,-6
+  set eyes to=B
+frame 80 tween=3 ease=in
+  turn weapon about=22.5,19 angle=-10
+  move weapon by=0,-2
+  shift 0,0
+frame 90
+  shift 0,2
+frame 160 tween=2 ease=out
+end

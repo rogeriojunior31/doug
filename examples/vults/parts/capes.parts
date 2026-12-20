@@ -1,0 +1,183 @@
+# Capes and cloaks, hung from the back of the neck.
+# Cut from the example warriors by tools/vults/parts.py; anchors and points are in each part's own frame.
+
+# A long cloak, lined in red (the knight)
+part cape-knight anchor=8,-1
+region u cloak
+region v lining
+mark 3,11 1,21 v
+rows
+"3. u"
+"2. 2u"
+"2. u"
+"2. u"
+"2. 2u"
+"2. 3u"
+"2. 3u"
+"2. 3u"
+"2. 3u"
+"2. 4u 13. u"
+"2. 4u 13. u"
+"2. 4u 13. u"
+". 5u 6. u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+". 6u 4. 2u 6. 2u"
+"7u 4. 2u 6. 3u"
+"7u 4. 2u 6. 3u"
+"u . 4u 15. u"
+". u . 2u"
+end
+view bare
+"3. u"
+"2. 2u"
+"2. u"
+"2. u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. u v 2u 13. u"
+". 2u v 2u 6. u 6. 2u"
+". u 2v 3u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". 2v 4u 4. 2u 6. 2u"
+". v 5u 4. 2u 6. 2u"
+"u v 5u 4. 2u 6. 3u"
+"u v 5u 4. 2u 6. 3u"
+"u . 4u 15. u"
+". u . 2u"
+end
+view front
+"3. u"
+"2. 2u"
+"2. u"
+"2. u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. 2u"
+"2. u v 2u 13. u"
+". 2u v 2u 6. u 6. 2u"
+". u 2v 3u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". u v 4u 4. 2u 6. 2u"
+". 2v 4u 4. 2u 6. 2u"
+". v 5u 4. 2u 6. 2u"
+"u v 5u 4. 2u 6. 3u"
+"u v 5u 4. 2u 6. 3u"
+"u . 4u 15. u"
+". u . 2u"
+end
+end
+
+# A ranger's cloak falling from the hood (the hunter)
+part cape-hunter anchor=8,5
+region u #12121c
+region v #1c1e2c
+region w #282e44
+region x #08080c
+rows
+"2. u v 2w x"
+"2. u v 2w x"
+"2. u v 2w x"
+"2. u v 2w x"
+"2. u v 3w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+". x u v 2w"
+"x u v 3w"
+"x u v 3w"
+"u v w . 2w"
+"u v w 2. w"
+". u v 2. w"
+"2. u"
+end
+view front
+"5. u"
+"5. u v"
+"5. u v"
+"5. u v"
+"5. u v"
+""
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"6. u"
+end
+end
+
+# A robe's back panel (the cleric)
+part cape-king anchor=10,-2
+region u #100e16
+region v #24222e
+region w #40405a
+rows
+"4. u"
+"3. u 2v"
+"2. u 3v"
+"2. u 2v w"
+"2. u 2v w"
+". u 3v w"
+". u 2v w"
+". u 2v w"
+". u 3v w"
+". u 2v w"
+"u 3v w"
+"u 2v w"
+"u 3v w"
+"u 2v w"
+"u 3v w"
+"u 2v w"
+"u v w v w"
+"u . v . w"
+end
+view front
+"5. u"
+"5. u"
+"5. u"
+"5. u"
+"4. u v"
+"4. u v"
+"4. u v"
+"4. u v"
+"3. u v"
+"3. u v"
+"3. u v"
+"3. u v"
+"2. u v"
+"2. u v"
+end
+end

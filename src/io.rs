@@ -1,0 +1,363 @@
+// Picture files: PNG (with its own deflate) and animated GIF, written from frames.
+
+use crate::sprite::{Frame, Rgb};
+
+/// A frame enlarged `scale` times (nearest neighbour) as RGBA bytes, empty pixels transparent.
+pub fn rgba(f: &Frame, scale: usize) -> (usize, usize, Vec<u8>) {
+    let (w, h) = (f.w * scale, f.h * scale);
+    let mut px = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            if let Some(c) = f.px[(y / scale) * f.w + x / scale] {
+                let o = (y * w + x) * 4;
+                px[o..o + 3].copy_from_slice(&c);
+                px[o + 3] = 255;
+            }
+        }
+    }
+    (w, h, px)
+}
+
+/// Frames side by side in one row, `gap` empty pixels between them (all frames share a size).
+pub fn strip(frames: &[&Frame], gap: usize) -> Frame {
+    let (fw, fh) = (frames[0].w, frames[0].h);
+    let w = frames.len() * fw + frames.len().saturating_sub(1) * gap;
+    let mut out = Frame { w, h: fh, px: vec![None; w * fh] };
+    for (k, f) in frames.iter().enumerate() {
+        for y in 0..fh.min(f.h) {
+            for x in 0..fw.min(f.w) {
+                out.px[y * w + k * (fw + gap) + x] = f.px[y * f.w + x];
+            }
+        }
+    }
+    out
+}
+
+// ---- PNG ----
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = 0xffff_ffffu32;
+    for &b in data {
+        c ^= b as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+    }
+    !c
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in data {
+        a = (a + x as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+/// Writes bits least significant first, as deflate wants.
+struct Bits {
+    out: Vec<u8>,
+    acc: u32,
+    n: u32,
+}
+
+impl Bits {
+    fn put(&mut self, v: u32, n: u32) {
+        self.acc |= v << self.n;
+        self.n += n;
+        while self.n >= 8 {
+            self.out.push(self.acc as u8);
+            self.acc >>= 8;
+            self.n -= 8;
+        }
+    }
+    /// A Huffman code, which deflate stores most significant bit first.
+    fn code(&mut self, code: u32, len: u32) {
+        let mut r = 0;
+        for i in 0..len {
+            r |= ((code >> i) & 1) << (len - 1 - i);
+        }
+        self.put(r, len);
+    }
+    fn finish(mut self) -> Vec<u8> {
+        if self.n > 0 {
+            self.out.push(self.acc as u8);
+        }
+        self.out
+    }
+}
+
+/// A literal or length symbol in the fixed Huffman code.
+fn fixed(b: &mut Bits, sym: u32) {
+    match sym {
+        0..=143 => b.code(0x30 + sym, 8),
+        144..=255 => b.code(0x190 + sym - 144, 9),
+        256..=279 => b.code(sym - 256, 7),
+        _ => b.code(0xc0 + sym - 280, 8),
+    }
+}
+
+const LEN_BASE: [u32; 29] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LEN_EXTRA: [u32; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DIST_BASE: [u32; 30] = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DIST_EXTRA: [u32; 30] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+
+/// Deflate (RFC 1951): one block in the fixed Huffman code, with matches found through a hash of
+/// each 3-byte run's latest position. Plain, but pixel art repeats a lot, so it packs well.
+pub fn deflate(data: &[u8]) -> Vec<u8> {
+    const WINDOW: usize = 32768;
+    let mut b = Bits { out: Vec::new(), acc: 0, n: 0 };
+    b.put(1, 1); // last block
+    b.put(1, 2); // fixed codes
+    let mut head = vec![usize::MAX; 1 << 15];
+    let mut prev = vec![usize::MAX; data.len()];
+    let hash = |i: usize| ((data[i] as usize) << 10 ^ (data[i + 1] as usize) << 5 ^ data[i + 2] as usize) & 0x7fff;
+    let mut i = 0;
+    while i < data.len() {
+        let (mut best_len, mut best_dist) = (0, 0);
+        if i + 3 <= data.len() {
+            let h = hash(i);
+            let mut cand = head[h];
+            let mut tries = 64;
+            while cand != usize::MAX && i - cand <= WINDOW && tries > 0 {
+                let max = (data.len() - i).min(258);
+                let mut l = 0;
+                while l < max && data[cand + l] == data[i + l] {
+                    l += 1;
+                }
+                if l > best_len {
+                    best_len = l;
+                    best_dist = i - cand;
+                    if l == max {
+                        break;
+                    }
+                }
+                cand = prev[cand];
+                tries -= 1;
+            }
+        }
+        let step = if best_len >= 3 {
+            let li = LEN_BASE.iter().rposition(|&v| v <= best_len as u32).unwrap_or(0);
+            fixed(&mut b, 257 + li as u32);
+            b.put(best_len as u32 - LEN_BASE[li], LEN_EXTRA[li]);
+            let di = DIST_BASE.iter().rposition(|&v| v <= best_dist as u32).unwrap_or(0);
+            b.code(di as u32, 5);
+            b.put(best_dist as u32 - DIST_BASE[di], DIST_EXTRA[di]);
+            best_len
+        } else {
+            fixed(&mut b, data[i] as u32);
+            1
+        };
+        for k in i..i + step {
+            if k + 3 <= data.len() {
+                let h = hash(k);
+                prev[k] = head[h];
+                head[h] = k;
+            }
+        }
+        i += step;
+    }
+    fixed(&mut b, 256);
+    b.finish()
+}
+
+/// An 8-bit RGBA PNG.
+pub fn png(w: usize, h: usize, rgba: &[u8]) -> Vec<u8> {
+    let mut raw = Vec::with_capacity((w * 4 + 1) * h);
+    for y in 0..h {
+        raw.push(0); // no filter
+        raw.extend_from_slice(&rgba[y * w * 4..(y + 1) * w * 4]);
+    }
+    let mut z = vec![0x78, 0x01];
+    z.extend(deflate(&raw));
+    z.extend(adler32(&raw).to_be_bytes());
+    let mut ihdr = Vec::new();
+    ihdr.extend((w as u32).to_be_bytes());
+    ihdr.extend((h as u32).to_be_bytes());
+    ihdr.extend([8, 6, 0, 0, 0]);
+    let mut out = vec![137, 80, 78, 71, 13, 10, 26, 10];
+    for (kind, body) in [(b"IHDR", ihdr), (b"IDAT", z), (b"IEND", Vec::new())] {
+        out.extend((body.len() as u32).to_be_bytes());
+        let mut chunk = kind.to_vec();
+        chunk.extend(&body);
+        out.extend(&chunk);
+        out.extend(crc32(&chunk).to_be_bytes());
+    }
+    out
+}
+
+/// A frame as a PNG, enlarged `scale` times.
+pub fn frame_png(f: &Frame, scale: usize) -> Vec<u8> {
+    let (w, h, px) = rgba(f, scale);
+    png(w, h, &px)
+}
+
+// ---- GIF ----
+
+/// LZW for GIF (8-bit symbols, codes up to 12 bits), packed least significant bit first.
+fn lzw(idx: &[u8]) -> Vec<u8> {
+    use std::collections::HashMap;
+    let (clear, end) = (256u32, 257u32);
+    let mut b = Bits { out: Vec::new(), acc: 0, n: 0 };
+    let mut dict: HashMap<(u32, u8), u32> = HashMap::new();
+    let mut next = 258u32;
+    let mut width = 9u32;
+    b.put(clear, width);
+    let mut cur: Option<u32> = None;
+    for &s in idx {
+        match cur {
+            None => cur = Some(s as u32),
+            Some(c) => match dict.get(&(c, s)) {
+                Some(&code) => cur = Some(code),
+                None => {
+                    b.put(c, width);
+                    if next < 4096 {
+                        dict.insert((c, s), next);
+                        next += 1;
+                        if next > (1 << width) && width < 12 {
+                            width += 1;
+                        }
+                    } else {
+                        b.put(clear, width);
+                        dict.clear();
+                        next = 258;
+                        width = 9;
+                    }
+                    cur = Some(s as u32);
+                }
+            },
+        }
+    }
+    if let Some(c) = cur {
+        b.put(c, width);
+    }
+    b.put(end, width);
+    b.finish()
+}
+
+const CLEAR_INDEX: u8 = 255;
+
+/// An animated GIF: each frame with its own exact colour table (up to 255 colours; a frame with
+/// more keeps the first 255 and maps the rest to the nearest), empty pixels transparent, looping.
+/// `ms` is each frame's duration; GIF counts in hundredths, at least 2.
+pub fn gif(frames: &[(f64, Frame)], scale: usize) -> Vec<u8> {
+    let (w, h) = (frames[0].1.w * scale, frames[0].1.h * scale);
+    let mut out = b"GIF89a".to_vec();
+    out.extend([w as u8, (w >> 8) as u8, h as u8, (h >> 8) as u8, 0, 0, 0]);
+    out.extend(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
+    for (ms, f) in frames {
+        let mut table: Vec<Rgb> = Vec::new();
+        let mut idx = Vec::with_capacity(w * h);
+        for y in 0..h {
+            for x in 0..w {
+                idx.push(match f.px[(y / scale) * f.w + x / scale] {
+                    None => CLEAR_INDEX,
+                    Some(c) => match table.iter().position(|t| *t == c) {
+                        Some(k) => k as u8,
+                        None if table.len() < 255 => {
+                            table.push(c);
+                            (table.len() - 1) as u8
+                        }
+                        None => nearest(&table, c),
+                    },
+                });
+            }
+        }
+        let cs = ((ms / 10.0).round() as usize).max(2);
+        // Disposal 2 (clear to transparent before the next frame), transparency on.
+        out.extend([0x21, 0xf9, 4, (2 << 2) | 1, cs as u8, (cs >> 8) as u8, CLEAR_INDEX, 0]);
+        out.extend([0x2c, 0, 0, 0, 0, w as u8, (w >> 8) as u8, h as u8, (h >> 8) as u8, 0x87]);
+        for k in 0..256 {
+            out.extend(table.get(k).copied().unwrap_or([0, 0, 0]));
+        }
+        out.push(8);
+        for ch in lzw(&idx).chunks(255) {
+            out.push(ch.len() as u8);
+            out.extend_from_slice(ch);
+        }
+        out.push(0);
+    }
+    out.push(0x3b);
+    out
+}
+
+fn nearest(table: &[Rgb], c: Rgb) -> u8 {
+    let d = |t: &Rgb| (0..3).map(|i| (t[i] as i32 - c[i] as i32).pow(2)).sum::<i32>();
+    table.iter().enumerate().min_by_key(|(_, t)| d(t)).map_or(0, |(k, _)| k as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A minimal inflate for fixed-code blocks, to check `deflate` round-trips.
+    fn inflate_fixed(z: &[u8]) -> Vec<u8> {
+        let mut pos = 0usize;
+        let bit = |pos: &mut usize| -> u32 {
+            let v = (z[*pos / 8] >> (*pos % 8)) & 1;
+            *pos += 1;
+            v as u32
+        };
+        let bits = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, i| a | bit(pos) << i) };
+        let rev = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, _| a << 1 | bit(pos)) };
+        assert_eq!(bits(&mut pos, 3), 0b011);
+        let mut out: Vec<u8> = Vec::new();
+        loop {
+            let mut c = rev(&mut pos, 7);
+            let sym = if c <= 0x17 {
+                c + 256
+            } else {
+                c = c << 1 | bit(&mut pos);
+                if (0x30..=0xbf).contains(&c) {
+                    c - 0x30
+                } else if (0xc0..=0xc7).contains(&c) {
+                    c - 0xc0 + 280
+                } else {
+                    (c << 1 | bit(&mut pos)) - 0x190 + 144
+                }
+            };
+            if sym < 256 {
+                out.push(sym as u8);
+            } else if sym == 256 {
+                return out;
+            } else {
+                let li = (sym - 257) as usize;
+                let len = LEN_BASE[li] + bits(&mut pos, LEN_EXTRA[li]);
+                let di = rev(&mut pos, 5) as usize;
+                let dist = DIST_BASE[di] + bits(&mut pos, DIST_EXTRA[di]);
+                for _ in 0..len {
+                    out.push(out[out.len() - dist as usize]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn deflate_round_trips() {
+        let mut data: Vec<u8> = (0..5000u32).map(|i| (i % 7 * 31 + i / 300) as u8).collect();
+        data.extend(std::iter::repeat(9).take(1000));
+        data.extend((0..=255u8).collect::<Vec<_>>());
+        assert_eq!(inflate_fixed(&deflate(&data)), data);
+        assert_eq!(inflate_fixed(&deflate(&[])), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn png_has_its_chunks() {
+        let f = Frame { w: 2, h: 1, px: vec![Some([1, 2, 3]), None] };
+        let p = frame_png(&f, 1);
+        assert_eq!(&p[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        assert_eq!(&p[12..16], b"IHDR");
+        assert_eq!(&p[p.len() - 8..p.len() - 4], b"IEND");
+    }
+
+    #[test]
+    fn gif_frames_keep_exact_colours() {
+        let f = Frame { w: 2, h: 2, px: vec![Some([10, 20, 30]), None, Some([200, 1, 2]), Some([10, 20, 30])] };
+        let g = gif(&[(100.0, f.clone()), (50.0, f)], 1);
+        assert_eq!(&g[..6], b"GIF89a");
+        assert_eq!(*g.last().unwrap(), 0x3b);
+        let t = g.windows(3).position(|w| w == [10, 20, 30]).unwrap();
+        assert_eq!(&g[t + 3..t + 6], &[200, 1, 2]);
+    }
+}

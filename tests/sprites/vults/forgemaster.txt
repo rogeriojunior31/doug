@@ -1,0 +1,105 @@
+size 40x48
+color a #15141a
+color b #56383e
+color c #744e52
+color d #3a282c
+color e #4a3638
+color f #f6f8fb
+color g #5c5070
+color h #9e7c78
+color i #7a5a5a
+color j #3b3249
+color k #251f2e
+color l #120c0c
+color m #ffb03a
+color n #1e1418
+color o #c4a09a
+color p #ff6a1a
+color q #e2d0aa
+color r #c4b08a
+color s #f5ead2
+color t #141118
+color u #9a8a6a
+color v #8c8c96
+color w #bb7d62
+color x #ecebef
+color y #d4d4da
+color z #b4b4bc
+color A #e1bba7
+color B #767e90
+color C #9f7f73
+color D #2a2d37
+color E #d4a38a
+color F #2b2a33
+color G #3b3a46
+color H #764942
+color I #a06455
+color J #1e1d24
+color K #b07f67
+color L #4a505e
+color M #fff0a8
+color N #a87a50
+color O #7e5636
+color P #5a3a26
+color Q #3a2418
+color R #86603a
+color S #3a2614
+color T #bcc6d2
+color U #767e8f
+color V #525867
+color W #363a45
+color X #22242c
+color Y #5a504a
+color Z #2a2522
+color 0 #3e3632
+color 1 #1a1614
+rows
+................abcccbda................
+...a..........eebccdffddee..........a...
+..aga...a....ehhbbddddddiie....a...aga..
+..agja.aga..ehhhhddddddieeia..aga.akga..
+.ajgjaakga..ehlmhhdnnnoimlia..agkaakgka.
+.ajjjpkkka..ehhhieqrrqoihhia..akkkpjjka.
+ajgjkkpkkka.aeiiieqssqhiiiea.akkkpkktgka
+ajjjkkkpkkka.aeieequuqheeea.akkkpkkkttka
+gkkpkkkkpttkavaeewuuuuweeavajkkpkkkkpttk
+jkkkpktttptkvvxyyeeeeeeyyxzvjtpkkttptttk
+kttttpptttttyAxyvxzAAzxyvxAytttttppttttk
+ttttttttttttAxAAAAAxxAAAAAxAtttttttttttt
+aattttttttavzABBBCBBBBCBBBAvaattttttttaa
+axzxzxzxzxaatCDDEDEEEEDEDDCtaaxzxzxzxzxa
+aFFGGGGGGa.aHggIpIjjjjIpIjgHa.aGGGGGGGGa
+aFJGJJJGFa.aHggkIpIIIIpIjjgHa.aGJJGJJJGa
+.aFJJJJJJFaaggkkIKLEELKIkkkkaaFJJJJJJFa.
+.agjjpkkka.agkkIKmmMMmmKIkkka.akkkpjjga.
+.akttttpka.ajktIKmMMMMmKIkkka.akpkkttka.
+.aGJGGJGGa.ajHpIKmmMMmmKIpHka.aGGJGGJFa.
+.aGGFFFFFa.aHpkkIKEEEEKIkkpHa.aGGGFFJFa.
+.aFJJJJJFaaakktttIpIIpIttttkaaaFJJJJJFa.
+attttttttttattttttttttttttttatttttttttta
+ajjpgggjjjjaHgHHHHHHHHHHHHgHaggggggkpkka
+ajgjjjkpjkaajHttpjkkkktpkkHkaaggpgkkkgka
+ajjjkkkkkkaakttpHttttttHpktkaaggkkkkkkka
+ajpjkkkkkkaaLLBBCCCCCCCCBBBBaaggtktktkka
+ajjkkkkkka.aLDDDDDmMMmDDDDDBa.akktttktka
+akkkkkktka.aNNNNNNLmmLOOOOOOa.akkktkktka
+atktktkta..aNOOOPPPPPPPPPPPQa..atkRRttka
+.atktkta...aPPPPPQpmmpPPPQQQa...atRSkta.
+..aaaaa...aaPQQQQQpmmpQQQQQQaa...aRSaa..
+.........agjjjjjjjaaaajjjjjjjga..aRSa...
+.........akptttttka..aktttttpka..aSSa...
+..........attttttta..attttttta...aTTa...
+..........aGJGGJGGa..aGGJGGJFa...aRRa...
+..........aGGGFFFFa..aFFFFGGFa...aSSa...
+..........aFJJFJFa....aFJJJJFaaaaaTTaaaa
+..........attpttta....attptpmmmMmmmmMmmp
+..........ajjpjjja....ajjjpUUUUUUUUVVVVT
+..........ajkkpjka....ajtpjjWWVWpWWWWXXa
+..........aktpttka....akttpkkaVWWmWWWaa.
+..........aLLLLLLa....aLLLLLLaaWWWXXa...
+..........atttttta....attttttaaWXWXWa...
+.........aYYYYYZZa....aYYYY000WWWWWWXaa.
+........a000ZZZZZa....aYZZZZ1WWWWWXXXXXa
+........a00ZZZZZZa....aZZZZZ1WWTXXXXTXXa
+........aZaZaZaaZZa..aZZaaZaZXXXXXXXXXXa
+end

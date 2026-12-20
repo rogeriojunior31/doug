@@ -1,0 +1,41 @@
+# A robed humanoid: the humanoid template with a cleric's defaults (pale robes, a staff held at the
+# side, a robe's back panel) and one more clip, `cast`. A template that extends another: its lines
+# come after the base's, and a slot, region, group or clip of the same name replaces the base's.
+extends humanoid.char
+
+slot name cleric
+slot cape cape-king
+slot weapon staff
+slot hold side
+slot metal robe
+slot metal_dark shroudM
+slot glow #ffe08a            # the light the staff calls
+
+# Cast: the staff lifted, a ring of light swelling round its tip, the body lit by it.
+clip cast canvas=40x48 at=5,10 room=4,10,4,2 floor loop
+follow head to=chest lag=1 fill=below
+frame 300
+frame 90 tween=3 ease=out
+  turn weapon about=${weapon.grip} angle=${weapon.lift}
+  move weapon by=0,-2
+  move chest by=0,-1 fill=below
+frame 120
+  turn weapon about=${weapon.grip} angle=${weapon.lift}
+  move weapon by=0,-2
+  move chest by=0,-1 fill=below
+  fx ring ${weapon.tip} r=2 ${glow}
+frame 120
+  turn weapon about=${weapon.grip} angle=${weapon.lift}
+  move weapon by=0,-2
+  move chest by=0,-1 fill=below
+  fx ring ${weapon.tip} r=4 ${glow} dotted
+  fx burst ${weapon.tip} r=2 ${glow}
+  lamp ${weapon.tip} r=14 ${glow}
+frame 160
+  turn weapon about=${weapon.grip} angle=${weapon.lift}
+  move weapon by=0,-2
+  move chest by=0,-1 fill=below
+  fx ring ${weapon.tip} r=6 ${glow} dotted
+  lamp ${weapon.tip} r=14 ${glow}
+frame 140 tween=3 ease=in-out
+end

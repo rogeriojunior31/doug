@@ -1,0 +1,153 @@
+// Engine v2: sprites as region grids, finished by a style (docs/engine-v2.md).
+//
+// A sprite is a grid of chars, one per pixel, each naming the region (part) the pixel belongs to.
+// A style is an ordered list of passes that turn that grid into colours: shading from ramps,
+// despeckling, a local lamp, lifting dark edges, glints, sparks, an outline. Clips (`anim`) pose
+// the grid frame by frame before the style runs (moving, cutting and turning parts, with `rotate`
+// for a clean pixel-art rotation) and draw items (`draw`) around the body. Nothing
+// here reads files; `format` parses the text files (`template` first expands a template: slots,
+// `extends`, parts placed from a library) and `cli` does the IO.
+
+pub mod anim;
+pub mod draw;
+pub mod format;
+pub mod grid;
+pub mod rotate;
+pub mod style;
+pub mod template;
+
+use std::collections::HashMap;
+
+pub type Rgb = [u8; 3];
+
+/// How a region gets its colour.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Region {
+    /// Shaded by the style from a named ramp (tones dark to light).
+    Ramp(String),
+    /// Always one tone of a ramp, never shaded.
+    Tone(String, usize),
+    /// One colour, never shaded.
+    Flat(Rgb),
+}
+
+/// A local light: edges facing it take a ramp's top tones, warmed toward its colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lamp {
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
+    pub c: Rgb,
+}
+
+/// A glint: two bright pixels from (x, y) rightwards, optionally only over some regions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Glint {
+    pub x: i32,
+    pub y: i32,
+    pub on: Option<String>,
+}
+
+/// A seam: a 4-connected stroke of `ch` from (x0, y0) to (x1, y1), drawn only over ink.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub x0: i32,
+    pub y0: i32,
+    pub x1: i32,
+    pub y1: i32,
+    pub ch: char,
+}
+
+/// One character or template, as its file describes it.
+#[derive(Clone, Debug, Default)]
+pub struct Sprite {
+    pub name: String,
+    pub w: usize,
+    pub h: usize,
+    pub ramps: HashMap<String, Vec<Rgb>>,
+    pub regions: HashMap<char, Region>,
+    /// The main drawing, in run-length rows (`"8. 5h k 2y k 7v"`).
+    pub rows: Vec<String>,
+    /// Other drawings of the same character (a front view, without a weapon), by name.
+    pub views: HashMap<String, Vec<String>>,
+    pub marks: Vec<Mark>,
+    pub glints: Vec<Glint>,
+    pub lamp: Option<Lamp>,
+    /// Flat regions' colour on odd frames (a flame's flicker).
+    pub flicker: HashMap<char, Rgb>,
+    /// Spark pixels on even and odd frames, drawn only while `spark_need` is in the grid.
+    pub sparks: [Vec<(i32, i32)>; 2],
+    pub spark_need: Option<char>,
+    pub style: style::Style,
+    /// Named selections of cells the clips' operations refer to (`group head chars=hvyk rows=0-10`).
+    pub groups: HashMap<String, anim::Sel>,
+    /// Pieces of the drawing a frame can place again, turned (a held weapon).
+    pub pieces: HashMap<String, anim::PieceDef>,
+    /// Small pictures with their own colours (a glove, a fist), placed by frames.
+    pub pics: HashMap<String, Pic>,
+    /// The clips, in file order.
+    pub clips: Vec<anim::Clip>,
+    /// Fields an adapter writes into a sheet, in order (`sheet KEY [JSON]`): the core does not read
+    /// them; a key without a value marks where a field the adapter makes goes.
+    pub sheet: Vec<(String, Option<String>)>,
+}
+
+/// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with
+/// no key takes its flat region's colour, else is empty).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pic {
+    pub keys: HashMap<char, Rgb>,
+    pub rows: Vec<String>,
+}
+
+/// A finished frame: `w * h` pixels, `None` where empty.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<Option<Rgb>>,
+}
+
+impl Sprite {
+    /// The region grid of the main drawing (`view` None) or of a named view.
+    pub fn grid(&self, view: Option<&str>) -> Result<grid::Grid, String> {
+        match view {
+            None => Ok(grid::Grid::from_rows(&self.rows, self.w, self.h, &self.marks)),
+            Some(v) => match self.views.get(v) {
+                // A view is drawn whole: the main drawing's marks would cross its own seams.
+                Some(rows) => Ok(grid::Grid::from_rows(rows, self.w, self.h, &[])),
+                None => Err(format!("{}: no view '{}'", self.name, v)),
+            },
+        }
+    }
+
+    /// Renders a drawing through the sprite's style. `odd` picks the odd-frame flicker and sparks.
+    pub fn render(&self, view: Option<&str>, odd: bool) -> Result<Frame, String> {
+        let g = self.grid(view)?;
+        Ok(style::apply(self, &g, odd))
+    }
+}
+
+pub fn hex(s: &str) -> Option<Rgb> {
+    let s = s.strip_prefix('#')?;
+    if s.len() != 6 || !s.is_ascii() {
+        return None;
+    }
+    let p = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).ok();
+    Some([p(0)?, p(2)?, p(4)?])
+}
+
+pub fn hex_of(c: Rgb) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+/// Relative luminance, 0 to 1 (Rec. 709 weights on the 8-bit values).
+pub fn luma(c: Rgb) -> f64 {
+    (0.2126 * c[0] as f64 + 0.7152 * c[1] as f64 + 0.0722 * c[2] as f64) / 255.0
+}
+
+/// `a` moved toward `b` by `t`, each channel rounded half up.
+pub fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
+    let m = |i: usize| (a[i] as f64 + (b[i] as f64 - a[i] as f64) * t + 0.5).floor() as u8;
+    [m(0), m(1), m(2)]
+}

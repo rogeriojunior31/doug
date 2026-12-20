@@ -1,0 +1,902 @@
+clip crew3 frames=8
+frame 0 ms=220
+size 64x44
+color a #15141a
+color b #3c4662
+color c #eef3f7
+color d #bcc6d2
+color e #282e44
+color f #6a7898
+color g #7d8796
+color h #5e1a22
+color i #1c1e2c
+color j #6a4a2a
+color k #ffd25a
+color l #1a1014
+color m #b08a5a
+color n #d8c0a0
+color o #12121c
+color p #ff9a2a
+color q #ffe08a
+color r #4a301c
+color s #701e28
+color t #08080c
+color u #963038
+color v #ece4cc
+color w #6a1a1c
+color x #a82c28
+color y #d4564a
+color z #ea7a60
+color A #ece2c6
+color B #bcae8c
+color C #4a3a2a
+color D #f2e8d0
+color E #120e10
+color F #7a5432
+color G #4a505e
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #cfd6e0
+color U #5e4024
+color V #86603a
+color W #c8561a
+color X #f0902e
+color Y #9aa2b0
+color Z #f2ecdc
+color 0 #8a2a20
+color 1 #c8563a
+color 2 #24232e
+color 3 #16151c
+color 4 #9a9aa6
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #ab8456
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.........a..aba.......acddaa....................................
+........aeaabfea.......aaddga...................................
+........aehabhfea........adga...................................
+.......aiehbfhffeaa.......adga..........................j...j...
+......aiebbbbfffffbaaaaaa.adga..........................jjjjj...
+.....aiebbbbbffffffbbbbbiadga...........................kljlk...
+.....aiebbeeebbfffffffffbdga............................jmnmj...
+....aoiebbepqbbbbbbbbbbbgrsta...........................jmnmj...
+....aoieeeeeeeeeeiiiiiiiiusa.............................mmm....
+....aoieetttvtttttttvttttsa..............................l.l....
+....aoieetwxyzzyAABavaaaaua.......................CCCCCCCCCCCCCC
+....aoieetwxxDExAAAABa..aFa.................................C.G.
+....aoieetwwxxxxBAAABHa.aFa...................................G.
+...aooieeaawwxxaaaaHHa..aFa..................................GIG
+...aoieeeaawwxaaaa.aa...aFa..................................JIJ
+..atoieeKfKfKfKfKfa.....ara..................................GGG
+..atoieeLssuMusNuMMaa...aFa.....................................
+..atoieeLssuMuNOuuMMMaa.aFa.....................................
+..atoieeLsssuPQsssuuMMMaaFa.....................................
+..atoieeLsssNQQsLLLsuuMMOROa....................................
+..atoieeLssNOsssLLLaasuuNONa....................................
+..atoieeLsNOusssLLLa.aaaNNNa....................................
+..atoieeSSSSRSSSSSSa....aFa.............................T.......
+..atoieeLssuusssLLLa....aFa............U.........U.....TTV......
+..atoieeLssusssssLLLa...aFa........W.W.UU.......UU.......V......
+..atoieeLssussssssLLa...ara........WXW..UYYYYYYYYYU..lZl.V......
+..toieeeLsuussssssLLLa..aFa........WlXX.U..0110..U..lZZZlV......
+..toieeeKfKfKaKfKfKfa...aFa........WWZZlU..1001..U..lZlZZl......
+..oiebeeaa223aa223aa....aFa.......WWZZW.U...01...U...4444.......
+..oieabeaa565aa565a.....aFa......WWWZZ..U....7...U..44844.9999..
+..aoiaaeaaOROaaOROa.....ara.....WWWWZZZ.U...7!7..U.444844.UUUUU.
+...aoa.a.a565aa565aa....aFa....ZWWWWZZ..U...!J!..U.444844..UUU..
+....a...aSNOOaaSNOOOa...aFa....ZZXWW.W..U..7!J!7.U..44444..UUU..
+.......aSSNOOaaSSNOOOa..aFa.....Z.$W.$W.U.%!JIJ!%U..44.44..UUU..
+.......aSSSSSaaSSSSSSa..aga................UVUVU....ll.ll.UUUUU.
+........aaaaa..aaaaaa....a......................................
+end
+frame 1 ms=220
+size 64x44
+color a #15141a
+color b #3c4662
+color c #eef3f7
+color d #bcc6d2
+color e #282e44
+color f #6a7898
+color g #7d8796
+color h #5e1a22
+color i #1c1e2c
+color j #6a4a2a
+color k #ffd25a
+color l #1a1014
+color m #b08a5a
+color n #d8c0a0
+color o #12121c
+color p #ff9a2a
+color q #ffe08a
+color r #4a301c
+color s #701e28
+color t #08080c
+color u #963038
+color v #ece4cc
+color w #6a1a1c
+color x #a82c28
+color y #d4564a
+color z #ea7a60
+color A #ece2c6
+color B #bcae8c
+color C #4a3a2a
+color D #f2e8d0
+color E #120e10
+color F #7a5432
+color G #4a505e
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #cfd6e0
+color U #5e4024
+color V #86603a
+color W #c8561a
+color X #f0902e
+color Y #9aa2b0
+color Z #f2ecdc
+color 0 #c8563a
+color 1 #8a2a20
+color 2 #24232e
+color 3 #16151c
+color 4 #9a9aa6
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #ab8456
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.........a..aba.......acddaa....................................
+........aeaabfea.......aaddga...................................
+........aehabhfea........adga...................................
+.......aiehbfhffeaa.......adga..........................j...j...
+......aiebbbbfffffbaaaaaa.adga..........................jjjjj...
+.....aiebbbbbffffffbbbbbiadga...........................kljlk...
+.....aiebbeeebbfffffffffbdga............................jmnmj...
+....aoiebbepqbbbbbbbbbbbgrsta...........................jmnmj...
+....aoieeeeeeeeeeiiiiiiiiusa.............................mmm....
+....aoieetttvtttttttvttttsa..............................l.l....
+....aoieetwxyzzyAABavaaaaua.......................CCCCCCCCCCCCCC
+....aoieetwxxDExAAAABa..aFa.................................C.G.
+....aoieetwwxxxxBAAABHa.aFa...................................G.
+...aooieeaawwxxaaaaHHa..aFa..................................GIG
+...aoieeeaawwxaaaa.aa...aFa..................................JIJ
+..atoieeKfKfKfKfKfa.....ara..................................GGG
+..atoieeLssuMusNuMMaa...aFa.....................................
+..atoieeLssuMuNOuuMMMaa.aFa.....................................
+..atoieeLsssuPQsssuuMMMaaFa.....................................
+..atoieeLsssNQQsLLLsuuMMOROa....................................
+..atoieeLssNOsssLLLaasuuNONa....................................
+..atoieeLsNOusssLLLa.aaaNNNa....................................
+..atoieeSSSSRSSSSSSa....aFa.............................T.......
+..atoieeLssuusssLLLa....aFa............U.........U.....TTV......
+..atoieeLssusssssLLLa...aFa........W.W.UU.......UU.......V......
+..atoieeLssussssssLLa...ara........WXW..UYYYYYYYYY...lZl.V......
+..toieeeLsuussssssLLLa..aFa........WlXX.U..0110..U..lZZZlV......
+..toieeeKfKfKaKfKfKfa...aFa........WWZZlU..1001..U..lZlZZl......
+..oiebeeaa223aa223aa....aFa.......WWZZ.WU...01...U...4444.......
+..oieabeaa565aa565a.....aFa......WWWZZ..U....7...U..44844.9999..
+..aoiaaeaaOROaaOROa.....ara.....WWWWZZZ.U...7!7..U.444844.UUUUU.
+...aoa.a.a565aa565aa....aFa....ZWWWWZZ..U...!J!..U.444844..UUU..
+....a...aSNOOaaSNOOOa...aFa....ZZXWW.W..U..7!J!7.U..44444..UUU..
+.......aSSNOOaaSSNOOOa..aFa.....Z.$W.$W.U.%!JIJ!%U..44.44..UUU..
+.......aSSSSSaaSSSSSSa..aga................UVUVU....ll.ll.UUUUU.
+........aaaaa..aaaaaa....a......................................
+end
+frame 2 ms=220
+size 64x44
+color a #15141a
+color b #3c4662
+color c #eef3f7
+color d #bcc6d2
+color e #282e44
+color f #6a7898
+color g #7d8796
+color h #5e1a22
+color i #1c1e2c
+color j #6a4a2a
+color k #1a1014
+color l #ffd25a
+color m #b08a5a
+color n #d8c0a0
+color o #12121c
+color p #ff9a2a
+color q #ffe08a
+color r #4a301c
+color s #701e28
+color t #08080c
+color u #963038
+color v #ece4cc
+color w #6a1a1c
+color x #a82c28
+color y #d4564a
+color z #ea7a60
+color A #ece2c6
+color B #bcae8c
+color C #4a3a2a
+color D #f2e8d0
+color E #120e10
+color F #7a5432
+color G #4a505e
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #5e4024
+color U #c8561a
+color V #f0902e
+color W #9aa2b0
+color X #f2ecdc
+color Y #8a2a20
+color Z #c8563a
+color 0 #ab8456
+color 1 #24232e
+color 2 #16151c
+color 3 #9a9aa6
+color 4 #86603a
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #cfd6e0
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.........a..aba.......acddaa....................................
+........aeaabfea.......aaddga...................................
+........aehabhfea........adga...................................
+.......aiehbfhffeaa.......adga..........................j...j...
+......aiebbbbfffffbaaaaaa.adga..........................jjjjj...
+.....aiebbbbbffffffbbbbbiadga...........................kljlj...
+.....aiebbeeebbfffffffffbdga............................jmnmj...
+....aoiebbepqbbbbbbbbbbbgrsta...........................jmnmj...
+....aoieeeeeeeeeeiiiiiiiiusa.............................mmm....
+....aoieetttvtttttttvttttsa..............................k.k....
+....aoieetwxyzzyAABavaaaaua.......................CCCCCCCCCCCCCC
+....aoieetwxxDExAAAABa..aFa.................................C.G.
+....aoieetwwxxxxBAAABHa.aFa...................................G.
+...aooieeaawwxxaaaaHHa..aFa..................................GIG
+...aoieeeaawwxaaaa.aa...aFa..................................JIJ
+..atoieeKfKfKfKfKfa.....ara..................................GGG
+..atoieeLssuMusNuMMaa...aFa.....................................
+..atoieeLssuMuNOuuMMMaa.aFa.....................................
+..atoieeLsssuPQsssuuMMMaaFa.....................................
+..atoieeLsssNQQsLLLsuuMMOROa....................................
+..atoieeLssNOsssLLLaasuuNONa....................................
+..atoieeLsNOusssLLLa.aaaNNNa....................................
+..atoieeSSSSRSSSSSSa....aFa.....................................
+..atoieeLssuusssLLLa....aFa............T.........T..............
+..atoieeLssusssssLLLa...aFa........U.U.TT.......TT..............
+..atoieeLssussssssLLa...ara........UVU..TWWWWWWWWWT..kXk........
+..toieeeLsuussssssLLLa..aFa........UkVV.T..YZZY..T..kXXXk0......
+..toieeeKfKfKaKfKfKfa...aFa........UUXXkT..ZYYZ..T..kXkXXk.....0
+..oiebeeaa112aa112aa....aFa.......UUXXU.T...YZ...T...333.44.....
+..oieabeaa565aa565a.....aFa......UUUXX..T....7...T..338334900.0.
+..aoiaaeaaOROaaOROa.....ara.....UUUUXXX.T...7!7..T.333833.0TTTT.
+...aoa.a.a565aa565aa....aFa....XUUUUXX..T...!J!..T.333833..TTT..
+....a...aSNOOaaSNOOOa...aFa....XXVUU.U..T..7!J!7.T..33333..TTT..
+.......aSSNOOaaSSNOOOa..aFa.....X.$U.$U.T.%!JIJ!%T..33.33..TTT..
+.......aSSSSSaaSSSSSSa..aga................T4T4T....kk.kk.TTTTT.
+........aaaaa..aaaaaa....a......................................
+end
+frame 3 ms=220
+size 64x44
+color a #15141a
+color b #3c4662
+color c #eef3f7
+color d #bcc6d2
+color e #282e44
+color f #6a7898
+color g #7d8796
+color h #5e1a22
+color i #1c1e2c
+color j #6a4a2a
+color k #1a1014
+color l #ffd25a
+color m #b08a5a
+color n #d8c0a0
+color o #12121c
+color p #ff9a2a
+color q #ffe08a
+color r #4a301c
+color s #701e28
+color t #08080c
+color u #963038
+color v #ece4cc
+color w #6a1a1c
+color x #a82c28
+color y #d4564a
+color z #ea7a60
+color A #ece2c6
+color B #bcae8c
+color C #4a3a2a
+color D #7a5432
+color E #4a505e
+color F #7e7460
+color G #fff1a8
+color H #fbb43a
+color I #b4c0d8
+color J #4a141c
+color K #b8504e
+color L #4a3020
+color M #6e4a30
+color N #e8dcc0
+color O #9a8e70
+color P #946a44
+color Q #2a1a12
+color R #5e4024
+color S #c8561a
+color T #f0902e
+color U #9aa2b0
+color V #f2ecdc
+color W #c8563a
+color X #8a2a20
+color Y #ab8456
+color Z #24232e
+color 0 #16151c
+color 1 #9a9aa6
+color 2 #86603a
+color 3 #b0945a
+color 4 #7a6440
+color 5 #a8261a
+color 6 #5a5a66
+color 7 #cfd6e0
+color 8 #ec6a1e
+color 9 #7a3210
+color ! #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.........a..aba.......acddaa....................................
+........aeaabfea.......aaddga...................................
+........aehabhfea........adga...................................
+.......aiehbfhffeaa.......adga..........................j...j...
+......aiebbbbfffffbaaaaaa.adga..........................jjjjj...
+.....aiebbbbbffffffbbbbbiadga...........................kljlj...
+.....aiebbeeebbfffffffffbdga............................jmnmj...
+....aoiebbepqbbbbbbbbbbbgrsta...........................jmnmj...
+....aoieeeeeeeeeeiiiiiiiiusa.............................mmm....
+....aoieetttvtttttttvttttsa..............................k.k....
+....aoieetwxyzzyAABavaaaaua.......................CCCCCCCCCCCCCC
+....aoieetwxxxxxAAAABa..aDa.................................C.E.
+....aoieetwwxxxxBAAABFa.aDa...................................E.
+...aooieeaawwxxaaaaFFa..aDa..................................EGE
+...aoieeeaawwxaaaa.aa...aDa..................................HGH
+..atoieeIfIfIfIfIfa.....ara..................................EEE
+..atoieeJssuKusLuKKaa...aDa.....................................
+..atoieeJssuKuLMuuKKKaa.aDa.....................................
+..atoieeJsssuNOsssuuKKKaaDa.....................................
+..atoieeJsssLOOsJJJsuuKKMPMa....................................
+..atoieeJssLMsssJJJaasuuLMLa....................................
+..atoieeJsLMusssJJJa.aaaLLLa....................................
+..atoieeQQQQPQQQQQQa....aDa.....................................
+..atoieeJssuusssJJJa....aDa............R.........R..............
+..atoieeJssusssssJJJa...aDa........S.S.RR.......RR..............
+..atoieeJssussssssJJa...ara........STS..RUUUUUUUUU...kVk........
+..toieeeJsuussssssJJJa..aDa........SkTT.R..WXXW..R..kVVVkY......
+..toieeeIfIfIaIfIfIfa...aDa........SSVVkR..XWWX..R..kVkVVk.....Y
+..oiebeeaaZZ0aaZZ0aa....aDa.......SSVV.SR...WX...R...111.22.....
+..oieabeaa343aa343a.....aDa......SSSVV..R....5...R..1161127YY.Y.
+..aoiaaeaaMPMaaMPMa.....ara.....SSSSVVV.R...585..R.111611.YRRRR.
+...aoa.a.a343aa343aa....aDa....VSSSSVV..R...8H8..R.111611..RRR..
+....a...aQLMMaaQLMMMa...aDa....VVTSS.S..R..58H85.R..11111..RRR..
+.......aQQLMMaaQQLMMMa..aDa.....V.9S.9S.R.!8HGH8!R..11.11..RRR..
+.......aQQQQQaaQQQQQQa..aga................R2R2R....kk.kk.RRRRR.
+........aaaaa..aaaaaa....a......................................
+end
+frame 4 ms=220
+size 64x44
+color a #15141a
+color b #3c4662
+color c #eef3f7
+color d #bcc6d2
+color e #282e44
+color f #6a7898
+color g #7d8796
+color h #5e1a22
+color i #1c1e2c
+color j #6a4a2a
+color k #b08a5a
+color l #d8c0a0
+color m #12121c
+color n #ff9a2a
+color o #ffe08a
+color p #4a301c
+color q #701e28
+color r #08080c
+color s #963038
+color t #ece4cc
+color u #1a1014
+color v #6a1a1c
+color w #a82c28
+color x #d4564a
+color y #ea7a60
+color z #ece2c6
+color A #bcae8c
+color B #4a3a2a
+color C #f2e8d0
+color D #120e10
+color E #7a5432
+color F #4a505e
+color G #7e7460
+color H #fff1a8
+color I #fbb43a
+color J #b4c0d8
+color K #4a141c
+color L #b8504e
+color M #4a3020
+color N #6e4a30
+color O #e8dcc0
+color P #9a8e70
+color Q #946a44
+color R #2a1a12
+color S #cfd6e0
+color T #5e4024
+color U #86603a
+color V #c8561a
+color W #f0902e
+color X #9aa2b0
+color Y #f2ecdc
+color Z #8a2a20
+color 0 #c8563a
+color 1 #24232e
+color 2 #16151c
+color 3 #9a9aa6
+color 4 #b0945a
+color 5 #7a6440
+color 6 #a8261a
+color 7 #5a5a66
+color 8 #ab8456
+color 9 #ec6a1e
+color ! #7a3210
+color $ #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.........a..aba.......acddaa....................................
+........aeaabfea.......aaddga...................................
+........aehabhfea........adga...................................
+.......aiehbfhffeaa.......adga..........................j...j...
+......aiebbbbfffffbaaaaaa.adga..........................jjjjj...
+.....aiebbbbbffffffbbbbbiadga...........................jjjjj...
+.....aiebbeeebbfffffffffbdga............................jklkj...
+....amiebbenobbbbbbbbbbbgpqra...........................jklkj...
+....amieeeeeeeeeeiiiiiiiisqa.............................kkk....
+....amieerrrtrrrrrrrtrrrrqa..............................u.u....
+....amieervwxyyxzzAataaaasa.......................BBBBBBBBBBBBBB
+....amieervwwCDwzzzzAa..aEa.................................B.F.
+....amieervvwwwwAzzzAGa.aEa...................................F.
+...ammieeaavvwwaaaaGGa..aEa..................................FHF
+...amieeeaavvwaaaa.aa...aEa..................................IHI
+..armieeJfJfJfJfJfa.....apa..................................FFF
+..armieeKqqsLsqMsLLaa...aEa.....................................
+..armieeKqqsLsMNssLLLaa.aEa.....................................
+..armieeKqqqsOPqqqssLLLaaEa.....................................
+..armieeKqqqMPPqKKKqssLLNQNa....................................
+..armieeKqqMNqqqKKKaaqssMNMa....................................
+..armieeKqMNsqqqKKKa.aaaMMMa....................................
+..armieeRRRRQRRRRRRa....aEa.............................S.......
+..armieeKqqssqqqKKKa....aEa............T.........T.....SSU......
+..armieeKqqsqqqqqKKKa...aEa........V.V.TT.......TT.......U......
+..armieeKqqsqqqqqqKKa...apa........VWV..TXXXXXXXXXT..uYu.U......
+..rmieeeKqssqqqqqqKKKa..aEa........VuWW.T..Z00Z..T..uYYYuU......
+..rmieeeJfJfJaJfJfJfa...aEa........VVYYuT..0ZZ0..T..uYuYYu......
+..miebeeaa112aa112aa....aEa.......VVYYV.T...Z0...T...3333.......
+..mieabeaa454aa454a.....aEa......VVVYY..T....6...T..33733.8888..
+..amiaaeaaNQNaaNQNa.....apa.....VVVVYYY.T...696..T.333733.TTTTT.
+...ama.a.a454aa454aa....aEa....YVVVVYY..T...9I9..T.333733..TTT..
+....a...aRMNNaaRMNNNa...aEa....YYWVV.V..T..69I96.T..33333..TTT..
+.......aRRMNNaaRRMNNNa..aEa.....Y.!V.!V.T.$9IHI9$T..33.33..TTT..
+.......aRRRRRaaRRRRRRa..aga................TUTUT....uu.uu.TTTTT.
+........aaaaa..aaaaaa....a......................................
+end
+frame 5 ms=220
+size 64x44
+color a #15141a
+color b #eef3f7
+color c #bcc6d2
+color d #3c4662
+color e #7d8796
+color f #282e44
+color g #6a7898
+color h #5e1a22
+color i #6a4a2a
+color j #1c1e2c
+color k #ffd25a
+color l #1a1014
+color m #b08a5a
+color n #d8c0a0
+color o #4a301c
+color p #701e28
+color q #12121c
+color r #ff9a2a
+color s #ffe08a
+color t #963038
+color u #08080c
+color v #ece4cc
+color w #4a3a2a
+color x #6a1a1c
+color y #a82c28
+color z #d4564a
+color A #ea7a60
+color B #ece2c6
+color C #bcae8c
+color D #7a5432
+color E #4a505e
+color F #f2e8d0
+color G #120e10
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #cfd6e0
+color U #5e4024
+color V #86603a
+color W #c8561a
+color X #f0902e
+color Y #9aa2b0
+color Z #f2ecdc
+color 0 #c8563a
+color 1 #8a2a20
+color 2 #24232e
+color 3 #16151c
+color 4 #9a9aa6
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #ab8456
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.............a........abccaa....................................
+.........a..ada........aaccea...................................
+........afaadgfa.........acea...................................
+........afhadhgfa.........acea..........................i...i...
+.......ajfhdghggfaa.......acea..........................iiiii...
+......ajfddddgggggdaaaaaaacea...........................ikilk...
+.....ajfdddddggggggdddddjcea............................imnmi...
+.....ajfddfffddgggggggggdopa............................imnmi...
+....aqjfddfrsdddddddddddptpua............................mmm....
+....aqjffffffffffjjjjjjjjpaa.............................l.l....
+....aqjffuauvuuuuuuuvuuuuta.......................wwwwwwwwwwwwww
+....aqjffuxyzAAzBBCavaaaaDa.................................w.E.
+....aqjffuxyyFGyBBBBCa..aDa...................................E.
+...aqqjffaxxyyyyCBBBCHa.aDa..................................EIE
+...aqqjffaaxxyyaaaaHHa..aDa..................................JIJ
+..auqjffKgKgKgKgKgaaa...aoa..................................EEE
+..auqjffLpptMtpNtMMaa...aDa.....................................
+..auqjffLpptMtNOttMMMaa.aDa.....................................
+..auqjffLppptPQpppttMMMaaDa.....................................
+..auqjffLpppNQQpLLLpttMMOROa....................................
+..auqjffLppNOpppLLLaapttNONa....................................
+..auqjffLpNOtpppLLLa.aaaNNNa....................................
+..auqjffSSSSRSSSSSSa....aDa.............................T.......
+..auqjffLppttpppLLLa....aDa............U.........U.....TTV......
+..auqjffLpptpppppLLLa...aDa........W.W.UU.......UU.......V......
+..auqjffLpptppppppLLa...aoa........WXW..UYYYYYYYYY...lZl.V......
+..uqjfffLpttppppppLLLa..aDa........WlXX.U..0110..U..lZZZlV......
+..uqjfffKgKgKaKgKgKga...aDa........WWZZlU..1001..U..lZlZZl......
+..qjfdffaa223aa223aa....aDa.......WWZZ.WU...01...U...4444.......
+..qjfadfaa565aa565a.....aDa......WWWZZ..U....7...U..44844.9999..
+..aqjaafaaOROaaOROa.....aoa.....WWWWZZZ.U...7!7..U.444844.UUUUU.
+...aqa.a.a565aa565aa....aDa....ZWWWWZZ..U...!J!..U.444844..UUU..
+....a...aSNOOaaSNOOOa...aDa....ZZXWW.W..U..7!J!7.U..44444..UUU..
+.......aSSNOOaaSSNOOOa..aDa.....Z.$W.$W.U.%!JIJ!%U..44.44..UUU..
+.......aSSSSSaaSSSSSSa..aea................UVUVU....ll.ll.UUUUU.
+........aaaaa..aaaaaa....a......................................
+end
+frame 6 ms=220
+size 64x44
+color a #15141a
+color b #eef3f7
+color c #bcc6d2
+color d #3c4662
+color e #7d8796
+color f #282e44
+color g #6a7898
+color h #5e1a22
+color i #6a4a2a
+color j #1c1e2c
+color k #ffd25a
+color l #1a1014
+color m #b08a5a
+color n #d8c0a0
+color o #4a301c
+color p #701e28
+color q #12121c
+color r #ff9a2a
+color s #ffe08a
+color t #963038
+color u #08080c
+color v #ece4cc
+color w #4a3a2a
+color x #6a1a1c
+color y #a82c28
+color z #d4564a
+color A #ea7a60
+color B #ece2c6
+color C #bcae8c
+color D #7a5432
+color E #4a505e
+color F #f2e8d0
+color G #120e10
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #5e4024
+color U #c8561a
+color V #f0902e
+color W #9aa2b0
+color X #f2ecdc
+color Y #8a2a20
+color Z #c8563a
+color 0 #ab8456
+color 1 #24232e
+color 2 #16151c
+color 3 #9a9aa6
+color 4 #86603a
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #cfd6e0
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.............a........abccaa....................................
+.........a..ada........aaccea...................................
+........afaadgfa.........acea...................................
+........afhadhgfa.........acea..........................i...i...
+.......ajfhdghggfaa.......acea..........................iiiii...
+......ajfddddgggggdaaaaaaacea...........................ikilk...
+.....ajfdddddggggggdddddjcea............................imnmi...
+.....ajfddfffddgggggggggdopa............................imnmi...
+....aqjfddfrsdddddddddddptpua............................mmm....
+....aqjffffffffffjjjjjjjjpaa.............................l.l....
+....aqjffuauvuuuuuuuvuuuuta.......................wwwwwwwwwwwwww
+....aqjffuxyzAAzBBCavaaaaDa.................................w.E.
+....aqjffuxyyFGyBBBBCa..aDa...................................E.
+...aqqjffaxxyyyyCBBBCHa.aDa..................................EIE
+...aqqjffaaxxyyaaaaHHa..aDa..................................JIJ
+..auqjffKgKgKgKgKgaaa...aoa..................................EEE
+..auqjffLpptMtpNtMMaa...aDa.....................................
+..auqjffLpptMtNOttMMMaa.aDa.....................................
+..auqjffLppptPQpppttMMMaaDa.....................................
+..auqjffLpppNQQpLLLpttMMOROa....................................
+..auqjffLppNOpppLLLaapttNONa....................................
+..auqjffLpNOtpppLLLa.aaaNNNa....................................
+..auqjffSSSSRSSSSSSa....aDa.....................................
+..auqjffLppttpppLLLa....aDa............T.........T..............
+..auqjffLpptpppppLLLa...aDa........U.U.TT.......TT..............
+..auqjffLpptppppppLLa...aoa........UVU..TWWWWWWWWWT..lXl........
+..uqjfffLpttppppppLLLa..aDa........UlVV.T..YZZY..T..lXXXl0......
+..uqjfffKgKgKaKgKgKga...aDa........UUXXlT..ZYYZ..T..lXlXXl.....0
+..qjfdffaa112aa112aa....aDa.......UUXXU.T...YZ...T...333.44.....
+..qjfadfaa565aa565a.....aDa......UUUXX..T....7...T..338334900.0.
+..aqjaafaaOROaaOROa.....aoa.....UUUUXXX.T...7!7..T.333833.0TTTT.
+...aqa.a.a565aa565aa....aDa....XUUUUXX..T...!J!..T.333833..TTT..
+....a...aSNOOaaSNOOOa...aDa....XXVUU.U..T..7!J!7.T..33333..TTT..
+.......aSSNOOaaSSNOOOa..aDa.....X.$U.$U.T.%!JIJ!%T..33.33..TTT..
+.......aSSSSSaaSSSSSSa..aea................T4T4T....ll.ll.TTTTT.
+........aaaaa..aaaaaa....a......................................
+end
+frame 7 ms=220
+size 64x44
+color a #15141a
+color b #eef3f7
+color c #bcc6d2
+color d #3c4662
+color e #7d8796
+color f #282e44
+color g #6a7898
+color h #5e1a22
+color i #6a4a2a
+color j #1c1e2c
+color k #ffd25a
+color l #1a1014
+color m #b08a5a
+color n #d8c0a0
+color o #4a301c
+color p #701e28
+color q #12121c
+color r #ff9a2a
+color s #ffe08a
+color t #963038
+color u #08080c
+color v #ece4cc
+color w #4a3a2a
+color x #6a1a1c
+color y #a82c28
+color z #d4564a
+color A #ea7a60
+color B #ece2c6
+color C #bcae8c
+color D #7a5432
+color E #4a505e
+color F #f2e8d0
+color G #120e10
+color H #7e7460
+color I #fff1a8
+color J #fbb43a
+color K #b4c0d8
+color L #4a141c
+color M #b8504e
+color N #4a3020
+color O #6e4a30
+color P #e8dcc0
+color Q #9a8e70
+color R #946a44
+color S #2a1a12
+color T #5e4024
+color U #c8561a
+color V #f0902e
+color W #9aa2b0
+color X #f2ecdc
+color Y #c8563a
+color Z #8a2a20
+color 0 #ab8456
+color 1 #24232e
+color 2 #16151c
+color 3 #9a9aa6
+color 4 #86603a
+color 5 #b0945a
+color 6 #7a6440
+color 7 #a8261a
+color 8 #5a5a66
+color 9 #cfd6e0
+color ! #ec6a1e
+color $ #7a3210
+color % #3a2614
+rows
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+................................................................
+.............a........abccaa....................................
+.........a..ada........aaccea...................................
+........afaadgfa.........acea...................................
+........afhadhgfa.........acea..........................i...i...
+.......ajfhdghggfaa.......acea..........................iiiii...
+......ajfddddgggggdaaaaaaacea...........................klilk...
+.....ajfdddddggggggdddddjcea............................imnmi...
+.....ajfddfffddgggggggggdopa............................imnmi...
+....aqjfddfrsdddddddddddptpua............................mmm....
+....aqjffffffffffjjjjjjjjpaa.............................l.l....
+....aqjffuauvuuuuuuuvuuuuta.......................wwwwwwwwwwwwww
+....aqjffuxyzAAzBBCavaaaaDa.................................w.E.
+....aqjffuxyyFGyBBBBCa..aDa...................................E.
+...aqqjffaxxyyyyCBBBCHa.aDa..................................EIE
+...aqqjffaaxxyyaaaaHHa..aDa..................................JIJ
+..auqjffKgKgKgKgKgaaa...aoa..................................EEE
+..auqjffLpptMtpNtMMaa...aDa.....................................
+..auqjffLpptMtNOttMMMaa.aDa.....................................
+..auqjffLppptPQpppttMMMaaDa.....................................
+..auqjffLpppNQQpLLLpttMMOROa....................................
+..auqjffLppNOpppLLLaapttNONa....................................
+..auqjffLpNOtpppLLLa.aaaNNNa....................................
+..auqjffSSSSRSSSSSSa....aDa.....................................
+..auqjffLppttpppLLLa....aDa............T.........T..............
+..auqjffLpptpppppLLLa...aDa........U.U.TT.......TT..............
+..auqjffLpptppppppLLa...aoa........UVU..TWWWWWWWWW...lXl........
+..uqjfffLpttppppppLLLa..aDa........UlVV.T..YZZY..T..lXXXl0......
+..uqjfffKgKgKaKgKgKga...aDa........UUXXlT..ZYYZ..T..lXlXXl.....0
+..qjfdffaa112aa112aa....aDa.......UUXX.UT...YZ...T...333.44.....
+..qjfadfaa565aa565a.....aDa......UUUXX..T....7...T..338334900.0.
+..aqjaafaaOROaaOROa.....aoa.....UUUUXXX.T...7!7..T.333833.0TTTT.
+...aqa.a.a565aa565aa....aDa....XUUUUXX..T...!J!..T.333833..TTT..
+....a...aSNOOaaSNOOOa...aDa....XXVUU.U..T..7!J!7.T..33333..TTT..
+.......aSSNOOaaSSNOOOa..aDa.....X.$U.$U.T.%!JIJ!%T..33.33..TTT..
+.......aSSSSSaaSSSSSSa..aea................T4T4T....ll.ll.TTTTT.
+........aaaaa..aaaaaa....a......................................
+end

@@ -1,0 +1,382 @@
+// The command line: the only module that reads or writes files.
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+const USAGE: &str = "doug: pixel-art characters and animations from text files
+
+  doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
+  doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N]
+  doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
+  doug export FILE.char --format app|aseprite -o OUT.json
+  doug import SHEET.json -o OUT.char
+  doug diff A.json B.json [--clips A,B,...]
+  doug version
+
+Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
+Commands: doug sprite | new | export | import | diff (each alone prints its usage)
+";
+
+pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+    let r = match args.get(1).map(|s| s.as_str()) {
+        None | Some("help") | Some("--help") | Some("-h") => {
+            print!("{}", USAGE);
+            Ok(())
+        }
+        Some("sprite") => cmd_sprite(&args[2..]),
+        Some("new") => cmd_new(&args[2..]),
+        Some("export") => cmd_export(&args[2..]),
+        Some("import") => cmd_import(&args[2..]),
+        Some("diff") => cmd_diff(&args[2..]),
+        Some("version") | Some("--version") | Some("-V") => {
+            println!("doug {}", VERSION);
+            Ok(())
+        }
+        Some(c) => Err(format!("unknown command '{}' (run doug help)", c)),
+    };
+    if let Err(e) = r {
+        if !e.is_empty() {
+            eprintln!("error: {}", e);
+        }
+        std::process::exit(1);
+    }
+}
+
+/// `doug sprite FILE.char -o OUT [--view NAME] [--odd] [--scale N]`: renders a sprite drawing
+/// through its style. OUT ending in .png writes a picture; .txt writes pixel text (colours and
+/// letter rows; byte-identical text means pixel-identical frames). With `--clip NAME` it renders
+/// every frame of a clip into OUT.txt, OUT.png (+ .json) and OUT.gif, or the one OUT names.
+fn cmd_sprite(args: &[String]) -> Result<(), String> {
+    let mut file = String::new();
+    let mut out = String::new();
+    let mut view: Option<String> = None;
+    let mut clip: Option<String> = None;
+    let mut beside_of: Option<String> = None;
+    let mut odd = false;
+    let mut grid = false;
+    let mut scale = 1usize;
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--grid" => grid = true,
+            "--view" => { view = Some(val(i)?); i += 1; }
+            "--clip" => { clip = Some(val(i)?); i += 1; }
+            "--beside" => { beside_of = Some(val(i)?); i += 1; }
+            "--odd" => odd = true,
+            "--scale" => {
+                scale = val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--scale needs a whole number, at least 1")?;
+                i += 1;
+            }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("sprite: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() || out.is_empty() {
+        return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]".to_string());
+    }
+    let s = read_sprite_with(&file, &sets)?;
+    let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    if beside_of.is_some() && clip.is_none() {
+        return Err("--beside goes with --clip".to_string());
+    }
+    if grid {
+        if clip.is_some() {
+            return Err("--grid writes a drawing's region grid; it does not go with --clip".to_string());
+        }
+        return write(&out, grid_text(&s, view.as_deref())?.into_bytes());
+    }
+    if let Some(name) = clip {
+        let mut frames = crate::sprite::anim::render_clip(&s, &name)?;
+        // Another clip to its right on one timeline, to compare two takes of a motion.
+        if let Some(other) = beside_of {
+            let (f2, c2) = other.rsplit_once(':').filter(|(f, _)| !f.is_empty()).ok_or("--beside is FILE.char:CLIP")?;
+            let s2 = read_sprite(f2)?;
+            frames = crate::sprite::anim::beside(&frames, &crate::sprite::anim::render_clip(&s2, c2)?, 2);
+        }
+        // An extension picks one output; none writes all three beside each other.
+        let ext = std::path::Path::new(&out).extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
+        let base = if ext.is_empty() { out.clone() } else { out[..out.len() - ext.len() - 1].to_string() };
+        if ext.is_empty() || ext == "txt" {
+            write(&format!("{}.txt", base), crate::sprite::format::clip_text(&name, &frames).into_bytes())?;
+        }
+        if ext.is_empty() || ext == "png" {
+            let (fw, fh) = (frames[0].1.w * scale, frames[0].1.h * scale);
+            let all: Vec<&crate::sprite::Frame> = frames.iter().map(|(_, f)| f).collect();
+            let png = format!("{}.png", base);
+            write(&png, crate::io::frame_png(&crate::io::strip(&all, 0), scale))?;
+            let ms: Vec<String> = frames.iter().map(|(ms, _)| ms.to_string()).collect();
+            let name_only = png.rsplit(['/', '\\']).next().unwrap_or(&png).replace('"', "\\\"");
+            write(
+                &format!("{}.json", base),
+                format!(
+                    "{{\"image\":\"{}\",\"frame_width\":{},\"frame_height\":{},\"columns\":{},\"rows\":1,\"frames\":{},\"durations_ms\":[{}]}}\n",
+                    name_only, fw, fh, frames.len(), frames.len(), ms.join(",")
+                )
+                .into_bytes(),
+            )?;
+        }
+        if ext.is_empty() || ext == "gif" {
+            write(&format!("{}.gif", base), crate::io::gif(&frames, scale))?;
+        }
+        if !["", "txt", "png", "gif"].contains(&ext.as_str()) {
+            return Err(format!("--clip writes .txt, .png or .gif (or all three without an extension), got '{}'", out));
+        }
+        return Ok(());
+    }
+    let f = s.render(view.as_deref(), odd)?;
+    let bytes = if out.ends_with(".txt") {
+        crate::sprite::format::pixel_text(&f).into_bytes()
+    } else {
+        crate::io::frame_png(&f, scale)
+    };
+    write(&out, bytes)
+}
+
+/// A drawing's region grid as a `rows` block, one char per pixel, to read and edit by hand: rows
+/// indented under an x ruler, a `# y=N` comment every ten rows (both comments to the parser).
+fn grid_text(s: &crate::sprite::Sprite, view: Option<&str>) -> Result<String, String> {
+    let g = s.grid(view)?;
+    let tens: String = (0..g.w).map(|x| if x % 10 == 0 { char::from(b'0' + (x / 10 % 10) as u8) } else { ' ' }).collect();
+    let ones: String = (0..g.w).map(|x| char::from(b'0' + (x % 10) as u8)).collect();
+    let mut t = format!(
+        "# {} {}, {}x{}: the region grid, one char per pixel ('.' empty)\n# x {}\n# x {}\n{}\n",
+        s.name,
+        view.map_or("main drawing".to_string(), |v| format!("view {}", v)),
+        g.w,
+        g.h,
+        tens.trim_end(),
+        ones,
+        view.map_or("rows".to_string(), |v| format!("view {}", v))
+    );
+    for y in 0..g.h {
+        if y % 10 == 0 {
+            t.push_str(&format!("# y={}\n", y));
+        }
+        t.push_str("    ");
+        t.extend(g.cells[y * g.w..(y + 1) * g.w].iter());
+        t.push('\n');
+    }
+    t.push_str("end\n");
+    Ok(t)
+}
+
+/// Reads and parses a `.char` file; the files it names are read beside it.
+fn read_sprite(file: &str) -> Result<crate::sprite::Sprite, String> {
+    read_sprite_with(file, &[])
+}
+
+/// A file's text and a loader for the files it names (paths relative to it).
+fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String, String>), String> {
+    let dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
+    let load = move |name: &str| -> Result<String, String> {
+        let p = dir.join(name);
+        std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e))
+    };
+    Ok((text, load))
+}
+
+/// Reads and parses a `.char` file, a template's slots filled from `sets`.
+fn read_sprite_with(file: &str, sets: &[(String, String)]) -> Result<crate::sprite::Sprite, String> {
+    let (text, load) = file_and_loader(file)?;
+    crate::sprite::format::parse_with(&text, &load, sets).map_err(|e| format!("{}: {}", file, e))
+}
+
+/// `SLOT=VALUE`, from `--set`.
+fn slot_value(v: &str) -> Result<(String, String), String> {
+    v.split_once('=').filter(|(k, _)| !k.is_empty()).map(|(k, v)| (k.to_string(), v.to_string())).ok_or_else(|| format!("--set is SLOT=VALUE, got '{}'", v))
+}
+
+/// `doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char`: writes a plain character file from
+/// a template (its base files merged, slots filled, parts placed), to edit like any other.
+fn cmd_new(args: &[String]) -> Result<(), String> {
+    let mut file = String::new();
+    let mut out = String::new();
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("new: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() || out.is_empty() {
+        return Err("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char".to_string());
+    }
+    let (text, load) = file_and_loader(&file)?;
+    if !crate::sprite::template::uses_templates(&text) {
+        return Err(format!("{}: not a template (no extends, slot, parts or place line)", file));
+    }
+    let plain = crate::sprite::template::expand(&text, &load, &sets).map_err(|e| format!("{}: {}", file, e))?;
+    // The file must parse as it is written.
+    let check_load = |name: &str| load(name);
+    crate::sprite::format::parse(&plain, &check_load).map_err(|e| format!("{}: the expanded file does not parse: {}", file, e))?;
+    // Paths in it are relative to the template; make them relative to the new file.
+    // A bare file name's parent is "": the current directory.
+    let dir_of = |f: &str| {
+        let p = std::path::Path::new(f).parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+        std::path::absolute(p).map_err(|e| format!("{}: {}", f, e))
+    };
+    let (from, to) = (dir_of(&file)?, dir_of(&out)?);
+    let mut text_out = format!("# Made with `doug new {}{}`. A plain file: edit it freely.\n", file.replace('\\', "/"), sets.iter().map(|(k, v)| format!(" --set {}={}", k, v)).collect::<String>());
+    for line in plain.lines() {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        match w.first().copied() {
+            Some(k @ ("style" | "include")) if w.len() >= 2 && from != to => {
+                text_out.push_str(&format!("{} {}\n", k, relative(&from.join(w[1]), &to)));
+            }
+            _ => {
+                text_out.push_str(line);
+                text_out.push('\n');
+            }
+        }
+    }
+    std::fs::write(&out, text_out).map_err(|e| format!("{}: {}", out, e))
+}
+
+/// `path` relative to the directory `dir`, with `/` separators.
+fn relative(path: &std::path::Path, dir: &std::path::Path) -> String {
+    let p: Vec<_> = path.components().collect();
+    let d: Vec<_> = dir.components().collect();
+    let common = p.iter().zip(d.iter()).take_while(|(a, b)| a == b).count();
+    // On another drive (no root in common) only the full path reaches it.
+    if common == 0 {
+        return path.to_string_lossy().replace('\\', "/");
+    }
+    let mut parts: Vec<String> = vec!["..".to_string(); d.len() - common];
+    parts.extend(p[common..].iter().map(|c| c.as_os_str().to_string_lossy().to_string()));
+    parts.join("/")
+}
+
+
+/// `doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW]
+/// [--set SLOT=VALUE ...]`: renders the clips (all, in file order, or the ones listed, in that
+/// order) and writes them in another program's format (`src/adapt`). `app`: the app sheet JSON;
+/// `aseprite`: OUT.json and its picture OUT.png.
+fn cmd_export(args: &[String]) -> Result<(), String> {
+    let (mut file, mut out, mut format) = (String::new(), String::new(), String::new());
+    let mut only: Option<Vec<String>> = None;
+    let mut fit_top: Option<i32> = None;
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--format" => { format = val(i)?; i += 1; }
+            "--clips" => { only = Some(val(i)?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()); i += 1; }
+            "--fit-top" => { fit_top = Some(val(i)?.parse().map_err(|_| "--fit-top needs a whole number (a drawing row)")?); i += 1; }
+            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("export: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...]".to_string());
+    }
+    let s = read_sprite_with(&file, &sets)?;
+    let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    if names.is_empty() {
+        return Err(format!("{}: no clips to export", file));
+    }
+    let mut clips = Vec::new();
+    for n in &names {
+        let frames = crate::sprite::anim::render_clip(&s, n)?;
+        let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+        clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames });
+    }
+    let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    if format == "app" {
+        let text = crate::adapt::appsheet::export(&s, &mut clips, fit_top).map_err(|e| format!("{}: {}", file, e))?;
+        return write(&out, text.into_bytes());
+    }
+    if fit_top.is_some() {
+        for c in clips.iter_mut() {
+            for (_, f) in c.frames.iter_mut() {
+                crate::adapt::appsheet::fit_loose(f, c.origin.1 + fit_top.unwrap_or(0));
+            }
+        }
+    }
+    let base = out.strip_suffix(".json").unwrap_or(&out).to_string();
+    let png = format!("{}.png", base);
+    let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
+    let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
+    write(&png, crate::io::png(w, h, &px))?;
+    write(&format!("{}.json", base), text.into_bytes())
+}
+
+/// `doug import SHEET.json -o OUT.char`: an app sheet as an editable character file (flat regions
+/// per palette letter, a picture per part, clips placing them) that renders every frame as it was.
+fn cmd_import(args: &[String]) -> Result<(), String> {
+    let (mut file, mut out) = (String::new(), String::new());
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        match a {
+            "-o" | "--out" => { out = args.get(i + 1).cloned().ok_or("-o needs a value")?; i += 1; }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("import: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() || out.is_empty() {
+        return Err("usage: doug import SHEET.json -o OUT.char".to_string());
+    }
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
+    let stem = std::path::Path::new(&file).file_stem().and_then(|s| s.to_str()).unwrap_or("sprite").to_string();
+    let chr = crate::adapt::appsheet::import(&text, &file, &stem).map_err(|e| format!("{}: {}", file, e))?;
+    // The file must parse as it is written.
+    crate::sprite::format::parse(&chr, &|n: &str| Err(format!("{}: an imported file names no other file", n))).map_err(|e| format!("{}: the imported file does not parse: {}", file, e))?;
+    std::fs::write(&out, chr).map_err(|e| format!("{}: {}", out, e))
+}
+
+/// `doug diff A.json B.json [--clips A,B,...]`: compares two app sheets clip by clip, frame by frame,
+/// by their pixels (and each frame's ms and the clip's loop); fails when a compared frame differs.
+fn cmd_diff(args: &[String]) -> Result<(), String> {
+    let mut files: Vec<String> = Vec::new();
+    let mut only: Option<Vec<String>> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--clips" => { only = Some(args.get(i + 1).ok_or("--clips needs a value")?.split(',').map(|c| c.to_string()).collect()); i += 1; }
+            a if !a.starts_with('-') && files.len() < 2 => files.push(a.to_string()),
+            a => return Err(format!("diff: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if files.len() != 2 {
+        return Err("usage: doug diff A.json B.json [--clips A,B,...]".to_string());
+    }
+    let read = |f: &str| -> Result<(String, crate::adapt::appsheet::AppSheet), String> {
+        let t = std::fs::read_to_string(f).map_err(|e| format!("{}: {}", f, e))?;
+        let s = crate::adapt::appsheet::read(&t).map_err(|e| format!("{}: {}", f, e))?;
+        Ok((t, s))
+    };
+    let ((ta, a), (tb, b)) = (read(&files[0])?, read(&files[1])?);
+    let cmp = crate::adapt::appsheet::compare(&a, &b, only.as_deref())?;
+    for l in &cmp.lines {
+        print!("{}", format!("{}\n", l));
+    }
+    print!("{}", format!(
+        "{} clips, {} frames compared: {} frames differ, {} clips differ in loop or length{}\n",
+        cmp.clips,
+        cmp.frames,
+        cmp.differing,
+        cmp.clips_differing,
+        if ta == tb { " (the files are byte-identical)" } else { "" }
+    ));
+    if cmp.differing + cmp.clips_differing > 0 { Err(String::new()) } else { Ok(()) }
+}

@@ -1,0 +1,96 @@
+size 40x48
+color a #15141a
+color b #8a2418
+color c #c8463a
+color d #efa27a
+color e #34343c
+color f #a8402e
+color g #55555e
+color h #c65a3c
+color i #a4a4ae
+color j #2a0a0a
+color k #ffe6c8
+color l #e8894a
+color m #e2d0aa
+color n #c4b08a
+color o #7a7a84
+color p #e0985a
+color q #1e1d24
+color r #f5ead2
+color s #45444f
+color t #26252d
+color u #9a8a6a
+color v #8a4a22
+color w #b86a34
+color x #34333d
+color y #5a2c14
+color z #5a3a26
+color A #3a2418
+color B #e94b3c
+color C #3b3a46
+color D #d4d4da
+color E #7e5636
+color F #8c8c96
+color G #f5f5f5
+color H #2b2a33
+color I #55545f
+color J #ffd25a
+color K #45454c
+color L #a8a8b0
+color M #86868e
+color N #64646c
+color O #3e3632
+color P #2a2522
+color Q #1a1614
+color R #d8ccb0
+color S #2a262a
+rows
+................aabccbaa................
+...............adddddddda...............
+.....e........adfdddddffda........e.....
+....ega......adfhhhhhhfffda......ega....
+....eie......fhhjkffffkjhha......eie....
+..aegggeee..aafhllfmnllfffaa..aaeoooee..
+.aiigppiiieaqqafffrmnnfffaqqaaiieppooge.
+eiggppeigggeqsqtffrnnufftqsqeiooeeppggge
+iieppppgggggvqstttnnnutttsqvooggeppppoge
+oeeegpeeggewxttttttnntttttttwoggeepgeoee
+geeepeeeieewxtttttttttttttttweeieeepeeee
+eeepeeeeeeewxtttttttttttttttweeeeeeepeee
+yvvvvvvvvvzaxtttttttttttttttaAvvvvvvvvva
+aBBCDDaxsxxEsttssttssttssttszAqtqFDDCCCa
+aBGCDFaxxssEEssttssttssttsstzttqqFDFCHHa
+aBBCDFaxxIxIEttItItttttttttzzIqqqFDFCHHa
+aCCqDFaxxxIxEEttItvvvvtttttzIqqqqFDFCHHa
+aCHqDFaxxxsxxEsttwoJoowttszzqttqqFDFCHHa
+aHHqDFaxxxxssEEsswooJowsstzstqqttFDFCHHa
+.yHqFFyaxxxxItEttwoJeewtIzztqqqqayFFqHy.
+yvvvvvveaxxxxIEEtwggJewttzttqqqaevvvvvva
+eoeiigeeaxxssttzstvvvvtszztstqqeieiiiege
+iogggggeassxxsszzssttsstzsstqtteiigggggg
+iggggggeaqqqxttqzqtttqtzzttqqqqeigggggge
+ogggggeeiaqqqtttzzttttqztttqqqaiggggggee
+geeeeeeeiasxxssttzsttszztsstqtaigeeeeeee
+iieiieiieaxssttsszzsstzssttstqeoiieiieii
+iieooeooeaxxqtqqqtztqzzqqqqtqqeoooeooeoo
+oeeoeeoeeaxxxqttqqzztzqqtqttqqeggeeoeeoe
+geeeeeeeaaxssttssttEEztssttstqaegeeeeeee
+aeeeeeeeaasxxssttssEAssttsstqtaaeeeeeeea
+.aaaaaaa.azzvzzvEEEAAAEzvAAvAAa.aaaaaaa.
+.........ezzzzzzzzvvvvEzzAAAAAe.........
+........eoooovEzzzEEEEzAAAvooooa........
+........egggggEzzzzzzzzAAAggggga........
+.........egeevAAAzzzzzAAAAvgeea.........
+.........aCCHHHHazzzzAAaCCCCCCa.........
+........aHHIHIHIazzzAAAaCICICIHa........
+........aHHHIqIHaazAAAaaCCIqIqHa........
+.........aHqqqqHa.aaaa.aHqqqqHa.........
+..........avvvvva......avvvvva..........
+..........KLKMMMa......KLLLKKa..........
+..........KLLNNKa......KLNNNKa..........
+..........KNKNNKa......KNNKKKa..........
+.........aaNNKKKa......KNKKKKaa.........
+........aOOOOOOOa......aOOOOOOOa........
+.......aPPQPQPPQPa....aPQPPQPQPPa.......
+.......aRaRaRaaSSa....aSSaaRaRaRa.......
+end

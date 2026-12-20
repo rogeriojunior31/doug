@@ -1,0 +1,67 @@
+# Development
+
+## Build and test
+
+```sh
+cargo build --release          # target/release/doug(.exe)
+cargo test --release           # unit tests
+bash tools/doug/regress.sh     # unit tests + every recorded frame
+```
+
+On Windows, run `regress.sh` in Git Bash.
+
+### What `regress.sh` guarantees
+
+1. Every unit test passes.
+2. **Sprites:** every drawing and view of `examples/vults/*.char` (112) gives exactly the pixel
+   text in `tests/sprites/vults/`, and every clip (1110 clips, 8903 frames) exactly the text in
+   `tests/sprites/vults/clips/`. Those expected frames come from the original app
+   (`node tools/vults/convert.mjs examples/vults tests/sprites/vults`, which also rewrites the
+   `.char` files); they are never re-recorded from Doug's own output.
+3. **Motion:** the clips remade with milestone-4 motion (`examples/vults/knight_motion.char`,
+   `idle` and `slash`) give exactly the text in `tests/sprites/motion/`. These are recorded from
+   Doug itself (there is no outside reference for them): they guard against unintended changes.
+   When a change means to alter them, look at the new GIFs, then re-record with
+   `doug sprite examples/vults/knight_motion.char --clip NAME -o tests/sprites/motion/knight_motion.NAME.txt`.
+4. **Templates:** `examples/vults/humanoid.char` with its default slots, drawn directly and through
+   `doug new`, gives the knight's main drawing and both views exactly (`tests/sprites/vults/`);
+   `turkey_knight.char`, `king_hunter.char` and `condor_cleric.char` are byte-identical to what
+   `doug new` writes from their templates (the commands are in `regress.sh` and in each file's
+   first line), and their drawings and clips give exactly the text in `tests/sprites/templates/`
+   (recorded from Doug, as for motion) with no magenta pixel. After changing a part or a template on
+   purpose: `python tools/vults/parts.py` (if the cut changed), the three `doug new` commands, look
+   at the GIFs, then re-record with `doug sprite examples/vults/W.char [--clip C] -o tests/sprites/templates/W[.C].txt`.
+5. **Adapters:** the app sheet in `tests/sprites/sheets/knight.json` (a copy of the app's own; with
+   the Vults checkout beside Doug, every sheet in it instead) comes back byte for byte from
+   `doug import` then `doug export --format app`, and `examples/vults/ID.char` exported with
+   `--fit-top -1` matches it in `doug diff` on the 36 clips both have. The Aseprite export of
+   `knight_motion.char` is byte-identical to `tests/sprites/sheets/knight_motion_aseprite.json` and
+   `.png` (recorded from Doug; re-record with
+   `doug export examples/vults/knight_motion.char --format aseprite -o tests/sprites/sheets/knight_motion_aseprite.json`).
+   `node tools/vults/sheets.mjs` checks more against the Vults checkout: every imported sheet's
+   frames rendered by `doug sprite --clip`, and the converted warriors' exports byte for byte
+   against the app sheets cut down to what Doug makes.
+6. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
+   `skills/doug-sprites/SKILL.md`, `reference/export.md` and `reference/templates.md` as written,
+   in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files
+   the walkthrough writes and that it has no magenta pixel; then that every ```` ```char ```` block
+   of `reference/motion.md` is in `skills/doug-sprites/examples/imp.char` as written, that all its
+   clips render without magenta, and that the group probe shows magenta. A change to a command,
+   option or line the skill uses fails here: fix the skill in the same commit.
+
+When a change **means** to alter frames recorded from Doug itself (motion, templates, Aseprite),
+look at the new GIFs, re-record them in the same commit and say why in the commit message and the
+CHANGELOG. Frames that come from the reference app are never re-recorded from Doug's output.
+
+## Examples and images
+
+- Examples live in `examples/`; outputs (`out/`) stay out of git.
+- Check pixel art by eye: render with `--scale 8` and look at the PNG or GIF. Tests do not catch
+  an ugly sprite.
+
+## Conventions
+
+- Everything in the repository is in English: code, comments, docs, commit messages.
+- LF line endings. For scripted edits on Windows, write with `newline=''` (Python) so files don't
+  turn CRLF.
+- Small commits whose message says what changed and how it was checked.
