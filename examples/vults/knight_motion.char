@@ -30,40 +30,65 @@ frame 110
 frame 700
 end
 
-clip slash canvas=64x44 at=2,8 room=0,8,20,2 floor loop
+# The slash's rig: bones over his own cells. His arms are the `m` and `M` cells crossing the chest
+# to the grip; the sword (his `s` blade, `g` guard and `q` grip) is a child of the right forearm,
+# so it stays in his hands, and `steady`, so its angle is written as it shows on screen (0 down as
+# drawn, 90 left, 180 up, 270 right). The left forearm reaches onto the sword's grip every frame
+# (IK), so both hands stay on it. `visible=0.6`: `doug check` fails a frame that hides it.
+bone chest chest pivot=15,22
+bone head head pivot=14,11 parent=chest fill=below
+bone rarm chars=m rows=17-18 cols=18-20 pivot=19.5,16.5 parent=chest tip=20,19.5 fill=a
+bone rfore chars=m rows=19 cols=16-19 pivot=20,19.5 parent=rarm tip=15,18.5 fill=a
+bone sword sword pivot=15,18.5 parent=rfore steady fill=side visible=0.6
+bone larm chars=M pivot=8,16.5 parent=chest tip=8.5,19.5 fill=a
+bone lfore chars=m rows=19 cols=9-13 pivot=8.5,19.5 parent=larm tip=15,18.5 fill=a
+
+clip slash canvas=72x48 at=10,10 room=10,10,20,2 floor loop
 follow cape to=body lag=1 fill=below
-follow head to=chest lag=1 fill=below
-frame 500
-frame 80 tween=3 ease=in-out
-  turn sword behind about=14.5,17 angle=135 fill=side
-  move chest by=-1,-1 fill=below
-  shift -1,0
-frame 280
-  turn sword behind about=14.5,17 angle=142 fill=side
-  move chest by=-1,-1 fill=below
-  shift -1,0
+frame 400
+  pose sword angle=360
+frame 90 tween=3 ease=out
+  pose chest by=0,-1
+  reach rfore to=17,13
+  pose sword angle=240
+  reach lfore to=sword
+frame 260
+  pose chest by=0,-1
+  reach rfore to=17,12
+  pose sword angle=248
+  reach lfore to=sword
 frame 45
-  turn sword behind about=14.5,17 angle=185 fill=side
-  move chest by=0,-1 fill=below
+  pose chest by=0,-1
+  reach rfore to=15,12
+  pose sword angle=170 smear=Z depth=0.15
+  reach lfore to=sword
 frame 40
-  turn sword about=14.5,17 angle=225 fill=side smear=Z depth=0.15
-  move chest by=1,0 fill=below
-  shift 1,0
+  reach rfore to=12,15
+  pose sword angle=115 smear=Z depth=0.15
+  reach lfore to=sword
+  shift -1,0
 frame 40
-  turn sword about=14.5,17 angle=265 fill=side smear=Z depth=0.15
-  move chest by=1,0 fill=below
-  shift 2,0
+  pose chest by=-1,1
+  reach rfore to=12,18
+  pose sword angle=65 smear=Z depth=0.15
+  reach lfore to=sword
+  shift -1,0
 frame 60
-  turn sword about=14.5,17 angle=305 fill=side smear=Z depth=0.15
-  move chest by=1,1 fill=below
-  shift 2,0
-  fx puff 30,35 r=2 #55545f inner=#7c7b86
+  pose chest by=-1,1
+  reach rfore to=12,20
+  pose sword angle=40
+  reach lfore to=sword
+  shift -1,0
+  fx puff 13,44 r=2 #55545f inner=#7c7b86
 frame 340
-  turn sword about=14.5,17 angle=312 fill=side
-  move chest by=1,1 fill=below
-  shift 2,0
+  pose chest by=-1,1
+  reach rfore to=12,20
+  pose sword angle=36
+  reach lfore to=sword
+  shift -1,0
 frame 110 tween=4 ease=in-out
-  turn sword about=14.5,17 angle=360 fill=side
+  pose sword angle=0
+  reach lfore to=sword
 end
 
 clip run canvas=36x44 at=2,8 floor loop

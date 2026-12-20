@@ -1,0 +1,188 @@
+# A small swordsman drawn with one region char per limb, rigged with bones (docs/sprites.md, Bones).
+# Every clip poses bones only: forward kinematics (`pose`) for the body and arms, two-bone IK
+# (`reach`) to keep the feet on the ground and to put the hand where the swing goes. The sword is a
+# child of the hand, so it stays in the hand in every frame.
+#   doug sprite examples/rig/rigman.char --bones -o rig.png --scale 8     # the rig over the drawing
+#   doug sprite examples/rig/rigman.char --clip slash -o slash --scale 6
+sprite rigman 30x36
+style ../vults/vults.style
+include ../vults/ramps.txt
+region H iron
+region E #ffd25a
+region T lining
+region B leather
+region U plateS
+region F plateS
+region N leather
+region u ironD
+region f ironD
+region n leather
+region J iron
+region K iron
+region j ironD
+region k ironD
+region O iron
+region o ironD
+region s steel
+region g gold
+region q leather
+rows
+    ..............................
+    ...........HHHH...............
+    ..........HHHHHH..............
+    .........HHHHHHHH...s.........
+    .........HHHHHHEEH..ss........
+    .........HHHHHHHHHH.ss........
+    .........HHHHHHHH...ss........
+    ..........HHHHHH....ss........
+    ...........HHHHH....ss........
+    ..........TTTTTT....ss........
+    ........uTTTTUUTT...ss........
+    ........uTTTTUUTT...ss........
+    ........uTTTTUUTT...ss........
+    ........uTTTTUUTT...ss........
+    ........uTTTTUUTT.gggggg......
+    ........uTTTTTFFFF..qq........
+    ........fTTTTTTTFFFFNN........
+    ........fTTTTTTTT..FNN........
+    ........fBBBBBBBB...NN........
+    .........fTTTTTT....qq........
+    .........nnjjJJ...............
+    ..........jj.JJ...............
+    ..........jj.JJ...............
+    ..........jj.JJ...............
+    ..........jj.JJ...............
+    ..........jj..JJ..............
+    ..........kk..KK..............
+    ..........kk..KK..............
+    ..........kk..KK..............
+    ..........kk..KK..............
+    ..........kk..KK..............
+    ..........kk..KK..............
+    .........ooo..OOO.............
+    ..............................
+    ..............................
+    ..............................
+end
+
+# The rig. Pivots are pixel corners; a bone is defined after its parent and drawn over it.
+bone hips chars=TB pivot=12.5,19
+bone head chars=HE pivot=12.5,9 parent=hips fill=below
+bone farm chars=u pivot=9,10.5 parent=hips behind
+bone ffore chars=fn pivot=8.5,16 parent=farm behind
+bone fthigh chars=j pivot=11,20 parent=hips behind
+bone fshin chars=k pivot=10.5,25.5 parent=fthigh tip=11,32 behind
+bone ffoot chars=o pivot=11,32 parent=fshin steady behind
+bone thigh chars=J pivot=14,20 parent=hips
+bone shin chars=K pivot=14.5,25.5 parent=thigh tip=15,32
+bone foot chars=O pivot=15,32 parent=shin steady
+bone arm chars=U pivot=14,10.5 parent=hips fill=T
+bone fore chars=F pivot=14.5,15.5 parent=arm tip=21,17 fill=side
+bone hand chars=N pivot=21,17 parent=fore
+bone sword chars=sgq pivot=21,17 parent=hand visible=0.6
+
+# A pale smear the style shades and outlines like the body.
+ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
+region Z smear
+
+# Idle: the body leans a little forward and back, the head nods a pixel a beat late, the sword
+# arm and the far arm sway; the feet stay planted by IK.
+clip idle canvas=36x40 at=3,2 loop
+frame 600
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 150 tween=3 ease=in-out
+  pose hips angle=3
+  pose arm angle=-6
+  pose farm angle=5
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 150
+  pose hips angle=3
+  pose head by=0,1
+  pose arm angle=-6
+  pose farm angle=5
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 400
+  pose hips angle=3
+  pose head by=0,1
+  pose arm angle=-6
+  pose farm angle=5
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 150 tween=3 ease=in-out
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+end
+
+# Walk in place: two contacts and two passings, the feet put on the ground by IK, the body low at
+# contact and high on the passing, the arms swinging against the legs.
+clip walk canvas=36x40 at=3,2 loop
+frame 90 tween=2 ease=in-out
+  pose hips by=0,1
+  pose arm angle=-10
+  pose farm angle=-18
+  reach shin to=18,32 bend=+
+  reach fshin to=7,32 bend=+
+frame 90 tween=2 ease=in-out
+  pose arm angle=-4
+  pose farm angle=0
+  reach shin to=14.5,32 bend=+
+  reach fshin to=12,29 bend=+
+frame 90 tween=2 ease=in-out
+  pose hips by=0,1
+  pose arm angle=6
+  pose farm angle=18
+  reach shin to=10,32 bend=+
+  reach fshin to=15,32 bend=+
+frame 90 tween=2 ease=in-out
+  pose arm angle=-4
+  pose farm angle=0
+  reach shin to=15,29 bend=+
+  reach fshin to=11,32 bend=+
+end
+
+# Slash: wind up (the hand goes up behind the head, the sword over the shoulder behind it, the
+# body leaning back), a held beat, the swing down in front with a smear on the sword, a
+# follow-through low in front, and back to guard. The hand angle turns the sword in the hand.
+clip slash canvas=46x48 at=8,10 room=8,10,10,2 loop
+frame 300
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 70 tween=3 ease=out
+  pose hips angle=-6 by=-1,1
+  reach fore to=9,4
+  pose hand angle=40
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 250
+  pose hips angle=-6 by=-1,1
+  reach fore to=9,4
+  pose hand angle=45
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 50
+  pose hips angle=4 by=0,1
+  reach fore to=19,6
+  pose hand angle=115
+  pose sword smear=Z depth=0.2
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 50
+  pose hips angle=8 by=1,1
+  reach fore to=24,16
+  pose hand angle=125
+  pose sword smear=Z depth=0.2
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 300
+  pose hips angle=8 by=1,1
+  reach fore to=23,19
+  pose hand angle=150
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+frame 90 tween=4 ease=in-out
+  reach shin to=15,32 bend=+
+  reach fshin to=11,32 bend=+
+end

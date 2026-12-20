@@ -111,7 +111,7 @@ for e in json png; do
 done
 echo "ok: Aseprite export as recorded"
 echo "== held items (doug check: every bone with visible= shows in every frame)"
-for f in skills/doug-sprites/examples/imp.char; do
+for f in examples/rig/rigman.char examples/vults/knight_motion.char skills/doug-sprites/examples/imp.char; do
   if ! "$exe" check "$f" > "$tmp/check.txt"; then echo "FAIL: $f hides a held item"; cat "$tmp/check.txt"; exit 1; fi
   tail -1 "$tmp/check.txt"
 done
