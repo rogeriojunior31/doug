@@ -7,7 +7,9 @@
 //
 // Rig operations pick cells with a selection (chars, rows, columns, a named group) and either move
 // them by whole pixels, cut them out, set them to another region char, or turn them about a pivot
-// with a pixel-art rotation (`rotate`), optionally leaving a smear along the arc they swept.
+// with a pixel-art rotation (`rotate`), optionally leaving a smear along the arc they swept. A
+// sprite with bones (`bones`) is posed first: `pose` and `reach` lines turn bones and their
+// children, solved from the drawing each frame; the other operations then run on the posed grid.
 //
 // Motion beyond single frames is settled when a clip is read (`finish`): a frame with `tween=N`
 // becomes N frames easing from the previous frame's pose to its own, and a `follow` line makes a
@@ -17,7 +19,8 @@
 use super::draw::{self, Canvas, Item, Library};
 use super::draw::js_round;
 use super::grid::{Grid, EMPTY};
-use super::rotate;
+use super::bones::{self, Ask, Bone};
+use super::rotate::{self, Method};
 use super::{style, Frame, Lamp, Region, Rgb, Sprite};
 use std::collections::HashMap;
 
@@ -60,7 +63,14 @@ pub enum Op {
     /// pixel-art rotation; with a smear, the arc the part swept since the previous frame is drawn
     /// in the smear's region char behind it. `behind` puts the turned cells only where the grid
     /// is empty, so the part passes behind the body (a sword raised behind the head).
-    Turn { sel: Sel, about: (f64, f64), angle: f64, fill: Fill, smear: Option<Smear>, behind: bool },
+    Turn { sel: Sel, about: (f64, f64), angle: f64, fill: Fill, smear: Option<Smear>, behind: bool, method: Method },
+    /// Sets bone `bone`'s angle relative to its parent and moves it (and its children) by whole
+    /// pixels. `behind`: this frame the bone only lands on empty cells.
+    Pose { bone: usize, angle: f64, by: (i32, i32), smear: Option<Smear>, behind: bool },
+    /// Two-bone IK: bone `bone` and its parent turn so its tip reaches `to`; `bend` picks the side
+    /// the joint bends to (1 clockwise, -1 the other; None: as drawn).
+    /// With `onto`, the target is that bone's pivot (a hand that stays on a grip) and is not eased.
+    Reach { bone: usize, to: (f64, f64), onto: Option<usize>, bend: Option<i8>, smear: Option<Smear>, behind: bool },
 }
 
 /// The arc a turning part leaves: empty cells it swept since the previous frame (from `from`
@@ -191,7 +201,7 @@ fn within(v: i32, r: Option<(i32, i32)>) -> bool {
     r.map_or(true, |(a, b)| v >= a && v <= b)
 }
 
-fn matches(s: &Sprite, sel: &Sel, x: i32, y: i32, ch: char, depth: usize) -> bool {
+pub(crate) fn matches(s: &Sprite, sel: &Sel, x: i32, y: i32, ch: char, depth: usize) -> bool {
     if ch == EMPTY || depth > 8 {
         return false;
     }
@@ -247,6 +257,12 @@ fn shift_cells(g: &mut Grid, pick: impl Fn(i32, i32, char) -> bool, by: Option<(
 /// The frame's region grid: its drawing with `room` (left, top, right, bottom) empty cells round
 /// it, then its operations in order. Operations use the drawing's coordinates.
 pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Grid, String> {
+    Ok(pose_tracked(s, f, room)?.0)
+}
+
+/// `pose`, with the bone that put each cell there (None: not put by a moved or unmoved bone) and
+/// the number of cells each bone owns in the frame's drawing.
+fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<(Grid, Vec<Option<(usize, char)>>, Vec<usize>), String> {
     let base = s.grid(f.view.as_deref())?;
     let (l, t, r, b) = room;
     let mut g = if room == (0, 0, 0, 0) {
@@ -264,6 +280,7 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
         }
         g
     };
+    let (who, owned) = apply_bones(s, &mut g, &f.ops, (l, t));
     for op in &f.ops {
         match op {
             Op::Move { sel, dx, dy, fill } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), Some((*dx, *dy)), fill),
@@ -277,7 +294,8 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
                     }
                 }
             }
-            Op::Turn { sel, about, angle, fill, smear, behind } => {
+            Op::Pose { .. } | Op::Reach { .. } => {}
+            Op::Turn { sel, about, angle, fill, smear, behind, method } => {
                 let w = g.w as i32;
                 let cells: Vec<rotate::Cell> = (0..g.cells.len())
                     .filter_map(|i| {
@@ -290,7 +308,7 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
                 if let Some(sm) = smear {
                     smear_cells(&mut g, &cells, pivot, sm.from, *angle, sm.ch, sm.depth);
                 }
-                for (x, y, ch) in rotate::rotate(&cells, pivot, *angle) {
+                for (x, y, ch) in rotate::rotate_with(&cells, pivot, *angle, *method) {
                     if x >= 0 && y >= 0 && x < w && (y as usize) < g.h && !(*behind && g.cells[(y * w + x) as usize] != EMPTY) {
                         g.cells[(y * w + x) as usize] = ch;
                     }
@@ -298,7 +316,148 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
             }
         }
     }
-    Ok(g)
+    Ok((g, who, owned))
+}
+
+/// Held items that do not show: for every frame of the clip that poses bones, each bone with a
+/// `visible=F` setting whose share of cells still showing (not hidden behind the body or other
+/// bones, not off the canvas, not covered by a later operation) is under `F`. Gives (frame index,
+/// bone name, share).
+pub fn hidden(s: &Sprite, name: &str) -> Result<Vec<(usize, String, f64)>, String> {
+    let clip = s.clips.iter().find(|c| c.name == name).ok_or_else(|| format!("{}: no clip '{}'", s.name, name))?;
+    let mut out = Vec::new();
+    if !s.bones.iter().any(|b| b.visible.is_some()) {
+        return Ok(out);
+    }
+    let (rl, rt, _, _) = clip.room;
+    let (cw, ch) = clip.canvas.unwrap_or((s.w, s.h));
+    for (i, f) in clip.frames.iter().enumerate() {
+        if asks(&f.ops).is_empty() {
+            continue;
+        }
+        let (g, who, owned) = pose_tracked(s, f, clip.room)?;
+        for (k, b) in s.bones.iter().enumerate() {
+            let Some(want) = b.visible else { continue };
+            let shown = (0..g.cells.len())
+                .filter(|&j| {
+                    let x = (j % g.w) as i32 - rl + clip.origin.0 + f.shift.0;
+                    let y = (j / g.w) as i32 - rt + clip.origin.1 + f.shift.1;
+                    matches!(who[j], Some((o, c)) if o == k && g.cells[j] == c) && x >= 0 && y >= 0 && (x as usize) < cw && (y as usize) < ch
+                })
+                .count();
+            let share = if owned[k] == 0 { 0.0 } else { shown as f64 / owned[k] as f64 };
+            if share + 1e-9 < want {
+                out.push((i, b.name.clone(), share));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What a frame's `pose` and `reach` lines ask of the rig.
+pub fn asks(ops: &[Op]) -> Vec<Ask> {
+    ops.iter()
+        .filter_map(|op| match op {
+            Op::Pose { bone, angle, by, .. } => Some(Ask::Pose { bone: *bone, angle: *angle, by: *by }),
+            Op::Reach { bone, to, onto, bend, .. } => Some(Ask::Reach { bone: *bone, to: *to, onto: *onto, bend: *bend }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The bone that owns each cell of the grid (the last bone, in file order, whose selection takes
+/// it), `room` (left, top) being the empty cells round the drawing.
+fn owners(s: &Sprite, g: &Grid, (l, t): (i32, i32)) -> Vec<Option<usize>> {
+    let w = g.w as i32;
+    (0..g.cells.len())
+        .map(|i| {
+            let (x, y, ch) = (i as i32 % w, i as i32 / w, g.cells[i]);
+            (0..s.bones.len()).rev().find(|&k| matches(s, &s.bones[k].sel, x - l, y - t, ch, 0))
+        })
+        .collect()
+}
+
+/// Whole pixels the bone's pivot moved: its turned cells are moved by this after turning about
+/// the pivot as drawn, so every cell keeps the pixel grid.
+fn bone_offset(b: &Bone, p: &bones::Posed) -> (i32, i32) {
+    (js_round(p.at.0 - b.pivot.0) as i32, js_round(p.at.1 - b.pivot.1) as i32)
+}
+
+/// Poses the grid with the frame's bones: the cells of every bone that moved are taken out (the
+/// holes filled by the bone's `fill`), then each such bone is drawn turned by its world angle and
+/// moved to where its pivot landed, in file order (parents before children, so children are on
+/// top); a `behind` bone only lands on empty cells. Smears on `pose` and `reach` lines then fill
+/// the empty cells the bone swept since the frame before.
+/// Gives, per cell, the bone whose cell (and char) it holds, and each bone's number of cells.
+fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], (l, t): (i32, i32)) -> (Vec<Option<(usize, char)>>, Vec<usize>) {
+    let asks = asks(ops);
+    if s.bones.is_empty() || asks.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let owner = owners(s, g, (l, t));
+    let mut who: Vec<Option<(usize, char)>> = owner.iter().zip(&g.cells).map(|(o, &c)| o.map(|k| (k, c))).collect();
+    let owned: Vec<usize> = (0..s.bones.len()).map(|k| owner.iter().filter(|o| **o == Some(k)).count()).collect();
+    let posed = bones::solve(&s.bones, &asks);
+    let moved: Vec<bool> = s
+        .bones
+        .iter()
+        .zip(&posed)
+        .map(|(b, p)| bones::norm(p.world).abs() > 1e-6 || bone_offset(b, p) != (0, 0))
+        .collect();
+    if !moved.iter().any(|&m| m) {
+        return (who, owned);
+    }
+    let (w, h) = (g.w as i32, g.h as i32);
+    let src = g.cells.clone();
+    let hole = |i: usize| owner[i].map_or(false, |k| moved[k]);
+    let free = |x: i32, y: i32| x >= 0 && x < w && y >= 0 && y < h && !hole((y * w + x) as usize) && src[(y * w + x) as usize] != EMPTY;
+    for i in 0..src.len() {
+        if !hole(i) {
+            continue;
+        }
+        let (x, y) = (i as i32 % w, i as i32 / w);
+        who[i] = None;
+        let fill = &s.bones[owner[i].unwrap_or(0)].fill;
+        let order: [(i32, i32); 3] = if *fill == Fill::Below { [(0, 1), (-1, 0), (1, 0)] } else { [(-1, 0), (1, 0), (0, 1)] };
+        g.cells[i] = match fill {
+            Fill::None => EMPTY,
+            Fill::With(c) => *c,
+            Fill::Below | Fill::Side => order.iter().find(|(ox, oy)| free(x + ox, y + oy)).map_or(EMPTY, |(ox, oy)| src[((y + oy) * w + x + ox) as usize]),
+        };
+    }
+    let behind_now = |k: usize| {
+        s.bones[k].behind
+            || ops.iter().any(|op| match op {
+                Op::Pose { bone, behind, .. } | Op::Reach { bone, behind, .. } => *bone == k && *behind,
+                _ => false,
+            })
+    };
+    let own = |k: usize| -> Vec<rotate::Cell> { (0..src.len()).filter(|&i| owner[i] == Some(k)).map(|i| (i as i32 % w, i as i32 / w, src[i])).collect() };
+    for (k, b) in s.bones.iter().enumerate() {
+        if !moved[k] {
+            continue;
+        }
+        let (ox, oy) = bone_offset(b, &posed[k]);
+        let pivot = (b.pivot.0 + l as f64, b.pivot.1 + t as f64);
+        let behind = behind_now(k);
+        for (x, y, ch) in rotate::rotate_with(&own(k), pivot, posed[k].world, b.method) {
+            let (x, y) = (x + ox, y + oy);
+            if x >= 0 && y >= 0 && x < w && y < h && !(behind && g.cells[(y * w + x) as usize] != EMPTY) {
+                g.cells[(y * w + x) as usize] = ch;
+                who[(y * w + x) as usize] = Some((k, ch));
+            }
+        }
+    }
+    for op in ops {
+        if let Op::Pose { bone, smear: Some(sm), .. } | Op::Reach { bone, smear: Some(sm), .. } = op {
+            let b = &s.bones[*bone];
+            let (ox, oy) = bone_offset(b, &posed[*bone]);
+            let cells: Vec<rotate::Cell> = own(*bone).into_iter().map(|(x, y, c)| (x + ox, y + oy, c)).collect();
+            let pivot = (b.pivot.0 + (l + ox) as f64, b.pivot.1 + (t + oy) as f64);
+            smear_cells(g, &cells, pivot, sm.from, posed[*bone].world, sm.ch, sm.depth);
+        }
+    }
+    (who, owned)
 }
 
 /// Fills the empty cells a part swept turning from `from` to `to` degrees about `pivot` with `ch`:
@@ -362,55 +521,84 @@ fn lerp_px(a: i32, b: i32, e: f64) -> i32 {
     js_round(lerp(a as f64, b as f64, e)) as i32
 }
 
-/// The amount of a tweened operation: a move's offset, a turn's angle (as a pair, the second 0).
-fn amount(op: &Op) -> Option<(f64, f64)> {
+/// The amount of a tweened operation: a move's offset, a turn's angle, a pose's angle and move, a
+/// reach's target.
+fn amount(op: &Op) -> Option<[f64; 3]> {
     match op {
-        Op::Move { dx, dy, .. } => Some((*dx as f64, *dy as f64)),
-        Op::Turn { angle, .. } => Some((*angle, 0.0)),
+        Op::Move { dx, dy, .. } => Some([*dx as f64, *dy as f64, 0.0]),
+        Op::Turn { angle, .. } => Some([*angle, 0.0, 0.0]),
+        Op::Pose { angle, by, .. } => Some([*angle, by.0 as f64, by.1 as f64]),
+        Op::Reach { to, onto: None, .. } => Some([to.0, to.1, 0.0]),
         _ => None,
     }
 }
 
 /// The same tweened operation (a move of the same cells, a turn of the same cells about the same
-/// pivot) in another frame.
+/// pivot, a pose or a reach of the same bone) in another frame.
 fn same(a: &Op, b: &Op) -> bool {
     match (a, b) {
         (Op::Move { sel: s1, .. }, Op::Move { sel: s2, .. }) => s1 == s2,
         (Op::Turn { sel: s1, about: a1, .. }, Op::Turn { sel: s2, about: a2, .. }) => s1 == s2 && a1 == a2,
+        (Op::Pose { bone: b1, .. }, Op::Pose { bone: b2, .. }) => b1 == b2,
+        (Op::Reach { bone: b1, .. }, Op::Reach { bone: b2, .. }) => b1 == b2,
         _ => false,
     }
 }
 
-fn with_amount(op: &Op, (u, v): (f64, f64), e: f64, from: (f64, f64)) -> Op {
+fn with_amount(op: &Op, to: [f64; 3], e: f64, from: [f64; 3]) -> Op {
     let mut op = op.clone();
+    let px = |k: usize| js_round(lerp(from[k], to[k], e)) as i32;
     match &mut op {
         Op::Move { dx, dy, .. } => {
-            *dx = js_round(lerp(from.0, u, e)) as i32;
-            *dy = js_round(lerp(from.1, v, e)) as i32;
+            *dx = px(0);
+            *dy = px(1);
         }
-        Op::Turn { angle, .. } => *angle = lerp(from.0, u, e),
+        Op::Turn { angle, .. } => *angle = lerp(from[0], to[0], e),
+        Op::Pose { angle, by, .. } => {
+            *angle = lerp(from[0], to[0], e);
+            *by = (px(1), px(2));
+        }
+        Op::Reach { to: t, .. } => *t = (lerp(from[0], to[0], e), lerp(from[1], to[1], e)),
         _ => {}
     }
     op
 }
 
+/// Where an operation stands in a frame that does not have it: a move or turn at rest; a bone as
+/// that frame's rig puts it (its solved angle, nearest to `near`, and move; its tip).
+fn rest_of(op: &Op, rig: &[Bone], posed: &[bones::Posed], near: [f64; 3]) -> [f64; 3] {
+    match op {
+        Op::Pose { bone, .. } => {
+            let p = &posed[*bone];
+            [near[0] + bones::norm(p.local - near[0]), p.by.0 as f64, p.by.1 as f64]
+        }
+        Op::Reach { bone, .. } => {
+            let t = bones::place(rig, posed, *bone, rig[*bone].tip);
+            [t.0, t.1, 0.0]
+        }
+        _ => [0.0; 3],
+    }
+}
+
 /// The in-between frame `e` of the way from pose `a` to pose `b`: `b`'s lines, with its moves,
-/// turns and shift eased from `a`'s (from rest when `a` has none); `a`'s moves and turns that `b`
-/// lacks ease back to rest.
-pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64) -> ClipFrame {
+/// turns, bone poses and reaches and its shift eased from `a`'s (one `a` lacks starts from rest,
+/// or for a bone from where `a`'s rig put it); `a`'s that `b` lacks ease back to rest (a bone: to
+/// where `b`'s rig puts it).
+pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone]) -> ClipFrame {
     let mut f = b.clone();
     f.tween = 1;
     if e >= 1.0 {
         return f;
     }
     f.shift = (lerp_px(a.shift.0, b.shift.0, e), lerp_px(a.shift.1, b.shift.1, e));
+    let (pa, pb) = if rig.is_empty() { (Vec::new(), Vec::new()) } else { (bones::solve(rig, &asks(&a.ops)), bones::solve(rig, &asks(&b.ops))) };
     f.ops = b
         .ops
         .iter()
         .map(|op| match amount(op) {
             None => op.clone(),
             Some(to) => {
-                let from = a.ops.iter().find(|o| same(o, op)).and_then(amount).unwrap_or((0.0, 0.0));
+                let from = a.ops.iter().find(|o| same(o, op)).and_then(amount).unwrap_or_else(|| rest_of(op, rig, &pa, to));
                 with_amount(op, to, e, from)
             }
         })
@@ -418,7 +606,12 @@ pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64) -> ClipFrame {
     for op in &a.ops {
         if let Some(from) = amount(op) {
             if !b.ops.iter().any(|o| same(o, op)) {
-                f.ops.push(with_amount(op, (0.0, 0.0), e, from));
+                let mut op = with_amount(op, rest_of(op, rig, &pb, from), e, from);
+                // A bone's smear belongs to the key that has it.
+                if let Op::Pose { smear, .. } | Op::Reach { smear, .. } = &mut op {
+                    *smear = None;
+                }
+                f.ops.push(op);
             }
         }
     }
@@ -426,8 +619,8 @@ pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64) -> ClipFrame {
 }
 
 /// Settles a clip as read: tweens become frames, smears learn where their part turned from, and
-/// followers get their moves.
-pub fn finish(clip: &mut Clip) {
+/// followers get their moves. `rig` is the sprite's bones.
+pub fn finish(clip: &mut Clip, rig: &[Bone]) {
     // Tweens: a frame with tween=N becomes N frames from the previous frame's pose (the last one's
     // in a loop; its own for a first frame) to its own.
     let keys = std::mem::take(&mut clip.frames);
@@ -436,19 +629,22 @@ pub fn finish(clip: &mut Clip) {
         let steps = k.tween.max(1);
         let prev = if i > 0 { &keys[i - 1] } else if clip.looped { &keys[n - 1] } else { k };
         for j in 1..=steps {
-            clip.frames.push(tween(prev, k, k.ease.at(j as f64 / steps as f64)));
+            clip.frames.push(tween(prev, k, k.ease.at(j as f64 / steps as f64), rig));
         }
     }
     // Smears turn from the same turn's angle in the frame before (the last one's in a loop), or
-    // from the drawing.
+    // from the drawing; a bone's from its world angle in the frame before.
     let n = clip.frames.len();
     for i in 0..n {
         let before = if i > 0 { Some(i - 1) } else if clip.looped && n > 1 { Some(n - 1) } else { None };
         let prev_ops = before.map(|p| clip.frames[p].ops.clone()).unwrap_or_default();
+        let prev_rig = if rig.is_empty() { Vec::new() } else { bones::solve(rig, &asks(&prev_ops)) };
         for op in clip.frames[i].ops.iter_mut() {
-            let found = prev_ops.iter().find(|o| same(o, op)).and_then(amount).map_or(0.0, |a| a.0);
-            if let Op::Turn { smear: Some(sm), .. } = op {
-                sm.from = found;
+            let found = prev_ops.iter().find(|o| same(o, op)).and_then(amount).map_or(0.0, |a| a[0]);
+            match op {
+                Op::Turn { smear: Some(sm), .. } => sm.from = found,
+                Op::Pose { bone, smear: Some(sm), .. } | Op::Reach { bone, smear: Some(sm), .. } => sm.from = prev_rig[*bone].world,
+                _ => {}
             }
         }
     }
@@ -616,6 +812,19 @@ fn pieces(s: &Sprite) -> Result<HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64
 
 /// Every frame of a clip, with its duration in ms.
 pub fn render_clip(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
+    render_clip_with(s, name, false)
+}
+
+/// A drawing (the main one, or a view) with its bones drawn over it: see `mark_bones`.
+pub fn render_bones(s: &Sprite, view: Option<&str>) -> Result<Frame, String> {
+    let clip = Clip { frames: vec![ClipFrame { view: view.map(|v| v.to_string()), ..ClipFrame::default() }], ..Clip::default() };
+    let pieces = pieces(s)?;
+    let lib = Library { pics: &s.pics, pieces: &pieces };
+    render_frame(s, s, &clip, &clip.frames[0], false, &lib, true)
+}
+
+/// `render_clip`; with `bones`, each frame has its bones drawn over it (`mark_bones`).
+pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64, Frame)>, String> {
     let clip = s.clips.iter().find(|c| c.name == name).ok_or_else(|| {
         let names: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
         format!("{}: no clip '{}' (has: {})", s.name, name, names.join(", "))
@@ -647,15 +856,16 @@ pub fn render_clip(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> 
     };
     let mut out = Vec::new();
     for (i, f) in clip.frames.iter().enumerate() {
-        out.push((f.ms, render_frame(s, look, clip, f, i % 2 == 1, &lib)?));
+        out.push((f.ms, render_frame(s, look, clip, f, i % 2 == 1, &lib, bones)?));
     }
     Ok(out)
 }
 
 /// One frame: `s` is the sprite as written (its groups and drawings), `look` the same sprite with
 /// its style points moved by the clip's room.
-fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool, lib: &Library) -> Result<Frame, String> {
+fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool, lib: &Library, marks: bool) -> Result<Frame, String> {
     let (rl, rt, _, _) = clip.room;
+    let rig = s;
     let mut g = pose(s, f, clip.room)?;
     let s = look;
     // The frame's own colours and lamp, on a copy of the sprite only when it has any.
@@ -736,7 +946,45 @@ fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool
     let inked = draw::draw(&mut cv, &f.over, f.shift, odd, lib);
     cv.outline(&inked, ink);
     draw::draw(&mut cv, &f.fx, (0, 0), odd, lib);
+    if marks {
+        mark_bones(rig, &f.ops, &mut cv, (clip.origin.0 + dx, clip.origin.1 + dy));
+    }
     Ok(Frame { w: cw, h: chh, px: cv.px })
+}
+
+/// Colours of the bone marks: the line from pivot to tip, the tip, the pivot.
+pub const BONE_LINE: Rgb = [0x3f, 0xa8, 0xff];
+pub const BONE_TIP: Rgb = [0xff, 0x9a, 0x1f];
+pub const BONE_PIVOT: Rgb = [0x2b, 0xff, 0x88];
+
+/// Draws each bone as the frame poses it over the canvas: a 1-pixel line from its pivot to its
+/// tip, the tip pixel and the pivot pixel (the pixel whose top-left corner is nearest the point),
+/// at `at`, the drawing's top-left on the canvas.
+fn mark_bones(s: &Sprite, ops: &[Op], cv: &mut Canvas, at: (i32, i32)) {
+    if s.bones.is_empty() {
+        return;
+    }
+    let posed = bones::solve(&s.bones, &asks(ops));
+    let mut put = |p: (f64, f64), c: Rgb| {
+        let (x, y) = (p.0.floor() as i32 + at.0, p.1.floor() as i32 + at.1);
+        if x >= 0 && y >= 0 && (x as usize) < cv.w && (y as usize) < cv.h {
+            cv.px[y as usize * cv.w + x as usize] = Some(c);
+        }
+    };
+    let ends: Vec<((f64, f64), (f64, f64))> = (0..s.bones.len()).map(|k| (posed[k].at, bones::place(&s.bones, &posed, k, s.bones[k].tip))).collect();
+    for &(p, q) in &ends {
+        let n = ((q.0 - p.0).abs().max((q.1 - p.1).abs()).ceil() as usize).max(1);
+        for k in 1..n {
+            let t = k as f64 / n as f64;
+            put((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t), BONE_LINE);
+        }
+    }
+    for &(_, q) in &ends {
+        put(q, BONE_TIP);
+    }
+    for &(p, _) in &ends {
+        put(p, BONE_PIVOT);
+    }
 }
 
 #[cfg(test)]
@@ -791,7 +1039,7 @@ mod tests {
     }
 
     fn turn(angle: f64) -> Op {
-        Op::Turn { sel: Sel { chars: Some("s".into()), ..Sel::default() }, about: (1.0, 1.0), angle, fill: Fill::None, smear: None, behind: false }
+        Op::Turn { sel: Sel { chars: Some("s".into()), ..Sel::default() }, about: (1.0, 1.0), angle, fill: Fill::None, smear: None, behind: false, method: Method::RotSprite }
     }
 
     fn angle_of(f: &ClipFrame) -> f64 {
@@ -806,7 +1054,7 @@ mod tests {
         let a = ClipFrame { ms: 100.0, ops: vec![turn(-30.0), Op::Move { sel: Sel::default(), dx: 0, dy: 0, fill: Fill::None }], shift: (0, 0), ..ClipFrame::default() };
         let b = ClipFrame { ms: 50.0, ops: vec![turn(150.0)], shift: (3, -2), tween: 4, ease: Ease::In, ..ClipFrame::default() };
         let mut clip = Clip { frames: vec![a, b.clone()], ..Clip::default() };
-        finish(&mut clip);
+        finish(&mut clip, &[]);
         assert_eq!(clip.frames.len(), 5);
         // The key frames are exact; the in-betweens ease in (small steps first).
         assert_eq!(angle_of(&clip.frames[0]), -30.0);
@@ -840,7 +1088,7 @@ mod tests {
         let f = |dx: i32| ClipFrame { ms: 100.0, shift: (dx, 0), ..ClipFrame::default() };
         let cape = Sel { chars: Some("c".into()), ..Sel::default() };
         let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None }], ..Clip::default() };
-        finish(&mut clip);
+        finish(&mut clip, &[]);
         // Frame 1: the body jumped 2 right, the cape still where the body was.
         assert_eq!(clip.frames[1].ops, vec![Op::Move { sel: cape, dx: -2, dy: 0, fill: Fill::None }]);
         assert!(clip.frames[0].ops.is_empty() && clip.frames[2].ops.is_empty());

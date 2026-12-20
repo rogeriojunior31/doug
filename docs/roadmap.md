@@ -23,6 +23,14 @@
   - [x] Milestone 7: agent skill. `skills/doug-sprites/` (steps with completion criteria,
     pitfalls, reference files, a starter character and a recipe example), checked by
     `tools/doug/skill_check.sh` from `regress.sh`; `doug sprite --grid`; literal row tokens.
+  - [x] Milestone 8: bones (`bone`, `pose`, `reach` with two-bone IK, `steady`, `visible=`),
+    cleanEdge rotation as the default (`method=rotsprite` kept), `doug sprite --bones`,
+    `doug check`; `examples/rig/rigman.char`; the knight's `slash` with both hands on his sword.
+  - [ ] Bones turn whole cells: 1-pixel limbs (the knight's arms) read as thin lines at an angle;
+    a per-angle redrawn part (or a sub-pixel pass) would help.
+  - [ ] IK is two bones; no constraint on joint angles (an elbow can bend backwards if `bend=`
+    is wrong); `reach ... to=BONE` is not eased itself.
+  - [ ] `follow` does not follow bones (it follows `move`s and the shift).
   - [ ] The skill was followed by the agent that wrote it, not by a fresh agent; a run by another
     agent from the skill alone would show what it leaves out.
   - [ ] No live preview (`doug watch`): each change is a render and a look at the PNG.

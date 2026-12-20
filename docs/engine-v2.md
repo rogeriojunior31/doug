@@ -1,6 +1,6 @@
 # Engine v2: a general pixel-art engine where styles and characters are data
 
-Status: milestones 1 to 7 done (see [sprites.md](sprites.md) and `skills/doug-sprites/`).
+Status: milestones 1 to 8 done (see [sprites.md](sprites.md) and `skills/doug-sprites/`).
 
 ## Goal
 
@@ -101,7 +101,8 @@ Adapters convert at the edges and the core never depends on them:
 | `shape` | 2D shapes rasterised into a part's cells |
 | `sprite` | Parts, materials, rig (parents, pivots, draw order) |
 | `style` | The style file and its passes: `shade`, `outline`, `marks`, `glints`, `lamp`, `dither` |
-| `rotate` | Pixel-art rotation of a part |
+| `rotate` | Pixel-art rotation of a part (cleanEdge, RotSprite) |
+| `bones` | The rig: bones over cells, forward kinematics, two-bone IK |
 | `anim` | Clips, rig operations, frame assembly (milestone 3); keyframes, easing, in-betweens, secondary motion (milestone 4) |
 | `draw` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
 | `template` | Slots, `extends`, part libraries, placing parts, expansion to a plain `.char` |
@@ -187,6 +188,33 @@ the only place colour is decided.
    motion recipe is in `examples/imp.char` as written and every clip of it renders, and that the
    group probe shows magenta. Limits: the skill was tested by the agent that wrote it; whether its
    recipes make *good* motion is a human call (the recipes are deliberately small).
+
+8. **Done.** Bones and cleanEdge rotation. `turn` and posed bones rotate with a port of torcado's
+   cleanEdge (MIT) on region chars, now the default; `method=rotsprite` keeps the previous
+   rotation. A rig of bones over region cells (`bone NAME SEL pivot= [parent=] [tip=] [fill=]
+   [behind] [steady] [visible=] [method=]`), posed per frame by `pose` (angle relative to the
+   parent, whole-pixel move) and `reach` (two-bone IK to a point or onto another bone's pivot, with
+   `bend=`), solved from the drawing every frame; tweens ease angles, moves and reach targets;
+   smears on bones; `doug sprite --bones` draws the rig; `doug check` fails frames where a held
+   item (`visible=F`) shows less than that share of its cells. `examples/rig/rigman.char` (a
+   swordsman with a char per limb: `idle`, `walk`, `slash` by bones only) and the knight's `slash`
+   redone with bones (his own `m`/`M` arms and `s`/`g`/`q` sword; both hands on the grip).
+   Check met: unit tests (FK composes through a 3-bone chain; a child keeps its offset to its
+   parent's tip at any angle; IK reaches a reachable target within 1 px for either bend and
+   stretches straight toward an unreachable one; a steady bone keeps its angle; a reach onto a
+   bone follows it; 0 and 360 degrees give the original cells with both methods; quarter turns are
+   exact with both; cleanEdge makes no new char at any 5-degree step, keeps a 1-pixel line one
+   8-connected piece with no lone cell at 9 angles, and keeps a 2-pixel blade 2 wide at 30, 45,
+   60, 135 and -45 degrees); measured comparison (see sprites.md, Turning): both methods keep the
+   blade 2 wide with no corner-only blade cell, cleanEdge keeps cell counts closer (guard 6 of 6 at
+   30 degrees against 4; blade 28 of 28 at 15 degrees against 26); `doug check` passes on the rig,
+   the knight and the skill's imp; all 112 drawings and 1110 clips still pixel-identical (they use
+   `piece`, not `turn`). The clips that use `turn` (the knight's and the template warriors'
+   attacks, casts and cheers) changed by 6 to 97 pixels per clip with the new default and were
+   re-recorded after a look. Limits: bones turn whole cells, so a limb 1 pixel thick (the knight's
+   arms) reads as a line at an angle; IK has two bones (a third bone is posed, or reached as a
+   one-bone aim); a `reach` onto a bone is not eased itself; whether the motion looks good is a
+   human call.
 
 ## Open questions
 

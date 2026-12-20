@@ -18,10 +18,10 @@ On Windows, run `regress.sh` in Git Bash.
    `tests/sprites/vults/clips/`. Those expected frames come from the original app
    (`node tools/vults/convert.mjs examples/vults tests/sprites/vults`, which also rewrites the
    `.char` files); they are never re-recorded from Doug's own output.
-3. **Motion:** the clips remade with milestone-4 motion (`examples/vults/knight_motion.char`,
-   `idle` and `slash`) give exactly the text in `tests/sprites/motion/`. These are recorded from
-   Doug itself (there is no outside reference for them): they guard against unintended changes.
-   When a change means to alter them, look at the new GIFs, then re-record with
+3. **Motion:** the clips remade with milestone-4 and milestone-8 motion
+   (`examples/vults/knight_motion.char`, `idle`, `slash` and `run`) give exactly the text in
+   `tests/sprites/motion/`. These are recorded from Doug itself (there is no outside reference for
+   them): they guard against unintended changes. When a change means to alter them, look at the new GIFs, then re-record with
    `doug sprite examples/vults/knight_motion.char --clip NAME -o tests/sprites/motion/knight_motion.NAME.txt`.
 4. **Templates:** `examples/vults/humanoid.char` with its default slots, drawn directly and through
    `doug new`, gives the knight's main drawing and both views exactly (`tests/sprites/vults/`);
@@ -41,7 +41,10 @@ On Windows, run `regress.sh` in Git Bash.
    `node tools/vults/sheets.mjs` checks more against the Vults checkout: every imported sheet's
    frames rendered by `doug sprite --clip`, and the converted warriors' exports byte for byte
    against the app sheets cut down to what Doug makes.
-6. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
+6. **Held items:** `doug check` on `examples/rig/rigman.char`, `examples/vults/knight_motion.char`
+   and the skill's `imp.char`: in every frame that poses bones, each bone with `visible=F` (a held
+   weapon) shows at least that share of its cells.
+7. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
    `skills/doug-sprites/SKILL.md`, `reference/export.md` and `reference/templates.md` as written,
    in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files
    the walkthrough writes and that it has no magenta pixel; then that every ```` ```char ```` block

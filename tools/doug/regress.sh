@@ -110,6 +110,11 @@ for e in json png; do
   if ! cmp -s "$tmp/knight_motion_aseprite.$e" "tests/sprites/sheets/knight_motion_aseprite.$e"; then echo "FAIL: the Aseprite export ($e) changed"; exit 1; fi
 done
 echo "ok: Aseprite export as recorded"
+echo "== held items (doug check: every bone with visible= shows in every frame)"
+for f in skills/doug-sprites/examples/imp.char; do
+  if ! "$exe" check "$f" > "$tmp/check.txt"; then echo "FAIL: $f hides a held item"; cat "$tmp/check.txt"; exit 1; fi
+  tail -1 "$tmp/check.txt"
+done
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

@@ -99,8 +99,9 @@ Repeat step 2 after each edit.
 
 Name the parts clips move with `group NAME SELECTION` lines (`group head rows=0-9`,
 `group eyes chars=e`). Write clips (`clip NAME ...` ... `end`): the starter's `idle` is a working
-example; [motion.md](reference/motion.md) has idle, attack, hurt, death and hop recipes and the
-group probe that shows what a group selects. Render each clip:
+example; [motion.md](reference/motion.md) has idle, attack, hurt, death and hop recipes, a rig of
+bones with IK (for limbs and a held weapon that must follow the hand) and the group probe that
+shows what a group selects. Render each clip:
 
 ```sh
 doug sprite imp.char --clip idle -o imp_idle --scale 6
@@ -112,6 +113,9 @@ the PNG frame by frame: a part that tears from the body, a hole left behind, a w
 the canvas edge (add `room=`), a pose held too short to read. A GIF shows only its first frame in an
 image reader; read the PNG. Keep the PNG under about 2000 pixels wide (lower `--scale`) or the
 reader shrinks it.
+
+With bones, `doug check imp.char` must pass (a bone with `visible=` shows in every frame) and
+`--bones` shows the rig over each frame.
 
 **Done when** every clip renders, you have looked at every frame of each, the durations in the
 JSON are the ones you meant, and a looping clip's last frame leads back into its first.
@@ -154,7 +158,10 @@ cd "$DOUG_REPO" && cargo build --release && cargo test --release && bash tools/d
   itself. Use the default (`none`) unless the part covered something.
 - **Each frame starts from the drawing at rest.** A held pose repeats its operation lines in every
   frame that holds it.
-- **Only moves, turns and the shift are tweened.** `dissolve`, `recolor` and items hold for a key's
+- **A weapon turned about the chest vanishes into the body.** Make it a bone, child of the hand,
+  with `visible=0.6`; move the hand with `reach` so the blade sticks out past the shoulder or over
+  the head; `doug check` lists frames that hide it.
+- **Only moves, turns, bones and the shift are tweened.** `dissolve`, `recolor` and items hold for a key's
   in-betweens: write one frame per step for a dissolve.
 - **A follower must not be in its parent's selection** (`group chest ... not=` or `cols=` to keep
   the head out of the chest), or it moves twice. On a big, fast motion (a hop) a follower tears

@@ -43,6 +43,8 @@ doug sprite examples/vults/knight.char -o knight.png --view front  # another dra
 doug sprite examples/vults/pyromancer.char -o odd.png --odd        # the odd frame (flicker, sparks)
 doug sprite examples/vults/knight.char -o knight.txt               # pixel text, to compare
 doug sprite examples/vults/knight.char --grid -o knight.grid.txt    # the region grid, to edit
+doug sprite examples/rig/rigman.char --bones -o rig.png --scale 8   # the bones over the drawing
+doug check examples/vults/knight_motion.char                        # held items show in every frame
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
     # every frame of a clip: out/slash.txt (pixel text), .png (sheet) + .json, .gif
 doug sprite examples/vults/knight.char --clip signature \
@@ -80,6 +82,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `rows` ... `end` | The drawing, one row per line, tokens separated by spaces: a run is a count then a char (`8. 5h k 2y k 7v` is 8 empty, 5 `h`, `k`, 2 `y`, `k`, 7 `v`); any other token is its chars, one per pixel (`..hhk`). A row shorter than the width is padded with empty cells, a longer one cut |
 | `view NAME` ... `end` | Another drawing of the same character |
 | `group NAME SEL` | A named selection of cells clips move (`group head chars=hvyk rows=0-10`) |
+| `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C]` | Part of the drawing a frame can place again, turned (a held weapon), see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
@@ -143,7 +146,9 @@ of group `head` that are also in rows 0 to 4.
 | `move SEL by=DX,DY [fill=F]` | Moves the cells by whole pixels; cells moved off the grid are lost |
 | `cut SEL [fill=F]` | Takes the cells away (a weapon put down, the body closing over it with `fill=side`) |
 | `set SEL to=C` | Turns the cells into region char `C`, `to=.` empties them (a blink, a dropped arm) |
-| `turn SEL about=X,Y angle=A [fill=F] [behind] [smear=C] [depth=D]` | Turns the cells `A` degrees (clockwise) about the point `X,Y`, with a pixel-art rotation (see Turning). `behind`: the turned cells only land on empty cells, so the part passes behind the body. `smear=C`: the arc the part swept since the previous frame is filled with region char `C` (see Smears) |
+| `turn SEL about=X,Y angle=A [fill=F] [behind] [smear=C] [depth=D] [method=M]` | Turns the cells `A` degrees (clockwise) about the point `X,Y`, with a pixel-art rotation (see Turning; `method=cleanedge`, the default, or `rotsprite`). `behind`: the turned cells only land on empty cells, so the part passes behind the body. `smear=C`: the arc the part swept since the previous frame is filled with region char `C` (see Smears) |
+| `pose BONE [angle=A] [by=DX,DY] [behind] [smear=C] [depth=D]` | Turns a bone `A` degrees from its parent (clockwise) and moves it by whole pixels, its children with it (see Bones) |
+| `reach BONE to=X,Y\|BONE2 [bend=+\|-] [behind] [smear=C] [depth=D]` | Two-bone IK: the bone and its parent turn so the bone's tip is on the point, or on `BONE2`'s pivot (see Bones) |
 | `shift DX,DY` | Moves the whole body on the canvas |
 | `recolor C COLOUR` | Region `C` is one flat colour this frame (a glow, a flash) |
 | `lamp X,Y r=R COLOUR` / `lamp none` | The frame's own lamp, or none |
@@ -169,15 +174,106 @@ items and their outline, the body at its shift, `over` items and their outline, 
 
 ### Turning
 
-`turn` works on region chars before the style runs, RotSprite-style: the part is enlarged 8 times
-with Scale2x (which rounds diagonals instead of blocking them), turned by nearest sample, and
-sampled back at each cell's centre; a lone cell left over is dropped and a one-cell hole closed. It
-makes no new colour (every turned cell is one of the part's own chars) and the style shades and
+`turn` (and a posed bone) works on region chars before the style runs. Two methods:
+
+- `cleanedge` (the default): each output cell's centre is turned back onto the part, and the char
+  there is chosen by torcado's [cleanEdge](https://torcado.com/cleanEdge/) rules (MIT licence):
+  in the 5x5 cells round the sampled one it finds 45-degree and 2:1 edges and cuts the cell along
+  them, so an edge that was straight stays straight and a thin line keeps its width. When two chars
+  compete for a cut, the one with fewer cells in the part (a thin detail) wins, and any char wins
+  over empty.
+- `rotsprite`: the part is enlarged 8 times with Scale2x (which rounds diagonals instead of
+  blocking them), turned by nearest sample, and sampled back at each cell's centre.
+
+With either, a lone cell left over is dropped and a one-cell hole closed. Measured on a 2-pixel
+blade 14 long with a 6-wide guard and on the knight's greatsword turned 15 to 75 degrees: both keep
+the blade 2 cells wide (rows and columns across its middle) with no blade cell joined only by a
+corner; cleanEdge keeps the part's cell counts closer to the drawing (the guard keeps its 6 cells at
+30 degrees where RotSprite leaves 4; the blade keeps 28 of 28 at 15 degrees where RotSprite keeps
+26) and leaves fewer guard cells joined only by a corner on the knight's sword (8 against 10 over
+the five angles), so it is the default. At 45 degrees a 2-pixel blade becomes a staircase of
+2-cell runs, as one is drawn by hand. The method makes no new colour (every turned cell is one of the part's own chars) and the style shades and
 outlines the turned part with the body, so its light side follows the light, not the part. Quarter
 turns (0, 90, 180, 270 degrees) are exact. `about` is in pixel corners: `21.5,16` is the middle of
 pixel column 21, on the top edge of row 16. The hole the part leaves is filled by `fill` as for
 `move`. Two turns in one frame compose (a forearm turned about the elbow, then the whole arm about
 the shoulder), each resampling once.
+
+### Bones
+
+A rig of **bones** poses parts by angle instead of by hand-placed pivots each frame. A bone owns
+the cells its selection takes (as `group` lines write it: a group name, `chars=`, `not=`, `rows=`,
+`cols=`; a cell two bones take belongs to the one defined later), turns about its `pivot` (pixel
+corners), and carries its children: a held weapon is just a child of the hand, so it follows the
+hand in every frame. A bone is defined after its parent, above the clips.
+
+```
+bone hips chars=TB pivot=12.5,19
+bone arm chars=U pivot=14,10.5 parent=hips fill=T            # upper arm, over the torso
+bone fore chars=F pivot=14.5,15.5 parent=arm tip=21,17 fill=side
+bone hand chars=N pivot=21,17 parent=fore
+bone sword chars=sgq pivot=21,17 parent=hand visible=0.6     # follows the hand, must show
+bone shin chars=K pivot=14.5,25.5 parent=thigh tip=15,32
+bone foot chars=O pivot=15,32 parent=shin steady             # stays flat on the ground
+
+clip slash ...
+frame 70 tween=3 ease=out
+  pose hips angle=-6 by=-1,1          # lean back, a pixel down: everything on it follows
+  reach fore to=9,4                   # the hand goes up behind the head (the elbow bends)
+  pose hand angle=40                  # the sword turned in the hand
+  reach shin to=15,32 bend=+          # the foot stays planted
+```
+
+- `tip=X,Y`: the bone's end, what `reach` puts on the target and what `--bones` draws; by default
+  the centre of its own cell farthest from the pivot.
+- `fill=F`: what its cells leave when it moves (`none`, `below`, `side` or a region char, as for
+  `move`). `behind`: it only lands on empty cells (a far arm or leg). `steady`: it goes where its
+  parent takes it but keeps its own angle on screen (a foot flat on the ground; a held weapon whose
+  angle is written as it shows: 0 as drawn, 90 a quarter clockwise). `method=`: its rotation, as
+  for `turn`. `visible=F`: a held item that must show (see Checking held items).
+- `pose BONE angle=A by=DX,DY`: its angle relative to its parent (0 is as drawn) and a whole-pixel
+  move, both passed to its children. `behind` on a `pose` or `reach` puts that bone behind for the
+  frame.
+- `reach BONE to=X,Y`: two-bone inverse kinematics. The bone (lower: from its pivot, the joint, to
+  its tip) and its parent (upper: from the parent's pivot to the joint) turn so the tip is on the
+  point; a point out of reach gets the chain straight, pointing at it. `bend=+` bends the joint
+  clockwise from upper to lower on screen, `-` the other way; without it, the way it bends as drawn
+  (draw limbs with a slight bend, or write `bend=`). A bone without a parent turns alone to point
+  at the target. `to=BONE2` reaches the pivot of another bone as solved so far (written after the
+  lines that move it): a second hand that stays on a two-handed grip.
+- Every frame is solved from the drawing as drawn, never from the frame before, so nothing drifts.
+  Poses are set first, then each `reach` in the order written. Each moved bone is turned by its
+  angle on screen about its own pivot and then moved by whole pixels to where its pivot landed, so
+  its cells stay on the pixel grid (a joint may sit up to half a pixel off its parent's end).
+- Order: the cells of every moved bone are taken out and their holes filled by each bone's `fill`,
+  then the moved bones are drawn in file order (children over parents, a `behind` bone only on
+  empty cells). The frame's other operations (`move`, `turn`, `set`, followers...) then run on the
+  posed grid; selections there see the posed cells.
+- Keyframes ease bones: a `pose`'s angle and move and a `reach`'s target (so a hand travels in a
+  straight line). One the frame before lacks starts from where that frame's rig put the bone (its
+  solved angle, or its tip), and one only the frame before has eases to where this frame's rig puts
+  it, so a clip can switch a limb between `pose` and `reach` without a jump. `reach ... to=BONE2`
+  is not eased (it follows the other bone, which is).
+- `smear=C` on a `pose` or `reach` fills the empty cells the bone's own cells swept since the frame
+  before, from the bone's angle on screen then to now, about its pivot (see Smears).
+
+`doug sprite FILE.char --bones -o OUT.png` draws each bone over the drawing: a blue line from its
+pivot to its tip, the tip orange, the pivot green (the pixel whose top-left corner is nearest).
+With `--clip NAME --bones` every frame shows its posed bones (the PNG, GIF and text alike), to see
+what a `pose` or `reach` did.
+
+**Checking held items.** A weapon turned so it lies inside the body's silhouette, or passed
+`behind` it, can vanish for frames on end, which never reads. `visible=F` on a bone (a share from 0
+to 1; 0.6 suits a weapon: its guard and most of its blade) and `doug check FILE.char [--clips
+A,B]` list every frame that poses bones in which less than that share of the bone's cells shows
+(not hidden behind the body or another bone, not covered by a later operation, not off the clip's
+canvas), and fail when there is one. `regress.sh` runs it on the examples. Keep a held weapon out
+of the silhouette: move the hands (with `reach`) so the blade sticks out past the shoulder or over
+the head, rather than turning it about a point in the chest.
+
+`examples/rig/rigman.char` is a small swordsman drawn with one region char per limb (upper arm,
+forearm, hand, thigh, shin, foot, torso, head, sword) and rigged this way, with `idle`, `walk`
+(the feet put on the ground by `reach`) and `slash` clips using bones only.
 
 ### Keyframes
 
@@ -186,7 +282,7 @@ written before it (in a `loop`, the first frame starts from the last; otherwise 
 in-betweens ease by `ease`: `linear` (the default), `in` (slow start, a swing gathering speed),
 `out` (fast start, settling), `in-out`, or `hold` (stay, then jump on the last frame). What eases:
 each `move`'s offset and each `turn`'s angle (matched with the same operation, same selection and
-pivot, in the frame before; one it lacks starts from rest, one only the frame before has eases
+pivot, in the frame before; bones as Bones says; one it lacks starts from rest, one only the frame before has eases
 back to rest) and the `shift`. Keep one pivot for a part through a clip: a `turn` with another
 pivot is another operation, so it eases from rest (and a smear on it sweeps from 0 degrees, round
 the whole body). Offsets round to whole pixels. Everything else in the key (its view,
@@ -218,7 +314,8 @@ same turn (from the drawing's angle, 0, when there is none) with region char `C`
 the part's reach, `depth` of the reach thick (default 0.5) at the leading edge, where the part is
 now, thinning to a line at the trailing edge. Since `C` is a region like any other, the style shades
 and outlines the smear (`region Z smear` with a pale ramp); it only takes empty cells, so it stays
-behind the body. A held frame (same angle) has no smear.
+behind the body. A held frame (same angle) has no smear. On a bone (`pose`/`reach ... smear=C`) the
+arc runs from the bone's angle on screen in the frame before to its angle now.
 
 ### Items
 
@@ -468,10 +565,13 @@ and `signature` differs from the design page the frames come from (it loops them
 hand on top of `knight.char` (`extends`). Every clip uses the one sword of his drawing (its `s`
 blade, `g` guard and `q` grip, the `sword` group, or the `weapon` piece cut from the same cells), so
 the clips agree with each other. `idle`: the chest rises over tweened frames, the head follows a
-frame late and the cape two frames late; the sword stays planted. `slash`: from the idle pose, the
-sword swung back behind him and held (anticipation), brought over the head and down in front in
-short arcs with a thin smear at the tip, driven into the ground in front with a puff of dust
-(follow-through), and eased back to planted, so it starts and ends on the idle pose. `run`: the
+frame late and the cape two frames late; the sword stays planted. `slash` (bones,
+milestone 8): his arms (`m`, `M`) and the sword are bones; the right forearm reaches with IK and
+the left forearm reaches onto the sword's grip, so both hands hold it in every frame. From the idle
+pose the hands lift the sword out past his right shoulder (anticipation, held), cut it over the
+head and down across the front in short arcs with a thin smear, end low on his left with a puff of
+dust (follow-through), and ease back to planted. The sword shows in every frame (`visible=0.6`,
+checked by `doug check`). `run`: the
 app's run with the sword swinging with the stride, the arms, fist and sword rising with the body,
 and the cape trailing. Compare with the app's clips:
 

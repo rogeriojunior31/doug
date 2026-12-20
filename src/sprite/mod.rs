@@ -4,11 +4,12 @@
 // A style is an ordered list of passes that turn that grid into colours: shading from ramps,
 // despeckling, a local lamp, lifting dark edges, glints, sparks, an outline. Clips (`anim`) pose
 // the grid frame by frame before the style runs (moving, cutting and turning parts, with `rotate`
-// for a clean pixel-art rotation) and draw items (`draw`) around the body. Nothing
-// here reads files; `format` parses the text files (`template` first expands a template: slots,
+// for a clean pixel-art rotation, and posing `bones` by forward and inverse kinematics) and draw
+// items (`draw`) around the body. Nothing here reads files; `format` parses the text files (`template` first expands a template: slots,
 // `extends`, parts placed from a library) and `cli` does the IO.
 
 pub mod anim;
+pub mod bones;
 pub mod draw;
 pub mod format;
 pub mod grid;
@@ -81,6 +82,8 @@ pub struct Sprite {
     pub style: style::Style,
     /// Named selections of cells the clips' operations refer to (`group head chars=hvyk rows=0-10`).
     pub groups: HashMap<String, anim::Sel>,
+    /// The rig: bones over the drawing's cells, parents before children (`bone` lines).
+    pub bones: Vec<bones::Bone>,
     /// Pieces of the drawing a frame can place again, turned (a held weapon).
     pub pieces: HashMap<String, anim::PieceDef>,
     /// Small pictures with their own colours (a glove, a fist), placed by frames.

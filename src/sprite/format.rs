@@ -31,6 +31,8 @@
 //   pass outline mode=selective soften=0.2
 
 use super::anim::{self, Clip, ClipFrame, Ease, Fill, Follow, Op, PieceDef, Sel, Smear};
+use super::bones::Bone;
+use super::rotate::Method;
 use super::draw::{Item, Lane};
 use super::style::Pass;
 use super::{hex, hex_of, Frame, Glint, Lamp, Mark, Pic, Region, Rgb, Sprite};
@@ -241,7 +243,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
         if let Some(c) = clip.as_mut() {
             if line == "end" {
                 let mut c = clip.take().unwrap_or_default();
-                anim::finish(&mut c);
+                anim::finish(&mut c, &s.bones);
                 s.clips.push(c);
             } else {
                 clip_line(s, c, line).map_err(err)?;
@@ -332,6 +334,13 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     return Err(err(format!("group: unexpected '{}'", bare[0])));
                 }
                 s.groups.insert(arg(1)?.to_string(), sel(&[], &kv, &[]).map_err(err)?);
+            }
+            "bone" => {
+                let b = bone(s, &words[1..]).map_err(err)?;
+                match s.bones.iter().position(|o| o.name == b.name) {
+                    Some(i) => s.bones[i] = b,
+                    None => s.bones.push(b),
+                }
             }
             "piece" => {
                 let (_, kv) = split_words(&words[2..]);
@@ -487,6 +496,78 @@ fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
     })
 }
 
+/// A `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M]` line.
+fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
+    let name = words.first().ok_or("bone: missing name")?.to_string();
+    let (bare, kv) = split_words(&words[1..]);
+    let behind = bare.contains(&"behind");
+    let steady = bare.contains(&"steady");
+    let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind" && *w != "steady").collect();
+    let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible"]).map_err(|e| format!("bone {}: {}", name, e))?;
+    if let Some(g) = &sel.group {
+        if !s.groups.contains_key(g) {
+            return Err(format!("bone {}: no group '{}' (define it above the bone)", name, g));
+        }
+    }
+    let pivot = fxy(kv.get("pivot").ok_or_else(|| format!("bone {}: pivot=X,Y is required", name))?)?;
+    let visible = match kv.get("visible") {
+        None => None,
+        Some(v) => Some(num(v).ok().filter(|f| (0.0..=1.0).contains(f)).ok_or_else(|| format!("bone {}: visible is a share from 0 to 1, got '{}'", name, v))?),
+    };
+    let parent = match kv.get("parent") {
+        None => None,
+        Some(p) => Some(s.bones.iter().position(|b| b.name == *p && b.name != name).ok_or_else(|| format!("bone {}: no bone '{}' above it (a parent is defined first)", name, p))?),
+    };
+    let tip = match kv.get("tip") {
+        Some(v) => fxy(v)?,
+        None => {
+            // The owned cell centre farthest from the pivot, in the main drawing.
+            let g = s.grid(None).map_err(|e| format!("bone {}: {}", name, e))?;
+            let mut best: Option<((f64, f64), f64)> = None;
+            for i in 0..g.cells.len() {
+                let (x, y) = ((i % g.w) as i32, (i / g.w) as i32);
+                if anim::matches(s, &sel, x, y, g.cells[i], 0) {
+                    let c = (x as f64 + 0.5, y as f64 + 0.5);
+                    let d = (c.0 - pivot.0).hypot(c.1 - pivot.1);
+                    if best.map_or(true, |b| d > b.1 + 1e-9) {
+                        best = Some((c, d));
+                    }
+                }
+            }
+            best.ok_or_else(|| format!("bone {}: its selection takes no cell of the drawing (draw it above the bone, or give tip=X,Y)", name))?.0
+        }
+    };
+    Ok(Bone {
+        name,
+        sel,
+        pivot,
+        parent,
+        tip,
+        fill: fill(kv.get("fill"))?,
+        behind,
+        steady,
+        visible,
+        method: kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?,
+    })
+}
+
+/// A bone named on a clip line, by its index.
+fn bone_index(s: &Sprite, what: &str, name: Option<&&str>) -> Result<usize, String> {
+    let name = name.ok_or_else(|| format!("{}: missing bone name", what))?;
+    s.bones.iter().position(|b| b.name == *name).ok_or_else(|| {
+        let names: Vec<&str> = s.bones.iter().map(|b| b.name.as_str()).collect();
+        format!("{}: no bone '{}' (has: {}; define bones above the clip)", what, name, names.join(", "))
+    })
+}
+
+/// `smear=C [depth=D]` on a turn, pose or reach line.
+fn smear(what: &str, kv: &HashMap<&str, &str>) -> Result<Option<Smear>, String> {
+    if kv.contains_key("depth") && !kv.contains_key("smear") {
+        return Err(format!("{}: depth= goes with smear=", what));
+    }
+    kv.get("smear").map(|v| Ok(Smear { ch: one_char(v)?, depth: kv.get("depth").map_or(Ok(0.5), |d| num(d))?, from: 0.0 })).transpose()
+}
+
 /// One line inside a `clip` block.
 fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
     let words: Vec<&str> = line.split_whitespace().collect();
@@ -538,16 +619,45 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         "turn" => {
             let about = fxy(kv.get("about").ok_or("turn: about=X,Y is required")?)?;
             let angle = num(kv.get("angle").ok_or("turn: angle=DEGREES is required")?)?;
-            let smear = match kv.get("smear") {
-                None => None,
-                Some(v) => Some(Smear { ch: one_char(v)?, depth: kv.get("depth").map_or(Ok(0.5), |d| num(d))?, from: 0.0 }),
-            };
-            if kv.contains_key("depth") && smear.is_none() {
-                return Err("turn: depth= goes with smear=".to_string());
-            }
+            let smear = smear("turn", &kv)?;
             let behind = bare.contains(&"behind");
             let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
-            f.ops.push(Op::Turn { sel: sel(&bare, &kv, &["about", "angle", "fill", "smear", "depth"])?, about, angle, fill: fill(kv.get("fill"))?, smear, behind });
+            let method = kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?;
+            f.ops.push(Op::Turn { sel: sel(&bare, &kv, &["about", "angle", "fill", "smear", "depth", "method"])?, about, angle, fill: fill(kv.get("fill"))?, smear, behind, method });
+        }
+        "pose" | "reach" => {
+            let what = words[0];
+            let bone = bone_index(s, what, bare.first())?;
+            let behind = bare.contains(&"behind");
+            if let Some(b) = bare.iter().skip(1).find(|w| **w != "behind") {
+                return Err(format!("{}: unexpected '{}'", what, b));
+            }
+            let allowed: &[&str] = if what == "pose" { &["angle", "by", "smear", "depth"] } else { &["to", "bend", "smear", "depth"] };
+            if let Some(k) = kv.keys().find(|k| !allowed.contains(k)) {
+                return Err(format!("{}: unknown setting '{}' (has: {})", what, k, allowed.join(", ")));
+            }
+            let smear = smear(what, &kv)?;
+            if what == "pose" {
+                if !kv.contains_key("angle") && !kv.contains_key("by") && smear.is_none() && !behind {
+                    return Err("pose: angle=DEGREES, by=DX,DY, smear=C or behind is required".to_string());
+                }
+                let angle = kv.get("angle").map_or(Ok(0.0), |v| num(v))?;
+                let by = kv.get("by").map_or(Ok((0, 0)), |v| xy(v))?;
+                f.ops.push(Op::Pose { bone, angle, by, smear, behind });
+            } else {
+                let to_v = kv.get("to").ok_or("reach: to=X,Y or to=BONE is required")?;
+                let (to, onto) = match fxy(to_v) {
+                    Ok(p) => (p, None),
+                    Err(_) => ((0.0, 0.0), Some(bone_index(s, "reach to", Some(to_v))?)),
+                };
+                let bend = match kv.get("bend").copied() {
+                    None => None,
+                    Some("+") => Some(1),
+                    Some("-") => Some(-1),
+                    Some(b) => return Err(format!("reach: bend is + or -, got '{}'", b)),
+                };
+                f.ops.push(Op::Reach { bone, to, onto, bend, smear, behind });
+            }
         }
         "set" => {
             let to = kv.get("to").ok_or("set: to=CHAR is required")?;
@@ -578,7 +688,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 _ => f.fx.push(it),
             }
         }
-        w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, shift, recolor, lamp, dissolve, under, back, over, fx)", w)),
+        w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, pose, reach, shift, recolor, lamp, dissolve, under, back, over, fx)", w)),
     }
     Ok(())
 }

@@ -145,3 +145,27 @@ frame 140
   shift 0,-1
 frame 140
 end
+
+bone upper chars=a cols=12-13 pivot=12.5,11.5 fill=side
+bone fore chars=a rows=13 cols=14-17 pivot=14,13.5 parent=upper tip=17.5,13.5 fill=side
+bone fork chars=f pivot=17.5,13.5 parent=fore steady visible=0.6
+clip jab canvas=40x28 at=4,4 room=2,4,16,2 floor loop
+frame 300
+frame 90 tween=2 ease=out
+  reach fore to=15,13
+  pose fork angle=60
+  shift -1,0
+frame 220
+  reach fore to=15,13
+  pose fork angle=60
+  shift -1,0
+frame 50 tween=2 ease=in
+  reach fore to=22,13
+  pose fork angle=90 smear=_ depth=0.3
+  shift 1,0
+frame 280
+  reach fore to=22,13
+  pose fork angle=90
+  shift 1,0
+frame 110 tween=3 ease=in-out
+end

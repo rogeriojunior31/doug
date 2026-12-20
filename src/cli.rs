@@ -5,15 +5,16 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USAGE: &str = "doug: pixel-art characters and animations from text files
 
   doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
-  doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N]
+  doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
   doug export FILE.char --format app|aseprite -o OUT.json
   doug import SHEET.json -o OUT.char
   doug diff A.json B.json [--clips A,B,...]
+  doug check FILE.char [--clips A,B,...]
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | new | export | import | diff (each alone prints its usage)
+Commands: doug sprite | new | export | import | diff | check (each alone prints its usage)
 ";
 
 pub fn run() {
@@ -28,6 +29,7 @@ pub fn run() {
         Some("export") => cmd_export(&args[2..]),
         Some("import") => cmd_import(&args[2..]),
         Some("diff") => cmd_diff(&args[2..]),
+        Some("check") => cmd_check(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -54,6 +56,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut beside_of: Option<String> = None;
     let mut odd = false;
     let mut grid = false;
+    let mut bones = false;
     let mut scale = 1usize;
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut i = 0;
@@ -64,6 +67,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--grid" => grid = true,
+            "--bones" => bones = true,
             "--view" => { view = Some(val(i)?); i += 1; }
             "--clip" => { clip = Some(val(i)?); i += 1; }
             "--beside" => { beside_of = Some(val(i)?); i += 1; }
@@ -78,7 +82,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() {
-        return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]".to_string());
+        return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       --bones draws each bone over the drawing or every frame: its line, tip and pivot".to_string());
     }
     let s = read_sprite_with(&file, &sets)?;
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
@@ -92,7 +96,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         return write(&out, grid_text(&s, view.as_deref())?.into_bytes());
     }
     if let Some(name) = clip {
-        let mut frames = crate::sprite::anim::render_clip(&s, &name)?;
+        let mut frames = crate::sprite::anim::render_clip_with(&s, &name, bones)?;
         // Another clip to its right on one timeline, to compare two takes of a motion.
         if let Some(other) = beside_of {
             let (f2, c2) = other.rsplit_once(':').filter(|(f, _)| !f.is_empty()).ok_or("--beside is FILE.char:CLIP")?;
@@ -129,7 +133,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         }
         return Ok(());
     }
-    let f = s.render(view.as_deref(), odd)?;
+    let f = if bones { crate::sprite::anim::render_bones(&s, view.as_deref())? } else { s.render(view.as_deref(), odd)? };
     let bytes = if out.ends_with(".txt") {
         crate::sprite::format::pixel_text(&f).into_bytes()
     } else {
@@ -345,6 +349,49 @@ fn cmd_import(args: &[String]) -> Result<(), String> {
 
 /// `doug diff A.json B.json [--clips A,B,...]`: compares two app sheets clip by clip, frame by frame,
 /// by their pixels (and each frame's ms and the clip's loop); fails when a compared frame differs.
+/// `doug check FILE.char [--clips A,B,...]`: in every clip (or the ones listed), each frame that
+/// poses bones must show at least the `visible=` share of every bone that has one (a held weapon
+/// hidden behind the body is a mistake). Lists the frames that do not and fails if any.
+fn cmd_check(args: &[String]) -> Result<(), String> {
+    let mut file = String::new();
+    let mut only: Option<Vec<String>> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--clips" => {
+                only = Some(args.get(i + 1).ok_or("--clips needs a value")?.split(',').map(|c| c.to_string()).collect());
+                i += 1;
+            }
+            a if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            a => return Err(format!("check: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() {
+        return Err("usage: doug check FILE.char [--clips A,B,...]".to_string());
+    }
+    let s = read_sprite(&file)?;
+    let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    let watched: Vec<String> = s.bones.iter().filter(|b| b.visible.is_some()).map(|b| b.name.clone()).collect();
+    let mut bad = 0;
+    for n in &names {
+        for (f, bone, share) in crate::sprite::anim::hidden(&s, n)? {
+            let want = s.bones.iter().find(|b| b.name == bone).and_then(|b| b.visible).unwrap_or(0.0);
+            println!("{} frame {}: {} shows {:.0}% of its cells (needs {:.0}%)", n, f, bone, share * 100.0, want * 100.0);
+            bad += 1;
+        }
+    }
+    if watched.is_empty() {
+        println!("{}: no bone has visible=, nothing to check", file);
+    } else {
+        println!("{}: {} clips checked for {}; {} frames hide them", file, names.len(), watched.join(", "), bad);
+    }
+    if bad > 0 {
+        return Err(String::new());
+    }
+    Ok(())
+}
+
 fn cmd_diff(args: &[String]) -> Result<(), String> {
     let mut files: Vec<String> = Vec::new();
     let mut only: Option<Vec<String>> = None;

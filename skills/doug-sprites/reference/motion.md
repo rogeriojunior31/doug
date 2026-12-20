@@ -26,8 +26,8 @@ end
   needs `at=` rows above it). Operations and items use the drawing's coordinates.
 - `floor`: a body shifted down keeps its feet on the ground, the legs pressed shorter (a crouch).
 - `room=L,T,R,B`: cells round the drawing for parts turned or moved out past it.
-- `tween=N`: this frame is a key reached over N frames from the frame before; `move`, `turn` and
-  `shift` amounts ease, everything else holds.
+- `tween=N`: this frame is a key reached over N frames from the frame before; `move`, `turn`,
+  `pose`, `reach` and `shift` amounts ease, everything else holds.
 - Timing: 80 to 150 ms for motion frames, 300 to 900 ms for held poses, 40 to 60 ms for a fast swing.
 
 **See what a group selects** with a probe clip: an unknown char renders magenta.
@@ -172,6 +172,59 @@ frame 140
 frame 140
 end
 ```
+
+## Bones: a jab with IK, the fork in the hand
+
+A **bone** owns cells (a selection, as for `group`) and turns about its pivot; a child moves with
+its parent, so a weapon that is a child of the hand never leaves it. Per frame, `pose BONE angle=A
+[by=DX,DY]` turns a bone relative to its parent, and `reach BONE to=X,Y` turns the bone and its
+parent (two-bone IK: upper arm and forearm) so the bone's `tip` lands on the point (out of reach:
+the arm points straight at it; `bend=+` or `-` picks the elbow's side). Every frame is solved from
+the drawing, and keys ease angles and reach targets.
+
+```char
+bone upper chars=a cols=12-13 pivot=12.5,11.5 fill=side
+bone fore chars=a rows=13 cols=14-17 pivot=14,13.5 parent=upper tip=17.5,13.5 fill=side
+bone fork chars=f pivot=17.5,13.5 parent=fore steady visible=0.6
+clip jab canvas=40x28 at=4,4 room=2,4,16,2 floor loop
+frame 300
+frame 90 tween=2 ease=out
+  reach fore to=15,13
+  pose fork angle=60
+  shift -1,0
+frame 220
+  reach fore to=15,13
+  pose fork angle=60
+  shift -1,0
+frame 50 tween=2 ease=in
+  reach fore to=22,13
+  pose fork angle=90 smear=_ depth=0.3
+  shift 1,0
+frame 280
+  reach fore to=22,13
+  pose fork angle=90
+  shift 1,0
+frame 110 tween=3 ease=in-out
+end
+```
+
+How to rig a part:
+
+1. Give each limb its own chars, or select it by `chars=` with `rows=`/`cols=` (`chars=a cols=12-13`
+   is the imp's upper arm, the arm on the other side keeps its own cells).
+2. Pivot at the joint, in pixel corners; a child's pivot at its parent's end (the forearm's pivot
+   is the elbow, the fork's the hand). Set `tip=` where `reach` should put the end (the hand).
+3. Render `doug sprite imp.char --bones -o rig.png --scale 8`: green pivots, orange tips, blue
+   lines. Then `--clip jab --bones` to see each posed frame.
+4. A held weapon: child of the hand, `steady` so `pose fork angle=` is its angle on screen (0 as
+   drawn, 90 a quarter clockwise) whatever the arm does, and `visible=0.6` so `doug check` fails a
+   frame where it hides in the body. Move the hand out of the silhouette; do not turn the weapon
+   about a point in the chest.
+5. Feet: `reach shin to=X,GROUND bend=+` keeps a foot planted while the hips move; a `steady`
+   foot bone stays flat.
+
+`fill=side` closes the hole a limb leaves from its neighbours (`fill=CHAR` for the body under it).
+Reference: `docs/sprites.md`, "Bones"; a full rig with walk and slash: `examples/rig/rigman.char`.
 
 ## Effects
 
