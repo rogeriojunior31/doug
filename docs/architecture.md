@@ -18,7 +18,7 @@ module computes.
 | Module | Holds |
 |---|---|
 | `main.rs` | Entry point |
-| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check` |
+| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint` |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
 | `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
 | `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |
@@ -26,6 +26,7 @@ module computes.
 | `sprite/anim.rs` | Clips, selections, rig operations, tweens and easing, followers, smears, frame assembly |
 | `sprite/rotate.rs` | Pixel-art rotation of part of a region grid: cleanEdge (a port of torcado's shader, the default) or RotSprite (Scale2x up, nearest turn, sample down) |
 | `sprite/bones.rs` | The rig: bones, forward kinematics, two-bone IK (`solve`), where a drawn point lands (`place`) |
+| `sprite/lint.rs` | Artist quality rules on rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps, flat, tones, colours), clip rules (boil, pop, still, wrap), ramp checks in Oklab; their warn and fail levels |
 | `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
 | `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |
 | `sprite/template.rs` | Slots, `${...}`, `extends`, part libraries, `place`, expansion to a plain `.char` |
@@ -49,5 +50,7 @@ module computes.
 - `tools/doug/skill_check.sh`: runs the agent skill's commands as written.
 - `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones;
   `regress.sh` runs it on the examples.
+- `doug lint FILE.char`: artist quality checks with warn and fail levels; `regress.sh` reports
+  them for the reference drawings.
 - `tools/vults/`: scripts that read the reference warriors app (read only) to regenerate the
   examples and their expected frames.

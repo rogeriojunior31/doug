@@ -1,6 +1,6 @@
 # Engine v2: a general pixel-art engine where styles and characters are data
 
-Status: milestones 1 to 8 done (see [sprites.md](sprites.md) and `skills/doug-sprites/`).
+Status: milestones 1 to 8 done, 9 in progress (see [sprites.md](sprites.md) and `skills/doug-sprites/`).
 
 ## Goal
 
@@ -215,6 +215,13 @@ the only place colour is decided.
    arms) reads as a line at an angle; IK has two bones (a third bone is posed, or reached as a
    one-bone aim); a `reach` onto a bone is not eased itself; whether the motion looks good is a
    human call.
+
+9. **In progress.** Artist quality, toward hand-cleaned sprites at the level of Blasphemous (a
+   quality and technique bar only: every design is original). `doug lint`: named artist checks on
+   rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, outline
+   gaps, flat parts, tones, colours; boil, pop, still and wrap in clips; ramps in Oklab), each with
+   a count, its cells and warn and fail levels measured on the 112 reference drawings (all pass;
+   their numbers are in sprites.md, Lint).
 
 ## Open questions
 

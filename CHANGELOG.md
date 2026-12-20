@@ -29,6 +29,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 
+- `doug lint FILE.char ... [--clips] [--json] [--strict] [--summary]`: artist quality checks on
+  rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow shading,
+  outline gaps, flat parts, tones, colours; in clips boil, pop, still, wrap; ramps' Oklab lightness
+  steps, hue shift and saturation peak), each with a count, the cells and warn and fail levels set
+  from the 112 reference drawings (all pass). `lint allow hue RAMP because ...` in a `.char`.
+  `regress.sh` prints the reference drawings' spread. `skills/doug-sprites/reference/quality.md`.
+
 - Bones: `bone NAME SEL pivot=X,Y [parent=] [tip=] [fill=] [behind] [steady] [visible=F]
   [method=]`, posed per frame with `pose BONE angle= by=` (forward kinematics) and
   `reach BONE to=X,Y|BONE2 [bend=+|-]` (two-bone IK), eased by tweens, with smears; solved from

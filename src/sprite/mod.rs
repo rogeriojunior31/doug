@@ -13,6 +13,7 @@ pub mod bones;
 pub mod draw;
 pub mod format;
 pub mod grid;
+pub mod lint;
 pub mod rotate;
 pub mod style;
 pub mod template;
@@ -93,6 +94,9 @@ pub struct Sprite {
     /// Fields an adapter writes into a sheet, in order (`sheet KEY [JSON]`): the core does not read
     /// them; a key without a value marks where a field the adapter makes goes.
     pub sheet: Vec<(String, Option<String>)>,
+    /// Lint rules waived on purpose, with the reason (`lint allow RULE TARGET because ...`): (rule,
+    /// target, reason).
+    pub lint_allow: Vec<(String, String, String)>,
 }
 
 /// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with

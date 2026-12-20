@@ -44,8 +44,11 @@ On Windows, run `regress.sh` in Git Bash.
 6. **Held items:** `doug check` on `examples/rig/rigman.char`, `examples/vults/knight_motion.char`
    and the skill's `imp.char`: in every frame that poses bones, each bone with `visible=F` (a held
    weapon) shows at least that share of its cells.
-7. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
-   `skills/doug-sprites/SKILL.md`, `reference/export.md` and `reference/templates.md` as written,
+7. **Lint:** `doug lint --summary` on the 30 warriors (their 112 drawings): the spread of every
+   artist quality rule is printed as a report, and the run fails if a hand-made drawing passes a
+   rule's fail level (the levels must let hand-made art pass; see sprites.md, Lint).
+8. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
+   `skills/doug-sprites/SKILL.md`, `reference/export.md`, `reference/templates.md` and `reference/quality.md` as written,
    in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files
    the walkthrough writes and that it has no magenta pixel; then that every ```` ```char ```` block
    of `reference/motion.md` is in `skills/doug-sprites/examples/imp.char` as written, that all its

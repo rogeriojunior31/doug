@@ -45,6 +45,7 @@ doug sprite examples/vults/knight.char -o knight.txt               # pixel text,
 doug sprite examples/vults/knight.char --grid -o knight.grid.txt    # the region grid, to edit
 doug sprite examples/rig/rigman.char --bones -o rig.png --scale 8   # the bones over the drawing
 doug check examples/vults/knight_motion.char                        # held items show in every frame
+doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
     # every frame of a clip: out/slash.txt (pixel text), .png (sheet) + .json, .gif
 doug sprite examples/vults/knight.char --clip signature \
@@ -87,6 +88,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
+| `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a
 `rows` (or `view NAME`) block, one char per pixel, indented under an x ruler with a `# y=N`
@@ -542,6 +544,74 @@ regions their ramp's step 1.
 | `glints` | `color=#f6f8fb` | The sprite's glints |
 | `sparks` | `color=#ffd25a` | The sprite's sparks |
 | `outline` | `mode=selective soften=0.2` | One pixel of ink around the ink; `selective` uses a light material's darkest step under or left of it; `full` is all ink |
+
+## Lint
+
+`doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]` runs artist quality
+checks on rendered frames at 1x: every drawing and view and the odd frame, and with `--clips` every
+frame of every clip (or those listed) plus the clip rules. For each frame it prints the rules that
+warn or fail with their count, value and first cells (x,y on the frame), then each ramp's report,
+and `result: ok|warn|fail`; it exits non-zero when a value passes its fail level (`--strict`: its
+warn level). `--json` writes everything (every rule, value, grade and cell; per ramp its lightness
+steps, hue shift and warnings); `--summary` prints the mean, median, 90th percentile and worst value
+of each rule over every frame linted. The rules, what they find and why, with their sources, are in
+`skills/doug-sprites/reference/quality.md`.
+
+| Rule | Value | Warn over | Fail over |
+|---|---|---|---|
+| `orphans`: pixel sharing its colour with no 8-neighbour | per 1000 ink px | 92 | 180 |
+| `specks`: orphan in a one-colour field | % of ink px | 0.15 | 0.4 |
+| `stipple`: centre of a full 3x3 checker | % | 0.25 | 0.5 |
+| `speckle`: 1-pixel tone island inside a material | % | 0.7 | 2 |
+| `jaggies`: silhouette step run out of order (1,3,1), runs up to 4 long | per 1000 | 4 | 12 |
+| `doubles`: L-corner the outline does not need (pixel-perfect rule) | per 1000 | 4 | 7 |
+| `banding`: 1-2 px tone band whose edges step in parallel 3+ times | per 1000 band px | 7 | 100 |
+| `pillow`: material mass darker on every edge, lit side no lighter | masses | 1 | 2 |
+| `gaps`: rim pixel not dark (ink, a ramp's darkest step, luma under 0.2) facing away from the light | per 1000 | 17 | 25 |
+| `flat`: material mass of 12+ px in one tone | masses | 3 | 6 |
+| `tones`: tones besides the ink in a figure 24+ px tall (a minimum) | tones | under 8 | under 4 |
+| `colours`: colours in the frame | colours | 50 | 64 |
+| `boil` (loops): ramp-tone pixel changing and coming back within 2 frames, nothing round it changing | per 1000 | 1 | 3 |
+| `pop`: steps where the figure's box jumps (width by 5+, height by 4+) | steps | 2 | 6 |
+| `still` (looping idles): longest time with no change | ms | 333 | 1000 |
+| `wrap` (loops): last-to-first step over the biggest inner step | times | 1.5 | 3 |
+
+A material is the set of colours of one ramp (as the sprite's regions use them); the ink, flat
+colours and the colours the style places on purpose (glints, sparks, flicker) are never orphans,
+specks, speckle or boil. The light's side for `gaps` and `pillow` is the `shade` pass's.
+
+Ramps (once per file, as warnings): 4 to 10 steps; Oklab lightness steps between 0.06 and 0.15;
+lights warmer than darks (warmth: closeness of the HSV hue to 60 degrees; at least 3 degrees warmer)
+unless the ramp is grey (mean HSV saturation 0.12 or less) or a `lint allow hue RAMP because ...`
+line gives the reason; saturation highest between the ends.
+
+**The levels come from the hand-made baseline.** The 112 reference drawings (the 30 warriors' main
+drawings, views and odd frames; `doug lint ... --summary`) measured:
+
+| Rule | Mean | Median | 90th pct | Worst |
+|---|---|---|---|---|
+| orphans | 54.5 | 50.4 | 92.0 | 178.0 |
+| specks | 0.03 | 0 | 0.14 | 0.34 |
+| stipple | 0.01 | 0 | 0 | 0.19 |
+| speckle | 0.21 | 0 | 0.66 | 1.74 |
+| jaggies | 0.68 | 0 | 3.77 | 11.40 |
+| doubles | 1.51 | 0.87 | 3.92 | 6.45 |
+| banding | 3.10 | 0 | 5.86 | 94.6 (the astromancer's rim-lit hat brim) |
+| pillow | 0.40 | 0 | 2 | 2 |
+| gaps | 5.05 | 2.93 | 16.65 | 23.33 |
+| flat | 0.82 | 0 | 3 | 6 |
+| tones | 37.7 | 36 | 29 (10th pct) | 23 (fewest) |
+| colours | 38.7 | 37 | 49 | 58 |
+
+Fail levels sit just past the worst drawing and warn levels near the 90th percentile, so every
+hand-made drawing passes (`regress.sh` runs `--summary` on them and fails if one fails). The
+references are small (30x36) and textured, so `orphans` is high in them by design (feathers, bone,
+rivets): at 64 pixels tall, clean clusters should sit far under it. The clip rules' levels come from
+the literature (pixelcore's no-pop and idle limits, no boil), not from the reference clips, which
+the app made by program: across their 1110 clips boil has a median of 0.7 and a worst of 191 per
+1000, pop a worst of 35 steps (the `fly` transformation), still a worst of 2100 ms. Of the 237
+ramps the warriors use, 195 have a warning: most are 4-step ramps whose saturation peaks at the
+lightest or darkest step, or whose steps are wider than 0.15.
 
 ## Examples
 

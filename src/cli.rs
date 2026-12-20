@@ -11,10 +11,11 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug import SHEET.json -o OUT.char
   doug diff A.json B.json [--clips A,B,...]
   doug check FILE.char [--clips A,B,...]
+  doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | new | export | import | diff | check (each alone prints its usage)
+Commands: doug sprite | new | export | import | diff | check | lint (each alone prints its usage)
 ";
 
 pub fn run() {
@@ -30,6 +31,7 @@ pub fn run() {
         Some("import") => cmd_import(&args[2..]),
         Some("diff") => cmd_diff(&args[2..]),
         Some("check") => cmd_check(&args[2..]),
+        Some("lint") => cmd_lint(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -387,6 +389,182 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
         println!("{}: {} clips checked for {}; {} frames hide them", file, names.len(), watched.join(", "), bad);
     }
     if bad > 0 {
+        return Err(String::new());
+    }
+    Ok(())
+}
+
+/// One linted frame or clip: its label and findings.
+struct Linted {
+    label: String,
+    findings: Vec<crate::sprite::lint::Finding>,
+}
+
+fn json_str(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// `doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]`: artist quality
+/// checks (`sprite::lint`) on every drawing and view, and with `--clips` on every frame of every
+/// clip (or the ones listed) plus the clip rules. Prints each rule's count, value, grade and first
+/// cells; fails when a value passes its fail level (with `--strict`, its warn level).
+/// `--summary` prints, per rule, the spread of values over everything linted instead.
+fn cmd_lint(args: &[String]) -> Result<(), String> {
+    use crate::sprite::lint::{self, Grade};
+    let mut files: Vec<String> = Vec::new();
+    let mut clips: Option<Option<Vec<String>>> = None;
+    let (mut json, mut strict, mut summary) = (false, false, false);
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--clips" => {
+                match args.get(i + 1).filter(|v| !v.starts_with('-') && !v.ends_with(".char")) {
+                    Some(v) => {
+                        clips = Some(Some(v.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()));
+                        i += 1;
+                    }
+                    None => clips = Some(None),
+                }
+            }
+            "--json" => json = true,
+            "--strict" => strict = true,
+            "--summary" => summary = true,
+            a if !a.starts_with('-') => files.push(a.to_string()),
+            a => return Err(format!("lint: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if files.is_empty() {
+        return Err("usage: doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]".to_string());
+    }
+    let mut worst = Grade::Ok;
+    let mut spread: std::collections::BTreeMap<&'static str, Vec<f64>> = std::collections::BTreeMap::new();
+    let mut ramp_warns = 0usize;
+    let mut ramp_total = 0usize;
+    let mut js: Vec<String> = Vec::new();
+    for file in &files {
+        let s = read_sprite(file)?;
+        let cx = lint::Ctx::of(&s);
+        let mut out: Vec<Linted> = Vec::new();
+        let mut views: Vec<Option<String>> = vec![None];
+        let mut vn: Vec<&String> = s.views.keys().collect();
+        vn.sort();
+        views.extend(vn.into_iter().map(|v| Some(v.clone())));
+        for v in &views {
+            let f = s.render(v.as_deref(), false)?;
+            out.push(Linted { label: format!("drawing {}", v.as_deref().unwrap_or("main")), findings: lint::frame(&f, &cx) });
+        }
+        // The odd frame (flicker, sparks; the main drawing again when it has none).
+        {
+            let f = s.render(None, true)?;
+            out.push(Linted { label: "drawing main (odd)".to_string(), findings: lint::frame(&f, &cx) });
+        }
+        if let Some(only) = &clips {
+            let names: Vec<String> = only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+            for n in &names {
+                let frames = crate::sprite::anim::render_clip(&s, n)?;
+                let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+                for (k, (_, f)) in frames.iter().enumerate() {
+                    out.push(Linted { label: format!("clip {} frame {}", n, k), findings: lint::frame(f, &cx) });
+                }
+                out.push(Linted { label: format!("clip {}", n), findings: lint::clip(&frames, c.looped, n.starts_with("idle"), &cx) });
+            }
+        }
+        let ramps = lint::ramps(&s);
+        ramp_total += ramps.len();
+        ramp_warns += ramps.iter().filter(|r| !r.warn.is_empty()).count();
+        for l in &out {
+            for f in &l.findings {
+                spread.entry(f.rule).or_default().push(f.value);
+                worst = worst.max(f.grade());
+            }
+        }
+        if summary {
+            continue;
+        }
+        if json {
+            let items: Vec<String> = out
+                .iter()
+                .map(|l| {
+                    let rules: Vec<String> = l
+                        .findings
+                        .iter()
+                        .map(|f| {
+                            let cells: Vec<String> = f.cells.iter().map(|c| format!("[{},{}]", c.0, c.1)).collect();
+                            format!("{{\"rule\":{},\"count\":{},\"value\":{:.3},\"grade\":{},\"cells\":[{}]}}", json_str(f.rule), f.count, f.value, json_str(f.grade().word()), cells.join(","))
+                        })
+                        .collect();
+                    format!("{{\"label\":{},\"rules\":[{}]}}", json_str(&l.label), rules.join(","))
+                })
+                .collect();
+            let rs: Vec<String> = ramps
+                .iter()
+                .map(|r| {
+                    let dl: Vec<String> = r.dl.iter().map(|d| format!("{:.3}", d)).collect();
+                    let w: Vec<String> = r.warn.iter().map(|w| json_str(w)).collect();
+                    format!(
+                        "{{\"ramp\":{},\"steps\":{},\"lightness_steps\":[{}],\"hue_shift\":{:.1},\"neutral\":{},\"saturation_peak\":{},\"warnings\":[{}]{}}}",
+                        json_str(&r.name), r.steps, dl.join(","), r.shift, r.neutral, r.peak, w.join(","),
+                        r.allowed.as_ref().map_or(String::new(), |a| format!(",\"allowed\":{}", json_str(a)))
+                    )
+                })
+                .collect();
+            js.push(format!("{{\"file\":{},\"items\":[{}],\"ramps\":[{}]}}", json_str(file), items.join(","), rs.join(",")));
+            continue;
+        }
+        println!("{}", file);
+        for l in &out {
+            let bad: Vec<&lint::Finding> = l.findings.iter().filter(|f| f.grade() != Grade::Ok).collect();
+            let g = l.findings.iter().map(|f| f.grade()).max().unwrap_or(Grade::Ok);
+            println!("  {}: {}", l.label, g.word());
+            for f in bad {
+                let r = lint::rule(f.rule);
+                let cells: Vec<String> = f.cells.iter().take(8).map(|c| format!("{},{}", c.0, c.1)).collect();
+                let more = if f.cells.len() > 8 { format!(" (+{})", f.cells.len() - 8) } else { String::new() };
+                println!(
+                    "    {:<8} {:>4}  {:>7.2} {:<7} {} (warn {}, fail {})  {}{}",
+                    f.rule, f.count, f.value, r.unit, f.grade().word(), r.warn, r.fail, cells.join(" "), more
+                );
+            }
+        }
+        for r in &ramps {
+            let dl: Vec<String> = r.dl.iter().map(|d| format!("{:.2}", d)).collect();
+            let state = if let Some(a) = &r.allowed {
+                format!("ok (allowed: {})", a)
+            } else if r.warn.is_empty() {
+                "ok".to_string()
+            } else {
+                format!("warn: {}", r.warn.join("; "))
+            };
+            println!(
+                "  ramp {}: {} steps, lightness steps {}, hue shift {:+.0}{}, {}",
+                r.name, r.steps, dl.join(" "), r.shift, if r.neutral { " (grey)" } else { "" }, state
+            );
+        }
+    }
+    if summary {
+        println!("{:<8} {:>6} {:>8} {:>8} {:>8} {:>8} {:>8}   levels", "rule", "n", "mean", "p50", "p90", "worst", "unit");
+        for (rule, vs) in &spread {
+            let mut v = vs.clone();
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let p = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+            let r = lint::rule(rule);
+            let (lo, hi) = if r.low { (p(0.0), p(0.1)) } else { (p(0.9), p(1.0)) };
+            println!(
+                "{:<8} {:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8}   warn {} fail {}{}",
+                rule, v.len(), v.iter().sum::<f64>() / v.len() as f64, p(0.5), if r.low { hi } else { lo }, if r.low { lo } else { hi }, r.unit, r.warn, r.fail,
+                if r.low { " (a minimum: p10 and min shown)" } else { "" }
+            );
+        }
+        println!("ramps: {} of {} with a warning", ramp_warns, ramp_total);
+    }
+    if json {
+        println!("[{}]", js.join(","));
+    }
+    if !json && !summary {
+        println!("result: {}", worst.word());
+    }
+    if worst == Grade::Fail || (strict && worst == Grade::Warn) {
         return Err(String::new());
     }
     Ok(())

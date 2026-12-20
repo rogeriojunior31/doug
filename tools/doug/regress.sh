@@ -115,6 +115,11 @@ for f in examples/rig/rigman.char examples/vults/knight_motion.char skills/doug-
   if ! "$exe" check "$f" > "$tmp/check.txt"; then echo "FAIL: $f hides a held item"; cat "$tmp/check.txt"; exit 1; fi
   tail -1 "$tmp/check.txt"
 done
+echo "== lint (artist quality: the 112 reference drawings as a report, which must stay under the fail levels)"
+ids=$(ls tests/sprites/vults/*.txt | sed -E 's#.*/([a-z]+)\..*#\1#; s#.*/([a-z]+)\.txt#\1#' | sort -u)
+files=$(for id in $ids; do echo "examples/vults/$id.char"; done)
+if ! "$exe" lint $files --summary > "$tmp/lint.txt"; then echo "FAIL: a reference drawing fails lint (its levels must let hand-made art pass)"; cat "$tmp/lint.txt"; exit 1; fi
+cat "$tmp/lint.txt"
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

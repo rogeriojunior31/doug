@@ -318,6 +318,19 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let value = rest.strip_prefix(key.as_str()).unwrap_or("").trim();
                 s.sheet.push((key, if value.is_empty() { None } else { Some(value.to_string()) }));
             }
+            "lint" => {
+                // lint allow RULE TARGET because REASON...
+                let why = words.iter().position(|w| *w == "because");
+                match (words.get(1).copied(), words.get(2), words.get(3), why) {
+                    (Some("allow"), Some(rule), Some(target), Some(k)) if k == 4 && words.len() > 5 => {
+                        if *rule != "hue" {
+                            return Err(err(format!("lint allow: the rule that takes a reason is hue, got '{}'", rule)));
+                        }
+                        s.lint_allow.push((rule.to_string(), target.to_string(), words[5..].join(" ")));
+                    }
+                    _ => return Err(err("lint allow hue RAMP because REASON".to_string())),
+                }
+            }
             "rows" => block = Some(Block::Rows),
             "view" => block = Some(Block::View(arg(1)?.to_string())),
             "pic" => {

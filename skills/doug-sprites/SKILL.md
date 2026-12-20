@@ -18,6 +18,7 @@ reference files beside it hold the recipes:
 - [reference/motion.md](reference/motion.md): clips, operations, timing and recipes (idle, attack, hurt, death, hop, step), each a clip of [examples/imp.char](examples/imp.char). Read before step 4.
 - [reference/templates.md](reference/templates.md): `doug new`, the humanoid template, part libraries, writing your own. Read when starting from a template.
 - [reference/export.md](reference/export.md): every output, Aseprite and app sheets, import, diff. Read before step 5.
+- [reference/quality.md](reference/quality.md): artist quality: `doug lint` (lone pixels, jaggies, doubled corners, banding, pillow shading, ramps, boil), clean-up passes, angle sheets for held weapons. Read before steps 3 and 4.
 
 Commands below are bash (Git Bash on Windows). Set `DOUG_REPO` to the Doug checkout
 (`export DOUG_REPO=/path/to/doug`). Work in your own directory, not inside the repo's `examples/`.
@@ -92,7 +93,11 @@ you change the rows' length or count. Add or change `ramp` and `region` lines fo
 
 Repeat step 2 after each edit.
 
-**Done when** every flaw from step 2 is fixed or written down as accepted, the grep prints
+`doug lint imp.char` lists what an artist would fix: lone pixels, jaggy curves, doubled outline
+corners, banding, pillow shading, flat parts, ramps that do not shift hue
+([quality.md](reference/quality.md)).
+
+**Done when** `doug lint` exits 0, every flaw from step 2 is fixed or written down as accepted, the grep prints
 `no magenta`, and the last PNG you looked at is of the current file.
 
 ## 4. Rig and clips

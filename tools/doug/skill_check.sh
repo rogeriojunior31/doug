@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the agent skill (skills/doug-sprites) against what Doug really does:
-# 1. runs every ```sh block of SKILL.md, then of reference/export.md and reference/templates.md, as
+# 1. runs every ```sh block of SKILL.md, then of reference/export.md, templates.md and quality.md, as
 #    written, in one shell in an empty directory (the block with regress.sh is skipped: it is this
 #    check's caller); each must succeed, and the walkthrough's files must be there, with no magenta;
 # 2. every ```char recipe block of reference/motion.md is in examples/imp.char as written, every
@@ -27,7 +27,7 @@ blocks() {
 {
   echo "set -euo pipefail"
   echo "export DOUG_REPO='$repo'"
-  for f in "$skill/SKILL.md" "$skill/reference/export.md" "$skill/reference/templates.md"; do
+  for f in "$skill/SKILL.md" "$skill/reference/export.md" "$skill/reference/templates.md" "$skill/reference/quality.md"; do
     blocks "$f" sh | grep -v 'regress\.sh'
   done
 } > "$work/walk.sh"
