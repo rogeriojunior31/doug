@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `knight_motion.char` `slash`: the swing ran backwards (wind-up in front, cut toward his back);
+  it now winds up behind him over the left shoulder and cuts forward and down in front.
+
 ### Changed
 
 - `turn` rotates with cleanEdge by default (a port of torcado's cleanEdge, MIT, on region chars);

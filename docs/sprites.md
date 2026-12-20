@@ -568,9 +568,11 @@ the clips agree with each other. `idle`: the chest rises over tweened frames, th
 frame late and the cape two frames late; the sword stays planted. `slash` (bones,
 milestone 8): his arms (`m`, `M`) and the sword are bones; the right forearm reaches with IK and
 the left forearm reaches onto the sword's grip, so both hands hold it in every frame. From the idle
-pose the hands lift the sword out past his right shoulder (anticipation, held), cut it over the
-head and down across the front in short arcs with a thin smear, end low on his left with a puff of
-dust (follow-through), and ease back to planted. The sword shows in every frame (`visible=0.6`,
+pose the hands take the sword back and up over his left shoulder, behind him (anticipation,
+held), bring it straight up over the head and cut it forward and down in front of him with a thin
+smear on the two fast frames, drive it low in front with a puff of dust (follow-through), and ease
+back to planted. He faces right, so back is left: the sword's angle rises from 0 through 130 to
+322 degrees, never the other way round. The sword shows in every frame (`visible=0.6`,
 checked by `doug check`). `run`: the
 app's run with the sword swinging with the stride, the arms, fist and sword rising with the body,
 and the cape trailing. Compare with the app's clips:

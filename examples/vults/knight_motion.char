@@ -46,48 +46,50 @@ bone lfore chars=m rows=19 cols=9-13 pivot=8.5,19.5 parent=larm tip=15,18.5 fill
 clip slash canvas=72x48 at=10,10 room=10,10,20,2 floor loop
 follow cape to=body lag=1 fill=below
 frame 400
-  pose sword angle=360
+  pose sword angle=0
 frame 90 tween=3 ease=out
-  pose chest by=0,-1
-  reach rfore to=17,13
-  pose sword angle=240
+  pose chest by=-1,-1
+  reach rfore to=13,13
+  pose sword angle=130
   reach lfore to=sword
+  shift -1,0
 frame 260
-  pose chest by=0,-1
-  reach rfore to=17,12
-  pose sword angle=248
+  pose chest by=-1,-1
+  reach rfore to=12,13
+  pose sword angle=124
   reach lfore to=sword
+  shift -1,0
 frame 45
   pose chest by=0,-1
   reach rfore to=15,12
-  pose sword angle=170 smear=Z depth=0.15
+  pose sword angle=185
   reach lfore to=sword
 frame 40
-  reach rfore to=12,15
-  pose sword angle=115 smear=Z depth=0.15
+  reach rfore to=18,14
+  pose sword angle=235 smear=Z depth=0.15
   reach lfore to=sword
-  shift -1,0
+  shift 1,0
 frame 40
-  pose chest by=-1,1
-  reach rfore to=12,18
-  pose sword angle=65 smear=Z depth=0.15
+  pose chest by=1,1
+  reach rfore to=19,17
+  pose sword angle=285 smear=Z depth=0.15
   reach lfore to=sword
-  shift -1,0
+  shift 2,0
 frame 60
-  pose chest by=-1,1
-  reach rfore to=12,20
-  pose sword angle=40
+  pose chest by=1,1
+  reach rfore to=19,19
+  pose sword angle=318
   reach lfore to=sword
-  shift -1,0
-  fx puff 13,44 r=2 #55545f inner=#7c7b86
+  shift 2,0
+  fx puff 40,44 r=2 #55545f inner=#7c7b86
 frame 340
-  pose chest by=-1,1
-  reach rfore to=12,20
-  pose sword angle=36
+  pose chest by=1,1
+  reach rfore to=19,19
+  pose sword angle=322
   reach lfore to=sword
-  shift -1,0
+  shift 2,0
 frame 110 tween=4 ease=in-out
-  pose sword angle=0
+  pose sword angle=360
   reach lfore to=sword
 end
 
