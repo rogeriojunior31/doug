@@ -100,14 +100,16 @@ colourway. Each one is regenerated with the same steps and hue shift, so every t
   <img src="docs/media/light.png" width="620" alt="The castellan as drawn, then relit at day, dusk and night, and its normal map">
 </p>
 
-`doug sprite castellan.char --light all` previews the light, and `--water` stands it at a pond's edge:
+`doug sprite castellan.char --light all` previews the light. `--normals` gives the normal map that
+engines with 2D lights read, frame for frame in `doug export --normals`, and `doug export
+--split-fx` puts smears, sparks and dust in a sheet of their own, so the engine can light or tint
+them apart.
+
+`--water` stands a drawing or a clip at a pond's edge, its reflection rippling frame to frame:
 
 <p align="center">
   <img src="docs/media/water.png" width="420" alt="The castellan at a pond's edge, its reflection rippling, by day and by night">
 </p>
-
-`--light all` previews the light; `--normals` gives the normal map that
-engines with 2D lights read, frame for frame in `doug export --normals`.
 
 ## How a character reads
 
@@ -172,7 +174,14 @@ Doug follows the craft of hand-made pixel art, not a filter over a render.
   - afterimages and smears.
 - **Checks that catch what an artist would**:
   - `doug lint` flags orphan pixels, speckle, jaggies, banding, pillow shading and too many colours, in every frame of every clip;
-  - `doug check` flags a weapon hidden behind the body, a trunk that pops between frames, a head that jumps, and an idle that freezes.
+  - it also checks readability: a head too small for a face, a silhouette that is a blob, and edges lost on the background (`--ground #rrggbb`);
+  - `doug check` flags a weapon hidden behind the body or off its angle sheet, a trunk that pops between frames, a head that jumps, and an idle that freezes;
+  - a clip that breaks a check on purpose (a roll turns the whole body) says so in the file, with the reason: `lint allow motion roll because ...`.
+- **Output for engines**:
+  - Aseprite sheets and app sheets;
+  - a normal map per frame;
+  - the effects layer apart;
+  - colourways of one drawing (`palette`).
 
 ## In five minutes
 
@@ -190,6 +199,12 @@ doug sprite ../../examples/artist/hunter.char --every-clip -o clips   # every cl
 doug lint imp.char --clips                                     # the artist's checks, every frame
 doug check imp.char --motion                                   # pops, jumps, frozen idles
 doug export imp.char --format aseprite -o imp_sheet.json       # a sheet for a game engine
+cd ../../examples/artist
+doug sprite hunter.char --palette crimson -o ../../out/try/red.png --scale 6     # a colourway
+doug sprite castellan.char --light all -o ../../out/try/lit.png --scale 4        # as drawn, day, dusk, night
+doug sprite monk.char --clip idle --water -o ../../out/try/pond.gif --scale 5    # at a pond's edge
+doug export courier.char --format aseprite --normals --split-fx -o ../../out/try/courier.json  # + normals and effects sheets
+cd ../../out/try
 doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear -o hero.char
 ```
 

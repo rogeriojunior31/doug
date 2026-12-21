@@ -195,6 +195,27 @@ row is exported as its own sheet (`doug export --palette all`).
   - unit tests cover the parser and a recolour;
   - `regress.sh` passes.
 
+### 9. MMPX 2x upscaling for export (medium, M14)
+
+`doug export ... --upscale 2` (and `doug sprite ... --upscale 2`) doubles every frame with MMPX, the
+pixel-art-aware 2x scaler (Morgan McGuire and Mara Gagiu, 2021, MIT): each pixel becomes 2x2, and
+its rules round off diagonal stairs without adding a single colour. Implement it in
+`src/sprite/upscale.rs` from the paper's rules, not from another project's code.
+
+Done when: unit tests show a 1-px diagonal line stays 1 px wide at 2x with no stair, and a frame's
+colour set is unchanged; the castellan and the courier at 2x are shown beside a plain 2x
+(nearest); `regress.sh` passes.
+
+### 10. The rider on a stag: M14's acceptance (large, M14)
+
+A **Kingdom-tier** 24-px rider on an original mount, a stag, painted by `tools/artist/rider.py`
+(the way `tools/artist/courier.py` paints the courier): a 2 to 3 frame idle and a 6-frame gallop,
+the rider's cloak on a spring. Shown over water (`--water`) by day, dusk and night (`--light`).
+
+Done when: lint (every frame, `--ground #1b1a22`) and `check --motion` pass with speck and speckle
+at zero; the gallop's six frames are shown zoomed; the README shows the gallop over water at
+night; `regress.sh` passes.
+
 ## Milestones, in order
 
 ### M10: animate like an animator (key poses, then in-betweens)
@@ -289,7 +310,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
   drawing or every clip frame about its feet into a strip of water, the rows shifted by a long
   ripple that moves frame to frame, fading toward the water, with dashed glint lines. A clip keeps
   one waterline. Goes with `--light`.
-- [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette).
+- [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette): task 9.
 - Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle
   and a 6-frame gallop, shown over water with its reflection at day, dusk and night; speck and
   speckle at zero.
