@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
-# Doug regression check: unit tests, then every example drawing, view and clip against its recorded
-# frames (tests/sprites), templates, adapters and the agent skill. Run from anywhere:
-# tools/doug/regress.sh
+# Doug regression check: unit tests, then the example drawings, views and clips against their
+# recorded frames (tests/sprites), templates, adapters and the agent skill. Run from anywhere:
+#   tools/doug/regress.sh            three Vults warriors (the knight and two others), about 30 s
+#   DOUG_FULL=1 tools/doug/regress.sh  all 30 warriors and their 1110 clips, a few minutes
+# The three cover what the roster uses: the humanoid template and its knight (adapters, Aseprite),
+# a robed warrior (necromancer) and a flying one (wing).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+if [ -n "${DOUG_FULL:-}" ]; then
+  pick() { cat; }
+else
+  pick() { grep -E "/(knight|necromancer|wing)[./]"; }
+fi
 
 echo "== cargo test"
 cargo test --release --quiet 2>&1 | grep -E "test result|FAILED|panicked"
@@ -15,7 +23,7 @@ exe=target/release/doug
 
 echo "== sprites (examples/vults/*.char against tests/sprites/vults/*.txt)"
 ok=0
-for want in tests/sprites/vults/*.txt; do
+for want in $(ls tests/sprites/vults/*.txt | pick); do
   b=$(basename "$want" .txt); id=${b%%.*}; rest=${b#"$id"}; rest=${rest#.}
   case "$rest" in "") set -- ;; odd) set -- --odd ;; *) set -- --view "$rest" ;; esac
   "$exe" sprite "examples/vults/$id.char" -o "$tmp/sprite.txt" "$@"
@@ -29,17 +37,17 @@ echo "== clips (examples/vults/*.char --clip against tests/sprites/vults/clips/*
 ok=0
 # Every clip of a warrior in one run (--every-clip), then each recorded clip compared.
 mkdir -p "$tmp/clips"
-for id in $(ls tests/sprites/vults/clips/*.txt | sed 's|.*/||; s|\..*||' | sort -u); do
+for id in $(ls tests/sprites/vults/clips/*.txt | pick | sed 's|.*/||; s|\..*||' | sort -u); do
   "$exe" sprite "examples/vults/$id.char" --every-clip -o "$tmp/clips" || { echo "FAIL: $id clips do not render"; exit 1; }
 done
-for want in tests/sprites/vults/clips/*.txt; do
+for want in $(ls tests/sprites/vults/clips/*.txt | pick); do
   b=$(basename "$want")
   if ! cmp -s "$tmp/clips/$b" "$want"; then
     echo "FAIL: clip $b differs"; diff "$tmp/clips/$b" "$want" | head -10; exit 1
   fi
   ok=$((ok+1))
 done
-frames=$(cat tests/sprites/vults/clips/*.txt | grep -c '^frame ')
+frames=$(cat $(ls tests/sprites/vults/clips/*.txt | pick) | grep -c '^frame ')
 echo "ok: $ok clips, $frames frames pixel-identical"
 echo "== motion (milestone-4 clips against tests/sprites/motion/*.txt, recorded from Doug itself)"
 ok=0
@@ -95,7 +103,7 @@ echo "== adapters (app sheets in and out, Aseprite)"
 # both have: all but the app's takeoff and land and Doug's fly). The fixture is the knight's sheet;
 # with the Vults checkout beside Doug, all its sheets (tools/vults/sheets.mjs also checks bytes).
 sheets=tests/sprites/sheets/knight.json
-[ -d ../Vults/ui/src/character/casts/warriors ] && sheets=$(ls ../Vults/ui/src/character/casts/warriors/*.json | grep -v -e cast.json -e pack.json)
+[ -n "${DOUG_FULL:-}" ] && [ -d ../Vults/ui/src/character/casts/warriors ] && sheets=$(ls ../Vults/ui/src/character/casts/warriors/*.json | grep -v -e cast.json -e pack.json)
 ok=0; frames=0
 for sh in $sheets; do
   id=$(basename "$sh" .json)
@@ -119,8 +127,8 @@ for f in examples/rig/rigman.char examples/vults/knight_motion.char skills/doug-
   if ! "$exe" check "$f" > "$tmp/check.txt"; then echo "FAIL: $f hides a held item"; cat "$tmp/check.txt"; exit 1; fi
   tail -1 "$tmp/check.txt"
 done
-echo "== lint (artist quality: the 112 reference drawings as a report, which must stay under the fail levels)"
-ids=$(ls tests/sprites/vults/*.txt | sed -E 's#.*/([a-z]+)\..*#\1#; s#.*/([a-z]+)\.txt#\1#' | sort -u)
+echo "== lint (artist quality: the reference drawings as a report, which must stay under the fail levels)"
+ids=$(ls tests/sprites/vults/*.txt | pick | sed -E 's#.*/([a-z]+)\..*#\1#; s#.*/([a-z]+)\.txt#\1#' | sort -u)
 files=$(for id in $ids; do echo "examples/vults/$id.char"; done)
 if ! "$exe" lint $files --summary > "$tmp/lint.txt"; then echo "FAIL: a reference drawing fails lint (its levels must let hand-made art pass)"; cat "$tmp/lint.txt"; exit 1; fi
 cat "$tmp/lint.txt"

@@ -44,6 +44,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- `regress.sh` checks three Vults warriors by default (knight, necromancer, wing: about 20 s);
+  `DOUG_FULL=1` checks all 30 as before.
+
 - `pilgrim.char`: the robe's folds are shaped clusters (a lit ridge, its trough on the side away
   from the light, narrow under the belt and widening and leaning out toward the hem, the hem
   dipping under each), not vertical stripes.

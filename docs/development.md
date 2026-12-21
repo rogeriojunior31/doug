@@ -5,16 +5,21 @@
 ```sh
 cargo build --release          # target/release/doug(.exe)
 cargo test --release           # unit tests
-bash tools/doug/regress.sh     # unit tests + every recorded frame
+bash tools/doug/regress.sh     # unit tests + recorded frames, three Vults warriors (~20 s)
+DOUG_FULL=1 bash tools/doug/regress.sh   # all 30 warriors (a few minutes)
 ```
 
-On Windows, run `regress.sh` in Git Bash.
+On Windows, run `regress.sh` in Git Bash. By default it checks three Vults warriors, which between
+them cover what the roster uses: the knight (the humanoid template, the app sheet and Aseprite
+exports), the necromancer (robed) and the wing (flying). Run the full check when a change touches
+rendering shared by every warrior, and before a release.
 
 ### What `regress.sh` guarantees
 
 1. Every unit test passes.
-2. **Sprites:** every drawing and view of `examples/vults/*.char` (112) gives exactly the pixel
-   text in `tests/sprites/vults/`, and every clip (1110 clips, 8903 frames) exactly the text in
+2. **Sprites:** every drawing and view of the checked warriors (all 30 with `DOUG_FULL=1`: 112
+   drawings) gives exactly the pixel text in `tests/sprites/vults/`, and every clip (all: 1110
+   clips, 8903 frames) exactly the text in
    `tests/sprites/vults/clips/`. Those expected frames come from the original app
    (`node tools/vults/convert.mjs examples/vults tests/sprites/vults`, which also rewrites the
    `.char` files; it reads the Vults checkout at `../Vults`, or the folder in `VULTS_DIR`); they
