@@ -138,9 +138,7 @@ for (x, y) in ellipse_cells(33 + OX, 33.5 + OY, 2.0, 1.8):
 
 # ---- staff: a long pilgrim's staff, an iron ferrule, a crossbar near the top ----
 X = 34 + OX
-for y in range(2, 72):
-    c.put(X, y, "staff", "wood", 3 if y % 9 else 2)
-    c.put(X + 1, y, "staff", "wood", 1)
+wood_haft(c, X, 2, 72, "staff", phase=3)
 for y in range(68, 72):
     c.put(X, y, "staff", "iron", 3)
     c.put(X + 1, y, "staff", "iron", 1)

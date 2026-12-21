@@ -212,9 +212,7 @@ for x in range(32, 37):
 
 # ---------------- halberd ----------------
 X = 34 + OX
-for y in range(3, 52):
-    c.put(X, y, "halberd", "wood", 3)
-    c.put(X + 1, y, "halberd", "wood", 1)
+wood_haft(c, X, 3, 52, "halberd")
 for y in range(49, 52):
     c.put(X, y, "halberd", "plate", 4)
     c.put(X + 1, y, "halberd", "plate", 2)
@@ -227,7 +225,10 @@ for y in range(0, 3):
 blade = poly_cells([(X + 2, 4), (X + 5, 3), (X + 7.5, 5.5), (X + 8.5, 8.5), (X + 7.5, 11.5), (X + 5, 13), (X + 2, 11)])
 for (x, y) in blade:
     edge = (x + 1, y) not in blade
-    t = 7 if edge and y < 8 else 5 if edge else 6 if y < 6 else 4 if y < 10 else 2
+    # Polished blade: lit at the top, a dark reflected band slanting across below the light, then
+    # a lighter bounce toward the lower edge; the cutting edge bright.
+    d = y - 0.35 * (x - X)
+    t = 7 if edge and y < 8 else 5 if edge else 6 if d < 6 else 4 if d < 7.5 else 1 if d < 9 else 3
     c.put(x, y, "halberd", "plate", t)
 blade = [(x, y) for (x, y) in blade if y >= 4]
 for y in sorted(set(y for _, y in blade)):

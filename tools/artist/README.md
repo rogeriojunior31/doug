@@ -20,10 +20,13 @@ Each character in `examples/artist/` is written by a script here. Edit the scrip
    `plane_normal`, and quantises the light to the ramp's steps.
 4. Details are placed by hand with `c.put(x, y, part, material, tone)`: folds, seams, the eye,
    the nose.
-5. `clean_lone` removes lone tones.
-6. `write_char` turns every (part, material, tone) into a region char (`region C ramp tone=T`)
+5. `wood_haft` paints a 2-pixel haft with grain: streaks one step darker, 2 or 3 pixels long at
+   uneven spacing, so an angle sheet keeps them. `shade(..., metal=True)` gives polished metal its
+   dark reflected band and specular.
+6. `clean_lone` removes lone tones.
+7. `write_char` turns every (part, material, tone) into a region char (`region C ramp tone=T`)
    and writes the header, the ramps and the rows.
-7. The script appends `NAME_rig.txt` and `NAME_clips.txt`. In them, `chars=@part@part` names
+8. The script appends `NAME_rig.txt` and `NAME_clips.txt`. In them, `chars=@part@part` names
    parts; the script replaces it with those parts' chars, which change whenever the drawing does.
 
 ## The loop for a change

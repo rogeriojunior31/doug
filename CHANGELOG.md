@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed (materials)
+
+- Wood reads as wood: `wood_haft` (`tools/artist/paint.py`) grains the castellan's halberd and the
+  pilgrim's staff with 2 to 3 pixel streaks that survive the angle sheets (32/32 faithful). The
+  halberd's blade has a dark reflected band slanting below its lit top and a lighter bounce.
+
 ### Added
 
 - Spring followers (`follow SEL to=PARENT f= z= [slack=]`) now follow bones and turns

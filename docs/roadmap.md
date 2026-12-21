@@ -95,7 +95,12 @@ the frames were looked at.
 - [x] castellan's cloak and plume answer the chest's lean in `attack` with no tearing, lint passes,
   and frames were looked at.
 
-### 5. Metal and wood that read as materials (medium, M11)
+### 5. Metal and wood that read as materials (medium, M11, done)
+
+Done: `wood_haft` in `paint.py` grains the castellan's halberd and the pilgrim's staff (32/32
+faithful); the halberd's blade has a dark reflected band and a lighter bounce. The plate already
+had its band (`shade(..., metal=True)`), and so has the friar's bell (`shade_bronze`).
+
 
 Today the plate is a wide ramp with a bright top. Polished metal also shows a **dark reflected
 band**: a narrow dark stripe just past the lit crest, then a lighter bounce at the far edge. Wood

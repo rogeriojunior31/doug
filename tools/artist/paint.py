@@ -148,6 +148,24 @@ def shade(canvas, normals, part, ramp, steps, lo=0, hi=None, metal=False, amb=0.
         canvas.put(x, y, part, ramp, tone)
 
 
+# Wood grain along a haft: the lit column carries streaks one step darker, two or three pixels
+# long at uneven spacing (clusters, so an angle sheet keeps them), the shadow column a rare
+# lighter fleck where a streak's far edge catches light.
+GRAIN = [(5, 2), (13, 3), (19, 2), (28, 3), (34, 2), (43, 2), (49, 3), (58, 2), (64, 3), (72, 2)]
+
+
+def wood_haft(canvas, x, y0, y1, part, ramp="wood", lit=3, dark=1, phase=0):
+    """A 2-pixel haft from y0 to y1 (exclusive) at columns x (lit) and x + 1 (shadow), grained."""
+    for y in range(y0, y1):
+        canvas.put(x, y, part, ramp, lit)
+        canvas.put(x + 1, y, part, ramp, dark)
+    for (at, n) in GRAIN:
+        y = y0 + (at + phase) % max(1, y1 - y0)
+        for k in range(n):
+            if y + k < y1:
+                canvas.put(x, y + k, part, ramp, lit - 1)
+
+
 def clean_lone(canvas, cells=None, passes=2):
     """A tone pixel with no 4-neighbour of its tone (same part and ramp) takes the most common
     neighbouring tone: clusters, not noise."""
