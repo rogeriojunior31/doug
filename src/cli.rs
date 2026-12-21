@@ -83,6 +83,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut light: Option<String> = None;
     let mut water: Option<crate::sprite::Rgb> = None;
     let mut up2 = false;
+    let mut gradient: Option<Vec<crate::sprite::Rgb>> = None;
+    let mut mirror = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -91,6 +93,21 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--normals" => normals = true,
+            "--mirror" => mirror = true,
+            "--gradient" => {
+                // #c0,#c1,... dark to light, or gen=#base[:steps] for a generated ramp.
+                let v = val(i)?;
+                let ramp = if let Some(g) = v.strip_prefix("gen=") {
+                    let (b, n) = g.split_once(':').unwrap_or((g, "5"));
+                    let base = crate::sprite::hex(b).ok_or("--gradient gen=#base[:steps]")?;
+                    let n: usize = n.parse().ok().filter(|n| (2..=16).contains(n)).ok_or("--gradient: steps is 2 to 16")?;
+                    crate::sprite::ramp::generate(base, n, 24.0, 0.5, Some(0.75))
+                } else {
+                    v.split(',').map(crate::sprite::hex).collect::<Option<Vec<_>>>().filter(|r| r.len() >= 2).ok_or("--gradient takes #c0,#c1,... (2 or more, dark to light) or gen=#base[:steps]")?
+                };
+                gradient = Some(ramp);
+                i += 1;
+            }
             "--upscale" => {
                 if val(i)? != "2" {
                     return Err("--upscale takes 2 (MMPX)".to_string());
@@ -141,6 +158,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
        --bones draws each bone over the drawing or every frame: its line, tip and pivot
        --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip
        --water [#rrggbb] shows it at a water's edge with its rippling reflection
+       --gradient #c0,#c1,...|gen=#base[:steps] recolours it through a ramp by value (a biome, a mood)
+       --mirror flips it to face the other way
        --upscale 2 doubles it with MMPX (pixel-art aware, no new colour) before --scale".to_string());
     }
     if normals && light.is_some() {
@@ -152,6 +171,11 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let cxl = crate::sprite::lint::Ctx::of(&s);
     let look = |f: crate::sprite::Frame| -> crate::sprite::Frame {
         use crate::sprite::light::{normal_map, relight, Light};
+        let f = match &gradient {
+            Some(r) => crate::sprite::light::gradient(&f, &cxl, r),
+            None => f,
+        };
+        let f = if mirror { crate::sprite::light::mirror(&f) } else { f };
         if normals {
             return normal_map(&f, &cxl);
         }

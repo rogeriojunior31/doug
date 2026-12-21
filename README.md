@@ -113,6 +113,13 @@ engines with 2D lights read, frame for frame in `doug export --normals`, and `do
 --split-fx` puts smears, sparks and dust in a sheet of their own, so the engine can light or tint
 them apart.
 
+`--gradient` recolours a whole drawing through one ramp by its values (ember, jade, a curse, frost),
+so the form the artist shaded stays and only the mood changes; `--mirror` turns it to face left:
+
+<p align="center">
+  <img src="docs/media/gradient.png" width="700" alt="The castellan as drawn, mirrored, and through ember, jade, cursed and frost gradient maps">
+</p>
+
 `--upscale 2` doubles a sprite or a whole sheet with MMPX, a pixel-art-aware scaler: diagonals and
 curves come out smooth instead of in 2x2 stairs, and no colour is added (nearest on the left, MMPX
 on the right):

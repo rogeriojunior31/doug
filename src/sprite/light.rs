@@ -213,3 +213,51 @@ mod tests {
         assert!(sum(&night) < sum(&day));
     }
 }
+
+/// A gradient map: each colour replaced by the step of `ramp` (dark to light) at its Oklab
+/// lightness, the frame's darkest colour on the first step and its lightest on the last, so the
+/// values the artist placed keep their order and contrast in the new colours (a biome, a mood, a
+/// curse). The ink and the glowing colours stay as drawn.
+pub fn gradient(f: &Frame, cx: &Ctx, ramp: &[Rgb]) -> Frame {
+    use super::lint::oklab;
+    let keep = |c: &Rgb| *c == cx.ink || cx.skip.contains(c);
+    let ls: Vec<f64> = f.px.iter().flatten().filter(|c| !keep(c)).map(|&c| oklab(c).0).collect();
+    let (lo, hi) = ls.iter().fold((f64::MAX, f64::MIN), |(a, b), &l| (a.min(l), b.max(l)));
+    let n = ramp.len();
+    let px = f
+        .px
+        .iter()
+        .map(|p| {
+            let c = (*p)?;
+            if keep(&c) || n == 0 {
+                return Some(c);
+            }
+            let u = if hi > lo { (oklab(c).0 - lo) / (hi - lo) } else { 0.5 };
+            Some(ramp[((u * n as f64).floor() as usize).min(n - 1)])
+        })
+        .collect();
+    Frame { w: f.w, h: f.h, px }
+}
+
+#[cfg(test)]
+mod gradient_tests {
+    use super::*;
+    use std::collections::{HashMap, HashSet};
+
+    #[test]
+    fn a_gradient_map_keeps_the_order_of_values_and_the_ink() {
+        let ink = [0, 0, 0];
+        let cx = Ctx { ink, skip: HashSet::new(), tone: HashMap::new(), right: true, ground: None };
+        let f = Frame { w: 4, h: 1, px: vec![Some([40, 40, 40]), Some([120, 120, 120]), Some([230, 230, 230]), Some(ink)] };
+        let ramp = [[30, 10, 40], [90, 40, 80], [200, 150, 120]];
+        let g = gradient(&f, &cx, &ramp);
+        assert_eq!(g.px, vec![Some(ramp[0]), Some(ramp[1]), Some(ramp[2]), Some(ink)]);
+    }
+}
+
+/// The frame flipped left to right: the facing the other way. Light from the top left falls on
+/// the other side then; for a sprite lit from above that reads as the same light.
+pub fn mirror(f: &Frame) -> Frame {
+    let px = (0..f.h).flat_map(|y| (0..f.w).rev().map(move |x| (x, y))).map(|(x, y)| f.px[y * f.w + x]).collect();
+    Frame { w: f.w, h: f.h, px }
+}

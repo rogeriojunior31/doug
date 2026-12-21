@@ -66,6 +66,9 @@ doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --sc
 doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
 doug sprite examples/artist/castellan.char --normals -o castellan_n.png      # its normal map
 doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night
+doug sprite examples/artist/castellan.char --gradient gen=#4a7a5a:6 -o jade.png   # a gradient map: every colour by its lightness through a ramp
+doug sprite examples/artist/castellan.char --gradient '#1a1020,#4a2030,#9a3a30,#e08040,#f8d890' -o ember.png
+doug sprite examples/artist/castellan.char --mirror -o left.png   # facing the other way
 doug sprite examples/artist/castellan.char --upscale 2 -o big.png --scale 3  # MMPX 2x: diagonals smoothed, no new colour
 doug export examples/artist/courier.char --format aseprite --upscale 2 -o c2.json  # the sheet at 2x
 doug sprite examples/artist/castellan.char --water --light night -o pond.png --scale 5  # at a water's edge, its reflection rippling

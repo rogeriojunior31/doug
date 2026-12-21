@@ -272,7 +272,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 - [x] **Palette rows**: team, element or cursed variants are rows, not new art (task 8: `palette
   NAME RAMP=...`, `--palette`). Not yet: a row as an indexed table of 16 colours or fewer.
-- [ ] **Gradient maps**: recolour greyscale value art through a ramp (biomes, moods).
+- [x] **Gradient maps**: `--gradient #c0,...|gen=#base[:steps]` recolours a sprite by its Oklab
+  lightness through a ramp (a biome, a mood, a statue, a curse); ink and `glow` stay as drawn.
+  `--mirror` flips the facing.
 - [ ] Lint: palette budget per row, each ramp's hue shift monotonic, rows keep their layout.
 - Acceptance: a **Final Fantasy Tactics tier** 32-px lantern-warden unit, two facings mirrored to
   four, four team rows that all stay legible; walk, cast, hit.
