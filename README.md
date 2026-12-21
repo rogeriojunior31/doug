@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.png" alt="Six characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, a bell-warden friar with a bronze bell on a chain, and an ember monk with a quarterstaff, and a small night courier with a shock baton" width="760">
+  <img src="docs/media/banner.png" alt="Seven characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, a bell-warden friar with a bronze bell on a chain, and an ember monk with a quarterstaff, and a small night courier with a shock baton, and a hooded wayfarer on a stag" width="760">
 </p>
 
 <h1 align="center">Doug</h1>
@@ -71,6 +71,14 @@ cue a player times a press on), and is relit by the engine at day, dusk and nigh
 </p>
 <p align="center">
   <img src="docs/media/monk_light.png" width="560" alt="The monk as drawn, then relit at day, dusk and night">
+</p>
+
+A rider at 26 pixels: the wayfarer gallops a stag over still water, its reflection rippling, by
+day and by night.
+
+<p align="center">
+  <img src="docs/media/rider_gallop_day.gif" width="260" alt="A hooded rider gallops a stag over water by day, the reflection rippling">
+  <img src="docs/media/rider_gallop_night.gif" width="260" alt="The same gallop by night">
 </p>
 
 The same engine drives a real game's roster. Here is one of the 30 warriors in `examples/vults/`:
@@ -223,7 +231,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 | Path | What |
 |------|------|
-| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk and the night courier: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk, the night courier and the wayfarer on a stag: original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
 | `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |

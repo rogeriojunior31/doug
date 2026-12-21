@@ -1,0 +1,172 @@
+# The Wayfarer on a stag: an original character for Doug's artist examples (milestone 14, the
+# small-silhouette tier): about 26 px tall with the antlers, a hooded rider in a long indigo cloak
+# seated on a red blanket on a russet stag with pale antlers. Painted by tools/artist/rider.py;
+# tones are placed by hand from simple lit forms (top-left key), the style draws the outline.
+sprite rider 38x31
+ink #120e18
+pass rim side=right steps=2 ramps=fur,blanket
+pass outline mode=selective soften=0.0 tones=1
+ramp fur gen=#8a5634 steps=5 hue=24 sat=0.5 spread=0.5
+ramp belly gen=#c4a684 steps=3 hue=14 spread=0.3
+ramp antler gen=#a89878 steps=3 hue=14 spread=0.4
+ramp hoof gen=#3a2a2c steps=2 hue=10 spread=0.3
+ramp cloak gen=#2e3a68 steps=5 hue=28 sat=0.45 spread=0.5
+ramp blanket gen=#8c2e2e steps=3 hue=20 sat=0.5 spread=0.4
+ramp skin gen=#c89070 steps=3 hue=20 sat=0.4 spread=0.35
+ramp boot gen=#4a3022 steps=2 hue=12 sat=0.4 spread=0.3
+# ffar
+region a fur tone=0
+region b hoof tone=0
+# bfar
+region c fur tone=0
+region d fur tone=1
+region e hoof tone=0
+# cloak
+region f cloak tone=1
+region g cloak tone=2
+region h cloak tone=3
+# body
+region i belly tone=0
+region j belly tone=1
+region k belly tone=2
+region l fur tone=1
+region m fur tone=2
+region n fur tone=3
+# head
+region o antler tone=1
+region p fur tone=1
+region q fur tone=2
+region r fur tone=3
+region s hoof tone=0
+# fnear
+region t fur tone=1
+region u hoof tone=1
+# bnear
+region v fur tone=0
+region w fur tone=1
+region x fur tone=2
+region y hoof tone=1
+# blanket
+region z blanket tone=0
+region A blanket tone=1
+# rider
+region B cloak tone=1
+region C cloak tone=2
+region D cloak tone=3
+region E cloak tone=4
+region F hoof tone=0
+region G skin tone=2
+# One group per part (the rig's bones and the clips' moves select them).
+group ffar chars=ab
+group bfar chars=cde
+group cloak chars=fgh
+group body chars=ijklmn
+group head chars=opqrs
+group fnear chars=tu
+group bnear chars=vwxy
+group blanket chars=zA
+group rider chars=BCDEFG
+rows
+    ......................................
+    ......................................
+    ......................................
+    .............................o........
+    .................EDC.........o...o....
+    ................EEDC......ooo....o....
+    ................DDDGF.......o...o.....
+    ................CCBGG........o..o.....
+    ................DBBB.......rro.o......
+    ................DDCD.......rroqo......
+    ...............hDDCDD......rrrsqqq....
+    ..............hhDDCCDDD...qqqpppps....
+    .............gggDDCCCCC..qqqp.........
+    ............ggggDDCCC..G.qqqp.........
+    ...........ggggADCCCC...qqqp..........
+    ..........kgffnAAACCAmmqqqqp..........
+    ..........j.nnnAnnnCCzmmqqq...........
+    ...........mmmmmnnnmBmmmqp............
+    ...........mmmmmmmmmBBllpp............
+    ...........mmmvmmmmmBBlllt............
+    ............dwvmlllllllltt............
+    ...........ddvv.iiiii..a.t............
+    ...........dxw.........a.t............
+    ...........cxw.........a.t............
+    ...........cxw.........a.t............
+    ...........dcw.........a.t............
+    ...........dcwv........a.t............
+    ............cwv........a.t............
+    ............eyy.......bbuu............
+    ......................................
+    ......................................
+end
+
+# The rig. The stag's body carries the head, the blanket and the rider; the four legs hang from
+# the shoulders and hips and swing about them (0 straight down, negative forward); the head and the
+# rider move by whole pixels against the body's bob, and the cloak follows the rider on a spring.
+bone stag chars=ijklmnopqrszABCDEFG pivot=19,19 fill=below
+bone head head pivot=24,17 parent=stag
+bone rider chars=BCDEFGzA pivot=18,15 parent=stag
+bone ffar ffar pivot=23.5,20 parent=stag tip=23.5,28 behind angles=32
+bone bfar bfar pivot=13,19.5 parent=stag tip=12.5,28 behind angles=32
+bone fnear fnear pivot=25.3,20 parent=stag tip=25.4,28 angles=32
+bone bnear bnear pivot=14.5,19.5 parent=stag tip=14,28 angles=32
+
+# Idle: the stag stands and lowers its head a pixel, lifts it as the rider settles a pixel, and
+# the rider straightens; the cloak drifts on its spring. Three beats, each one small change.
+clip idle canvas=44x34 at=3,2 loop
+follow cloak to=rider f=1.2 z=0.3 slack=2 behind
+frame 300
+  pose head by=0,0
+frame 300
+  pose head by=0,1
+frame 300
+  pose rider by=0,1
+end
+
+# Gallop: six beats of a stag's bounding gallop, in place for a game to move. Gathered (the hind
+# legs under the body), the hind legs drive, flight (all four legs flung out, the body high),
+# the front legs land, they fold under, and gather again. The body rises and falls a pixel, the
+# head and the rider bob against it, the cloak streams behind.
+clip gallop canvas=44x34 at=3,2 loop
+follow cloak to=rider f=2 z=0.35 slack=3 behind
+frame 80
+  pose fnear angle=22.5
+  pose ffar angle=11.25
+  pose bnear angle=-33.75
+  pose bfar angle=-22.5
+  pose head by=0,1
+frame 80
+  pose stag by=0,-1
+  pose fnear angle=-33.75
+  pose ffar angle=-22.5
+  pose bnear angle=11.25
+  pose bfar angle=-11.25
+  pose rider by=0,1
+frame 80
+  pose stag by=0,-1
+  pose fnear angle=-45
+  pose ffar angle=-33.75
+  pose bnear angle=33.75
+  pose bfar angle=22.5
+  pose head by=0,-1
+  pose rider by=0,1
+frame 80
+  pose fnear angle=-11.25
+  pose ffar angle=-33.75
+  pose bnear angle=22.5
+  pose bfar angle=33.75
+  pose head by=0,-1
+frame 80
+  pose stag by=0,1
+  pose fnear angle=11.25
+  pose ffar angle=0
+  pose bnear angle=-11.25
+  pose bfar angle=11.25
+  pose rider by=0,-1
+frame 80
+  pose fnear angle=33.75
+  pose ffar angle=22.5
+  pose bnear angle=-22.5
+  pose bfar angle=-11.25
+  pose head by=0,1
+end

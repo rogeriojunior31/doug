@@ -1,0 +1,60 @@
+
+# Idle: the stag stands and lowers its head a pixel, lifts it as the rider settles a pixel, and
+# the rider straightens; the cloak drifts on its spring. Three beats, each one small change.
+clip idle canvas=44x34 at=3,2 loop
+follow cloak to=rider f=1.2 z=0.3 slack=2 behind
+frame 300
+  pose head by=0,0
+frame 300
+  pose head by=0,1
+frame 300
+  pose rider by=0,1
+end
+
+# Gallop: six beats of a stag's bounding gallop, in place for a game to move. Gathered (the hind
+# legs under the body), the hind legs drive, flight (all four legs flung out, the body high),
+# the front legs land, they fold under, and gather again. The body rises and falls a pixel, the
+# head and the rider bob against it, the cloak streams behind.
+clip gallop canvas=44x34 at=3,2 loop
+follow cloak to=rider f=2 z=0.35 slack=3 behind
+frame 80
+  pose fnear angle=22.5
+  pose ffar angle=11.25
+  pose bnear angle=-33.75
+  pose bfar angle=-22.5
+  pose head by=0,1
+frame 80
+  pose stag by=0,-1
+  pose fnear angle=-33.75
+  pose ffar angle=-22.5
+  pose bnear angle=11.25
+  pose bfar angle=-11.25
+  pose rider by=0,1
+frame 80
+  pose stag by=0,-1
+  pose fnear angle=-45
+  pose ffar angle=-33.75
+  pose bnear angle=33.75
+  pose bfar angle=22.5
+  pose head by=0,-1
+  pose rider by=0,1
+frame 80
+  pose fnear angle=-11.25
+  pose ffar angle=-33.75
+  pose bnear angle=22.5
+  pose bfar angle=33.75
+  pose head by=0,-1
+frame 80
+  pose stag by=0,1
+  pose fnear angle=11.25
+  pose ffar angle=0
+  pose bnear angle=-11.25
+  pose bfar angle=11.25
+  pose rider by=0,-1
+frame 80
+  pose fnear angle=33.75
+  pose ffar angle=22.5
+  pose bnear angle=-22.5
+  pose bfar angle=-11.25
+  pose head by=0,1
+end

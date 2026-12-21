@@ -1,0 +1,11 @@
+
+# The rig. The stag's body carries the head, the blanket and the rider; the four legs hang from
+# the shoulders and hips and swing about them (0 straight down, negative forward); the head and the
+# rider move by whole pixels against the body's bob, and the cloak follows the rider on a spring.
+bone stag chars=@body@head@blanket@rider pivot=19,19 fill=below
+bone head head pivot=24,17 parent=stag
+bone rider chars=@rider@blanket pivot=18,15 parent=stag
+bone ffar ffar pivot=23.5,20 parent=stag tip=23.5,28 behind angles=32
+bone bfar bfar pivot=13,19.5 parent=stag tip=12.5,28 behind angles=32
+bone fnear fnear pivot=25.3,20 parent=stag tip=25.4,28 angles=32
+bone bnear bnear pivot=14.5,19.5 parent=stag tip=14,28 angles=32

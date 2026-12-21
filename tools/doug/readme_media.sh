@@ -20,10 +20,13 @@ for c in turn attack idle hurt; do
   "$exe" sprite examples/artist/monk.char --clip "$c" -o "$tmp/monk_$c.gif" --scale 6
 done
 "$exe" sprite examples/artist/monk.char --light all -o "$tmp/monk_light.png" --scale 5
+for l in day night; do
+  "$exe" sprite examples/artist/rider.char --clip gallop --water --light "$l" -o "$tmp/rider_gallop_$l.gif" --scale 6
+done
 for c in slash run idle; do
   "$exe" sprite examples/vults/knight_motion.char --clip "$c" -o "$tmp/knight_motion_$c.gif" --scale 5
 done
-for f in castellan hunter pilgrim friar courier monk; do
+for f in castellan hunter pilgrim friar courier monk rider; do
   "$exe" sprite "examples/artist/$f.char" -o "$tmp/$f.png" --scale 4
 done
 mkdir -p docs/media

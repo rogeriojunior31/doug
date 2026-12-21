@@ -206,7 +206,7 @@ Done when: unit tests show a 1-px diagonal line stays 1 px wide at 2x with no st
 colour set is unchanged; the castellan and the courier at 2x are shown beside a plain 2x
 (nearest); `regress.sh` passes.
 
-### 10. The rider on a stag: M14's acceptance (large, M14)
+### 10. The rider on a stag: M14's acceptance (large, M14, done)
 
 A **Kingdom-tier** 24-px rider on an original mount, a stag, painted by `tools/artist/rider.py`
 (the way `tools/artist/courier.py` paints the courier): a 2 to 3 frame idle and a 6-frame gallop,
@@ -314,6 +314,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **MMPX 2x upscaling** (`src/sprite/upscale.rs`): `--upscale 2` on `sprite` and `export
   --format aseprite` (normals and the effects sheet too); diagonals move a pixel a row instead of
   in 2x2 stairs, no colour added (task 9).
+- [x] **The wayfarer on a stag** (`examples/artist/rider.char`, Kingdom tier, task 10): 26 px with
+  the antlers, four leg bones, a 3-beat idle and a 6-beat bounding gallop, the cloak on a spring;
+  shown over water by day and night in the README. Speck and speckle zero in every frame; lint
+  and check --motion pass.
 - Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle
   and a 6-frame gallop, shown over water with its reflection at day, dusk and night; speck and
   speckle at zero.

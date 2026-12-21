@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (water, milestone 14)
 
+- The wayfarer on a stag (`examples/artist/rider.char`, painted by `tools/artist/rider.py`):
+  26 px, a 3-beat idle and a 6-beat gallop, shown over water by day and night.
 - `glow #c ...`: colours that give light stay as drawn under `--light` and are not stray pixels to
   lint; the courier's baton tip glows at night.
 - `--upscale 2` on `doug sprite` and `doug export --format aseprite`: MMPX, the pixel-art-aware
