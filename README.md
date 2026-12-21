@@ -137,6 +137,7 @@ cp ../../examples/vults/vults.style .                          # the style it na
 doug sprite imp.char -o imp.png --scale 10                     # draw it
 doug sprite imp.char --grid -o imp.grid.txt                    # its rows, one char per pixel, to edit
 doug sprite imp.char --clip idle -o imp_idle --scale 6         # its idle clip: .png, .json, .gif, .txt
+doug watch imp.char --clip idle -o imp_idle.gif --scale 6     # re-render on every save (Ctrl-C to stop)
 doug sprite ../../examples/artist/hunter.char --every-clip -o clips   # every clip, as text
 doug lint imp.char --clips                                     # the artist's checks, every frame
 doug check imp.char --motion                                   # pops, jumps, frozen idles
