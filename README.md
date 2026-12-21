@@ -62,7 +62,7 @@ Fast action at 36 pixels: the night courier dashes, slashes in one frame, and ro
 </p>
 
 A party member at 40 pixels: the ember monk turns around, attacks with a clear contact frame (the
-cue a player times a press on), and is relit by the engine at day, dusk and night.
+cue a player times a press on), and is relit by the engine at day, dusk, night and neon.
 
 <p align="center">
   <img src="docs/media/monk_turn.gif" width="200" alt="The monk turns: front, side, back">
@@ -70,7 +70,7 @@ cue a player times a press on), and is relit by the engine at day, dusk and nigh
   <img src="docs/media/monk_hurt.gif" width="200" alt="The monk is struck and knocked back a step">
 </p>
 <p align="center">
-  <img src="docs/media/monk_light.png" width="560" alt="The monk as drawn, then relit at day, dusk and night">
+  <img src="docs/media/monk_light.png" width="560" alt="The monk as drawn, then relit at day, dusk, night and neon">
 </p>
 
 A tactics unit at 32 pixels: the lantern warden, drawn in the two diagonal facings a battle map
@@ -119,7 +119,14 @@ colourway. Each one is regenerated with the same steps and hue shift, so every t
   <img src="docs/media/light.png" width="620" alt="The castellan as drawn, then relit at day, dusk and night, and its normal map">
 </p>
 
-`doug sprite castellan.char --light all` previews the light. `--normals` gives the normal map that
+`doug sprite castellan.char --light all` previews the light: day, dusk, night and neon, a rim on the
+edge away from the light (`--rim #rrggbb` for any colour), and every `glow` colour pooling its light
+on what lies near it, a lantern further than an eye:
+
+<p align="center">
+  <img src="docs/media/neon.png" width="620" alt="The knight, the warden and the courier as drawn, then at day, dusk, night and neon: the eye, lantern and baton light what is near them">
+</p>
+ `--normals` gives the normal map that
 engines with 2D lights read, frame for frame in `doug export --normals`, and `doug export
 --split-fx` puts smears, sparks and dust in a sheet of their own, so the engine can light or tint
 them apart.
@@ -235,7 +242,7 @@ doug check imp.char --motion                                   # pops, jumps, fr
 doug export imp.char --format aseprite -o imp_sheet.json       # a sheet for a game engine
 cd ../../examples/artist
 doug sprite hunter.char --palette crimson -o ../../out/try/red.png --scale 6     # a colourway
-doug sprite castellan.char --light all -o ../../out/try/lit.png --scale 4        # as drawn, day, dusk, night
+doug sprite castellan.char --light all -o ../../out/try/lit.png --scale 4        # as drawn, day, dusk, night, neon
 doug sprite monk.char --clip idle --water -o ../../out/try/pond.gif --scale 5    # at a pond's edge
 doug export courier.char --format aseprite --normals --split-fx -o ../../out/try/courier.json  # + normals and effects sheets
 cd ../../out/try

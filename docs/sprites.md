@@ -65,7 +65,8 @@ doug export examples/vults/knight.char --format aseprite -o knight.json   # Asep
 doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --scale 8   # a colourway
 doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
 doug sprite examples/artist/castellan.char --normals -o castellan_n.png      # its normal map
-doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night
+doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night, neon
+doug sprite examples/artist/courier.char --light neon --rim '#ffe070' -o c.png  # neon: magenta key, a rim on the far edge (--rim sets its colour)
 doug sprite examples/artist/castellan.char --gradient gen=#4a7a5a:6 -o jade.png   # a gradient map: every colour by its lightness through a ramp
 doug sprite examples/artist/castellan.char --gradient '#1a1020,#4a2030,#9a3a30,#e08040,#f8d890' -o ember.png
 doug sprite examples/artist/castellan.char --mirror -o left.png   # facing the other way
@@ -89,7 +90,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `sprite NAME WxH` | Name and size in pixels |
 | `style FILE` / `include FILE` | Read another file's lines here (path relative to this file) |
 | `ramp NAME #c0 #c1 ...` | A material's tones, dark to light (2 or more; the shade pass is tuned for 4) |
-| `glow #c ...` | Colours that give light (a lit tip, an eye, a flame): `--light` leaves them as drawn, and lint does not count them as stray pixels |
+| `glow #c ...` | Colours that give light (a lit tip, an eye, a flame): `--light` leaves them as drawn and pools their colour on what lies near them (further for a lantern's pane than an eye's slit, more as the scene darkens: none by day), and lint does not count them as stray pixels |
 | `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |

@@ -3,6 +3,8 @@ sprite knight 30x36
 style vults.style
 include ramps.txt
 
+glow #ffb347
+
 region h iron
 region v iron
 region y #ffb347

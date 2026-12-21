@@ -20,6 +20,9 @@ for c in turn attack idle hurt; do
   "$exe" sprite examples/artist/monk.char --clip "$c" -o "$tmp/monk_$c.gif" --scale 6
 done
 "$exe" sprite examples/artist/monk.char --light all -o "$tmp/monk_light.png" --scale 5
+for c in vults/knight artist/warden artist/courier; do
+  "$exe" sprite "examples/$c.char" --light all -o "$tmp/lit_${c#*/}.png" --scale 4
+done
 for l in day night; do
   "$exe" sprite examples/artist/rider.char --clip gallop --water --light "$l" -o "$tmp/rider_gallop_$l.gif" --scale 6
 done

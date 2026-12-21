@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (light, milestone 13)
+
+- `--light neon` (a magenta key low on the right, a cyan rim, deep violet shade) and `--rim
+  #rrggbb`: a light's rim, the outer pixel on the side away from it mixed toward the rim colour.
+- Glowing colours light what lies near them in a relit preview: none by day, half at dusk, in full
+  at night; a lantern's pane further than an eye's slit. The Vults knight's eye glows.
+
 ### Changed (animation, milestone 10)
 
 - A key with no `ease=` and no kind now spaces its in-betweens `in-out` (bunched next to the keys)

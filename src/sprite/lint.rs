@@ -116,6 +116,8 @@ pub struct Ctx {
     pub right: bool,
     /// The background the sprite is shown on (`doug lint --ground`): the `ground` rule runs when set.
     pub ground: Option<Rgb>,
+    /// Colours that give light (`glow`): they light what is near them in a relit preview.
+    pub glow: HashSet<Rgb>,
 }
 
 impl Ctx {
@@ -146,7 +148,7 @@ impl Ctx {
                 tone.entry(*c).or_insert((k, j));
             }
         }
-        Ctx { ink: s.style.ink, skip, tone, right, ground: None }
+        Ctx { ink: s.style.ink, skip, tone, right, ground: None, glow: s.glow.iter().copied().collect() }
     }
 }
 
@@ -1020,7 +1022,7 @@ mod tests {
     }
 
     fn ctx() -> Ctx {
-        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None }
+        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None, glow: HashSet::new() }
     }
 
     #[test]
