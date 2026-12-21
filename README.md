@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.png" alt="Three characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, and a hooded pilgrim with a staff and lantern" width="720">
+  <img src="docs/media/banner.png" alt="Four characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, and a bell-warden friar with a bronze bell on a chain" width="760">
 </p>
 
 <h1 align="center">Doug</h1>
@@ -25,26 +25,31 @@ touched up afterwards.
     <th>Castellan</th>
     <th>Hunter</th>
     <th>Pilgrim</th>
+    <th>Friar</th>
   </tr>
   <tr>
-    <td><img src="docs/media/castellan_attack.gif" width="260" alt="The castellan winds up and strikes with his halberd"></td>
-    <td><img src="docs/media/hunter_thrust.gif" width="260" alt="The hunter lunges with his rapier"></td>
-    <td><img src="docs/media/pilgrim_attack.gif" width="260" alt="The pilgrim swings his staff"></td>
+    <td><img src="docs/media/castellan_attack.gif" width="210" alt="The castellan winds up and strikes with his halberd"></td>
+    <td><img src="docs/media/hunter_thrust.gif" width="210" alt="The hunter lunges with his rapier"></td>
+    <td><img src="docs/media/pilgrim_attack.gif" width="210" alt="The pilgrim swings his staff"></td>
+    <td><img src="docs/media/friar_attack.gif" width="210" alt="The bell-warden friar swings his great bronze bell on a chain"></td>
   </tr>
   <tr>
     <td align="center"><sub>attack: anticipation, hit-stop, cloak on a bone</sub></td>
     <td align="center"><sub>thrust: key poses, coat tails on springs</sub></td>
     <td align="center"><sub>attack: smear, two-beat recovery</sub></td>
+    <td align="center"><sub>attack: 20-frame bell arc, hit-stop, sparks and ring</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/media/castellan_walk.gif" width="260" alt="The castellan walks"></td>
-    <td><img src="docs/media/hunter_dash.gif" width="260" alt="The hunter dashes, leaving afterimages"></td>
-    <td><img src="docs/media/pilgrim_idle.gif" width="260" alt="The pilgrim breathes, his lantern swaying"></td>
+    <td><img src="docs/media/castellan_walk.gif" width="210" alt="The castellan walks"></td>
+    <td><img src="docs/media/hunter_dash.gif" width="210" alt="The hunter dashes, leaving afterimages"></td>
+    <td><img src="docs/media/pilgrim_idle.gif" width="210" alt="The pilgrim breathes, his lantern swaying"></td>
+    <td><img src="docs/media/friar_idle.gif" width="210" alt="The bell-warden friar kneels in vigil beside his bronze bell"></td>
   </tr>
   <tr>
     <td align="center"><sub>walk</sub></td>
     <td align="center"><sub>dash: afterimages</sub></td>
     <td align="center"><sub>idle</sub></td>
+    <td align="center"><sub>kneeling idle</sub></td>
   </tr>
 </table>
 
@@ -146,7 +151,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 | Path | What |
 |------|------|
-| `examples/artist/` | The castellan, the hunter and the pilgrim: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/artist/` | The castellan, the hunter, the pilgrim and the bell-warden friar: original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
 | `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |

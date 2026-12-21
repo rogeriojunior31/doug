@@ -775,6 +775,15 @@ art: two about 64 pixels tall from milestone 9 (dark, baroque, devotional fantas
   raised, held; the lunge swings the near leg forward and drives the rapier straight out with a
   smear; a 90 ms hit-stop; a held extension; recovery). It passes `doug lint`, `doug check` and
   `doug check --motion` with no fault.
+- `friar.char` (milestone 11): a 64-px bell-warden friar in a heavy oxblood-plum habit with shaped
+  fold clusters, a woven parchment scapular, a burnished bronze shoulder yoke, a tonsured head with
+  a face in light and shadow, and a great bronze bell on a two-bone iron chain (wide 8-step bronze
+  ramp with a sharp specular and dark reflected band; the bell `steady` on a 32-angle sheet, all 32
+  faithful). Clips: `idle` (a 2.4 s kneeling vigil in `view kneel`, 300 ms beats, gentle breath and
+  bell sway), `attack` (20 frames: long anticipation hoisting the bell high behind the shoulder,
+  overhead whip with bronze smears, floor impact with `hitstop=110`, `shake=1`, dust, sparks and a
+  resonant ring, held follow-through and a two-beat eased recovery). Passes `doug lint --clips`,
+  `doug check` and `doug check --motion`.
 
 Every pixel's tone is placed: one region char per part, material and tone (`region C RAMP tone=T`),
 and the style is only `pass outline mode=selective soften=0 tones=1` with a dark violet ink, so

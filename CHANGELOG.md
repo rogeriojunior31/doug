@@ -15,6 +15,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   `starter/goblin.char` and `examples/imp.char` with `doug lint --clips` and `doug check --motion`,
   and the `README.md` quick start runs both on `imp.char`.
 
+### Added (milestone 11)
+
+- `examples/artist/friar.char` (milestone 11's acceptance subject), painted by
+  `tools/artist/friar.py`, `friar_rig.txt` and `friar_clips.txt` (checked by
+  `tools/artist/check.sh`, recorded in `tests/sprites/artist/`): an original 64-px bell-warden
+  friar in an oxblood-plum habit with shaped fold clusters, parchment scapular, burnished bronze
+  yoke, tonsured head with a face in light and shadow, and a great bronze bell (`steady`,
+  `angles=32`, `light=key`, 32/32 faithful) on a two-bone iron chain, with `pass rim`,
+  `pass outline` and `pass aa`. Clips: a 2.4 s kneeling vigil `idle` (`view kneel`) and a 20-frame
+  overhead `attack` with long anticipation, bronze smears, `hitstop=110`, `shake=1`, dust, sparks,
+  a resonant ring and a two-beat eased recovery. Passes `doug lint --clips`, `doug check` and
+  `doug check --motion`; shown in `README.md` and `docs/media/`.
+
 ### Added (milestone 11, first part)
 
 - A README with the artist characters' clips as GIFs on a dark ground, the craft before and after,

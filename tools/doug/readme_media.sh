@@ -9,16 +9,22 @@ exe=target/release/doug
 [ -x "$exe" ] || exe=target/release/doug.exe
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for spec in castellan:attack castellan:walk castellan:idle hunter:thrust hunter:dash hunter:idle pilgrim:attack pilgrim:idle; do
+for spec in castellan:attack castellan:walk castellan:idle hunter:thrust hunter:dash hunter:idle pilgrim:attack pilgrim:idle friar:attack friar:idle; do
   f=${spec%%:*}; c=${spec##*:}
   "$exe" sprite "examples/artist/$f.char" --clip "$c" -o "$tmp/${f}_$c.gif" --scale 4
 done
 for c in slash run idle; do
   "$exe" sprite examples/vults/knight_motion.char --clip "$c" -o "$tmp/knight_motion_$c.gif" --scale 5
 done
-for f in castellan hunter pilgrim; do
+for f in castellan hunter pilgrim friar; do
   "$exe" sprite "examples/artist/$f.char" -o "$tmp/$f.png" --scale 4
 done
 mkdir -p docs/media
-python tools/doug/readme_media.py "$tmp" docs/media
+if python -c "import PIL" 2>/dev/null; then
+  python tools/doug/readme_media.py "$tmp" docs/media
+elif command -v uv >/dev/null 2>&1; then
+  uv run --with pillow python tools/doug/readme_media.py "$tmp" docs/media
+else
+  python tools/doug/readme_media.py "$tmp" docs/media
+fi
 echo "docs/media rebuilt"

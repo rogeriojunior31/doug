@@ -1,0 +1,21 @@
+
+# The rig. The hips carry the upper habit, bronze yoke and head (the lower folds stay planted on
+# the floor). The near arm and forearm use relit pose sheets; the iron chain is a two-bone `steady`
+# chain hung from the fist so it curves and whips naturally in world angles, carrying the great
+# bronze bell as a `steady` relit angle-sheet bone (`angles=32`, `visible=0.5`, `light=key`).
+bone hips chars=@body@head rows=0-35 pivot=24,35 fill=below
+bone head head pivot=24,15.5 parent=hips fill=below
+bone arm arm pivot=29.5,21.5 parent=hips tip=33.5,29.5 angles=32 light=key
+bone fore fore pivot=33.5,29.5 parent=arm tip=45.5,35 angles=32 light=key
+bone chain1 chain1 pivot=45.5,35 parent=fore tip=45.5,43 steady
+bone chain2 chain2 pivot=45.5,43 parent=chain1 tip=45.5,50 steady
+bone bell bell pivot=45.5,50 parent=chain2 tip=45.5,68 steady visible=0.5 angles=32 light=key
+
+# Groups for the kneeling idle (`view kneel`): upper body above the kneeling waist, and the bell.
+group kupper chars=@body@head@arm@fore@chain1 rows=0-45
+group kbell chars=@bell
+
+# The swing's smear: bright burnished bronze, outlined like the body.
+region ŝ #c8a258
+pass aa mix=0.5
+pass clean

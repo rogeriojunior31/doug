@@ -1,0 +1,163 @@
+
+# Idle: kneeling in solemn vigil (`view kneel`). A slow 1-pixel breath rises and settles across
+# 300 ms beats while the heavy bronze bell sways gently a pixel each way on its chain and the
+# girdle cord trails a beat behind. A 2.4 s loop that never holds one picture longer than 300 ms.
+clip idle canvas=66x80 at=2,3 loop
+frame 300
+  view kneel
+frame 300
+  view kneel
+  move kupper by=0,-1 fill=below
+frame 300
+  view kneel
+  move kupper by=0,-1 fill=below
+  move kbell by=1,0
+frame 300
+  view kneel
+  move kupper by=0,-1 fill=below
+  move kbell by=1,0
+  move cord by=1,0
+frame 300
+  view kneel
+  move kbell by=1,0
+  move cord by=1,0
+frame 300
+  view kneel
+  move cord by=1,0
+frame 300
+  view kneel
+  move kbell by=-1,0
+frame 300
+  view kneel
+  move kbell by=-1,0
+  move cord by=-1,0
+end
+
+# Attack: a heavy overhead swing of the great bronze bell (20 frames). Ready; long weighty
+# anticipation hoisting the bell up and back behind his shoulder (never crossing the chest, the
+# chain lagging behind the hand); a three-frame overhead whip with bronze smears as the body
+# lunges forward; a floor impact with hit-stop, screen shake, stone dust and bronze sparks; a
+# held follow-through with a resonant ring; and a two-beat eased recovery back to ready.
+clip attack canvas=136x116 at=32,36 room=32,36,42,4 loop
+follow cord to=hips f=2.2 z=0.35 slack=3 fill=below behind
+# Frame 0: ready
+frame 300
+  reach fore to=45,35
+  pose chain1 angle=0
+  pose chain2 angle=0
+  pose bell angle=0
+# Frame 1: anticipation begins — arm lifts the heavy bell up in front, bell hangs low
+frame anticipation 110 from=previous
+  pose hips by=-1,0
+  reach fore to=45,25
+  pose chain1 angle=-25
+  pose chain2 angle=-15
+  pose bell angle=-10
+# Frame 2: lifting high in front/above shoulder — chain arcs out
+frame anticipation 110 from=previous
+  pose hips by=-2,0
+  pose head by=-1,0
+  reach fore to=40,16 bend=-
+  pose chain1 angle=-110
+  pose chain2 angle=-90
+  pose bell angle=-70
+# Frame 3: hoisting up over the head toward the back
+frame anticipation 120 from=previous
+  pose hips by=-2,1
+  pose head by=-1,0
+  reach fore to=33,12 bend=-
+  pose chain1 angle=-165
+  pose chain2 angle=-155
+  pose bell angle=-145
+# Frame 4: settling into high back coil behind the head
+frame anticipation 150 from=previous
+  pose hips by=-2,1
+  pose head by=-1,0
+  reach fore to=29,12 bend=-
+  pose chain1 angle=-210
+  pose chain2 angle=-205
+  pose bell angle=-200
+# Frame 5: peak anticipation hold — bell hoisted high behind his back
+frame anticipation 240 from=previous
+  pose hips by=-2,2
+  pose head by=-1,0
+  reach fore to=27,12 bend=-
+  pose chain1 angle=-220
+  pose chain2 angle=-218
+  pose bell angle=-216
+# Frame 6: body begins driving forward while the heavy bell lags high behind (whip)
+frame anticipation 110 from=previous
+  pose hips by=0,1
+  pose head by=0,0
+  reach fore to=33,12 bend=-
+  pose chain1 angle=-210
+  pose chain2 angle=-214
+  pose bell angle=-216
+# Frame 7: overhead arc — chain whips straight overhead, bell smears
+frame stretch 50 from=previous
+  pose hips by=1,1
+  reach fore to=39,14 bend=-
+  pose chain1 angle=-165
+  pose chain2 angle=-170
+  pose bell angle=-172 smear=ŝ depth=0.18
+# Frame 8: forward-high downswing
+frame stretch 50 from=previous
+  pose hips by=2,1
+  pose head by=1,0
+  reach fore to=45,21
+  pose chain1 angle=-108
+  pose chain2 angle=-112
+  pose bell angle=-114 smear=ŝ depth=0.22
+# Frame 9: accelerating down toward impact
+frame stretch 50 from=previous
+  pose hips by=3,2
+  pose head by=1,1
+  reach fore to=48,30
+  pose chain1 angle=-64
+  pose chain2 angle=-68
+  pose bell angle=-68 smear=ŝ depth=0.22
+# Frames 10-11: contact + hitstop (shaken 1 px, stone dust and bronze sparks at the floor)
+frame contact 80 hitstop=110 shake=1 from=previous
+  pose hips by=3,3
+  pose head by=1,1
+  reach fore to=48,39
+  pose chain1 angle=-40
+  pose chain2 angle=-38
+  pose bell angle=-36
+  fx puff 65,65 r=4 #6c6472 inner=#9e95a4
+  fx burst 66,62 r=5 #f2d488
+  fx dots #ffe8a8 60,58 72,56 74,63 58,64
+# Frame 12: resonant ring & expanding dust
+frame hold 130 from=previous
+  pose hips by=3,3
+  pose head by=1,1
+  reach fore to=48,39
+  pose chain1 angle=-30
+  pose chain2 angle=-28
+  pose bell angle=-26
+  fx puff 65,64 r=5 #625a68 inner=#8e8594
+  fx ring 66,61 r=7 #d8b262 dotted
+# Frame 13: follow-through hold
+frame hold 200 from=previous
+  pose hips by=3,3
+  pose head by=1,1
+  reach fore to=48,39
+  pose chain1 angle=-22
+  pose chain2 angle=-20
+  pose bell angle=-18
+  fx puff 65,63 r=3 #554e5b inner=#7b7282
+# Frames 14-15: first beat of recovery (body starts rising, bell drags low)
+frame recovery 120 tween=2 ease=out from=previous
+  pose hips by=2,1
+  pose head by=0,0
+  reach fore to=47,37
+  pose chain1 angle=-10
+  pose chain2 angle=-10
+  pose bell angle=-8
+# Frames 16-19: second beat of eased recovery back to ready
+frame recovery 110 tween=4 ease=out
+  reach fore to=45,35
+  pose chain1 angle=0
+  pose chain2 angle=0
+  pose bell angle=0
+end

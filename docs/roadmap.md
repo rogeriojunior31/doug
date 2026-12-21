@@ -51,29 +51,20 @@ judging clip frames without `dissolve` effects).
 - [x] the recipe text and both files agree;
 - [x] the README quick start points `doug lint --clips` and `doug check --motion` back at `imp.char`.
 
-### 2. The bell-warden friar: M11's acceptance (large)
+### 2. The bell-warden friar: M11's acceptance (large, done)
 
-An original 64-px friar who swings a great bronze bell on a chain.
+An original 64-px bell-warden friar (`examples/artist/friar.char`, painted by `tools/artist/friar.py`,
+`friar_rig.txt`, `friar_clips.txt`, checked by `tools/artist/check.sh`) in an oxblood-plum habit
+with shaped fold clusters, parchment scapular, burnished bronze yoke, tonsured head with a face in
+light and shadow, and a great bronze bell on a two-bone iron chain (`steady`, `angles=32`,
+`light=key`, 32/32 faithful). Uses `pass rim`, `pass outline`, `pass aa`, plus `view kneel` for the
+2.4 s kneeling vigil `idle` and a 20-frame overhead `attack` with long anticipation, smears,
+`hitstop=110`, `shake=1`, dust, sparks, resonant ring and two-beat recovery.
 
-- Clips:
-  - a kneeling idle;
-  - an attack of about 20 frames: long anticipation, the bell's arc, a contact with `hitstop=` and
-    `shake=`, a held follow-through and an eased recovery.
-- Paint it like the others:
-  - files `tools/artist/friar.py`, `friar_rig.txt` and `friar_clips.txt`, built on `paint.py`;
-  - add `friar` to the list in `tools/artist/check.sh`.
-- Materials:
-  - robe folds as clusters (see `pilgrim.py`);
-  - bronze on a wide ramp with a sharp specular (see the castellan's plate);
-  - a face in light and shadow;
-  - `pass rim`, then `pass outline`, then `pass aa`.
-- Rig: the chain is a chain of bones or a spring follower. The bell is `steady` and on an angle
-  sheet (`angles=32`).
-- Done when:
-  - lint passes on every clip frame;
-  - `doug check` and `doug check --motion` pass;
-  - the fixtures are in `tests/sprites/artist/`;
-  - the README shows it (`tools/doug/readme_media.sh`).
+- [x] lint passes on every clip frame;
+- [x] `doug check` and `doug check --motion` pass;
+- [x] the fixtures are in `tests/sprites/artist/`;
+- [x] the README shows it (`tools/doug/readme_media.sh`).
 
 ### 3. `doug watch FILE.char [--clip NAME]` (medium)
 
@@ -143,11 +134,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
   hunter's face, the pilgrim's profile in the hood. Not yet: face templates.)
 - [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
   1x, palette budget.
-- Acceptance (first half done: the castellan and the pilgrim upgraded): the castellan and the
-  pilgrim upgraded (folds, metal, a face for the pilgrim); a
-  **Blasphemous tier** subject: a 64-px bell-warden friar swinging a great bronze bell on a
-  chain, about 20 frames, long anticipation, hit-stop, a dust and spark effect layer, a kneeling
-  idle.
+- Acceptance (done: the castellan and the pilgrim upgraded; `friar.char`): the castellan and the
+  pilgrim upgraded (folds, metal, a face for the pilgrim); and a **Blasphemous tier** subject:
+  `examples/artist/friar.char`, a 64-px bell-warden friar swinging a great bronze bell on a chain,
+  20 frames, long anticipation, hit-stop, dust/spark/ring effects, and a kneeling idle.
 
 ### M12: palettes (the Final Fantasy Tactics and Dead Cells approach)
 
