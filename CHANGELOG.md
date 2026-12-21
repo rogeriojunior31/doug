@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - Normal maps per frame, worked out from the finished frame (silhouette and material domes):
   `doug sprite --normals`, and `doug export --format aseprite --normals` writes `OUT_n.png`.
+- `doug export --format aseprite --split-fx`: the body in `OUT.png`, smears, effects and
+  afterimages alone in `OUT_fx.png`, frame for frame.
 - Light preview: `doug sprite --light day|dusk|night|all` relights a drawing or a clip in four
   bands; glints and sparks stay unlit.
 

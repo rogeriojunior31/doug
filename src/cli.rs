@@ -425,12 +425,14 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut fit_top: Option<i32> = None;
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut normals = false;
+    let mut split = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
         let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
         match a {
             "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--split-fx" => split = true,
             "--format" => { format = val(i)?; i += 1; }
             "--clips" => { only = Some(val(i)?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()); i += 1; }
             "--normals" => normals = true,
@@ -442,7 +444,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx]".to_string());
     }
     // `--palette all`: one export per colourway, OUT.NAME.json beside OUT.json.
     if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
@@ -454,25 +456,47 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         let stem = out.strip_suffix(".json").unwrap_or(&out).to_string();
         for (name, _) in &plain.palettes {
             let s = crate::sprite::format::parse_in(&text, &load, &sets, Some(name)).map_err(|e| format!("{}: {}", file, e))?;
-            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals)?;
+            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals, split)?;
         }
         return Ok(());
     }
     let s = read_sprite_with(&file, &sets)?;
-    export_one(&s, &file, &out, &format, only, fit_top, normals)
+    export_one(&s, &file, &out, &format, only, fit_top, normals, split)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool) -> Result<(), String> {
     let s = s.clone();
     let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
     if names.is_empty() {
         return Err(format!("{}: no clips to export", file));
     }
+    if split && format != "aseprite" {
+        return Err("--split-fx goes with --format aseprite".to_string());
+    }
     let mut clips = Vec::new();
+    // With --split-fx: the body without smears, effects and afterimages, and beside it the
+    // effects alone (the pixels the full frame has over the body), frame for frame.
+    let mut fx = Vec::new();
     for n in &names {
-        let frames = crate::sprite::anim::render_clip(&s, n)?;
+        let mut frames = crate::sprite::anim::render_clip(&s, n)?;
         let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+        if split {
+            let bare = crate::sprite::anim::render_clip_bare(&s, n)?;
+            if bare.len() != frames.len() {
+                return Err(format!("{}: clip {}: --split-fx: the body has {} frames, the full clip {}", file, n, bare.len(), frames.len()));
+            }
+            let only: Vec<(f64, crate::sprite::Frame)> = frames
+                .iter()
+                .zip(&bare)
+                .map(|((ms, f), (_, b))| {
+                    let px = f.px.iter().zip(&b.px).map(|(a, b)| if a != b { *a } else { None }).collect();
+                    (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
+                })
+                .collect();
+            fx.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only });
+            frames = bare;
+        }
         clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames });
     }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
@@ -495,6 +519,17 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
     write(&png, crate::io::png(w, h, &px))?;
+    if split {
+        if fit_top.is_some() {
+            for c in fx.iter_mut() {
+                for (_, f) in c.frames.iter_mut() {
+                    crate::adapt::appsheet::fit_loose(f, c.origin.1 + fit_top.unwrap_or(0));
+                }
+            }
+        }
+        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &fx, &image, VERSION);
+        write(&format!("{}_fx.png", base), crate::io::png(w, h, &px))?;
+    }
     // The normal map sheet, frame for frame in the same places (OUT_n.png).
     if normals {
         let cx = crate::sprite::lint::Ctx::of(&s);

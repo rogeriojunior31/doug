@@ -257,8 +257,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ### M13: effects and light (Dead Cells, Katana ZERO, Sea of Stars, Kingdom)
 
-- [ ] **An effects layer** in clips: slash arcs, impact flashes, sparks, dust, with their own
-  timing and palette, exported as a separate sheet as well.
+- [x] **An effects layer**, exported apart: `doug export --format aseprite --split-fx` writes the
+  body (no smears, effects or afterimages) to `OUT.png` and the effects alone to `OUT_fx.png`,
+  frame for frame. Not yet: effects with their own timing and palette.
 - [x] **Normal maps per frame** (`src/sprite/light.rs`): a height from the distance to the
   silhouette's edge plus a smaller one from the distance to another material, its slope the
   normal; worked out from every finished frame (turned weapons and smears included). `--normals`
