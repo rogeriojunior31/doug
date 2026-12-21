@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `pass rim side= steps= depth= ramps=`: a rim of light on one side of the silhouette, lit only
   in runs of two or more. The castellan, the hunter and the pilgrim take `side=right steps=2`, a
   back light that sets them off a dark ground (`out/v2/m11/rim_before_after.png`).
+- `castellan.char`: the plate ramp spreads wider (0.8), so polished plate has a bright specular
+  against near-black shadow, as metal does (`out/v2/m11/castellan_metal_before_after.png`).
 
 ### Added (milestone 10, first part)
 

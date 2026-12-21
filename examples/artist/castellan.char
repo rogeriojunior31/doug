@@ -6,7 +6,7 @@ sprite castellan 54x74
 ink #120d16
 pass rim side=right steps=2
 pass outline mode=selective soften=0.0 tones=1
-ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.68
+ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.8
 ramp crimson gen=#6a2230 steps=7 hue=26 sat=0.4 spread=0.5
 ramp gold gen=#a88438 steps=6 hue=18 sat=0.45 spread=0.5
 ramp wood gen=#5e4232 steps=5 hue=16 spread=0.36

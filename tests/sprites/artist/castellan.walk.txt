@@ -1,9 +1,9 @@
 clip walk frames=8
 frame 0 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #100108
 color f #261814
@@ -12,16 +12,16 @@ color h #985950
 color i #a6796a
 color j #442b20
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #310018
 color r #d2b477
 color s #b6944a
 color t #7d551a
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
@@ -122,9 +122,9 @@ rows
 end
 frame 1 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #261814
 color f #745d4b
@@ -133,16 +133,16 @@ color h #442b20
 color i #985950
 color j #a6796a
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #d2b477
 color r #b6944a
 color s #7d551a
 color t #310018
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
@@ -243,25 +243,25 @@ rows
 end
 frame 2 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #261814
 color f #745d4b
 color g #442b20
-color h #6a6c7c
-color i #cec2c9
+color h #6d6e7e
+color i #e2d6dd
 color j #100108
 color k #985950
-color l #323845
+color l #2c323e
 color m #6a2230
 color n #5b3b19
-color o #4b5260
+color o #49505e
 color p #d2b477
 color q #b6944a
 color r #7d551a
-color s #1b202b
+color s #111620
 color t #310018
 color u #0a0a0e
 color v #1a1927
@@ -363,9 +363,9 @@ rows
 end
 frame 3 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #100108
 color f #261814
@@ -374,16 +374,16 @@ color h #985950
 color i #a6796a
 color j #442b20
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #310018
 color r #d2b477
 color s #b6944a
 color t #7d551a
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
@@ -484,9 +484,9 @@ rows
 end
 frame 4 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #100108
 color f #261814
@@ -495,16 +495,16 @@ color h #985950
 color i #a6796a
 color j #442b20
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #310018
 color r #d2b477
 color s #b6944a
 color t #7d551a
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
@@ -606,9 +606,9 @@ rows
 end
 frame 5 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #261814
 color f #745d4b
@@ -617,16 +617,16 @@ color h #442b20
 color i #985950
 color j #a6796a
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #d2b477
 color r #b6944a
 color s #7d551a
 color t #310018
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
@@ -727,25 +727,25 @@ rows
 end
 frame 6 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #261814
 color f #745d4b
 color g #442b20
-color h #6a6c7c
-color i #cec2c9
+color h #6d6e7e
+color i #e2d6dd
 color j #100108
 color k #985950
-color l #323845
+color l #2c323e
 color m #6a2230
 color n #5b3b19
-color o #4b5260
+color o #49505e
 color p #d2b477
 color q #b6944a
 color r #7d551a
-color s #1b202b
+color s #111620
 color t #310018
 color u #0a0a0e
 color v #1a1927
@@ -848,9 +848,9 @@ rows
 end
 frame 7 ms=110
 size 64x84
-color a #090a0e
-color b #aea4af
-color c #8c8796
+color a #020203
+color b #bbb1bd
+color c #948f9e
 color d #120d16
 color e #100108
 color f #261814
@@ -859,16 +859,16 @@ color h #985950
 color i #a6796a
 color j #442b20
 color k #6a2230
-color l #6a6c7c
-color m #cec2c9
-color n #323845
+color l #6d6e7e
+color m #e2d6dd
+color n #2c323e
 color o #5b3b19
-color p #4b5260
+color p #49505e
 color q #310018
 color r #d2b477
 color s #b6944a
 color t #7d551a
-color u #1b202b
+color u #111620
 color v #0a0a0e
 color w #1a1927
 color x #2e2a3a
