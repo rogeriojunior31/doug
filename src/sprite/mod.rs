@@ -14,6 +14,7 @@ pub mod clean;
 pub mod draw;
 pub mod format;
 pub mod grid;
+pub mod light;
 pub mod lint;
 pub mod motion;
 pub mod ramp;

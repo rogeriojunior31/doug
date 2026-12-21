@@ -64,6 +64,9 @@ doug export examples/vults/knight.char --format app -o knight.json        # an a
 doug export examples/vults/knight.char --format aseprite -o knight.json   # Aseprite JSON + knight.png
 doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --scale 8   # a colourway
 doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
+doug sprite examples/artist/castellan.char --normals -o castellan_n.png      # its normal map
+doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night
+doug export examples/artist/castellan.char --format aseprite --normals -o c.json  # + c_n.png, frame for frame
 doug import knight.json -o knight_sheet.char                             # a sheet as an editable .char
 doug diff a.json b.json                                                  # two sheets, frame by frame
 ```

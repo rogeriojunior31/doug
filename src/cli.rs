@@ -79,6 +79,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut bg: Option<crate::sprite::Rgb> = None;
     let mut scale = 1usize;
     let mut sets: Vec<(String, String)> = Vec::new();
+    let mut normals = false;
+    let mut light: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -86,6 +88,15 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         match a {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--normals" => normals = true,
+            "--light" => {
+                let v = val(i)?;
+                if v != "all" && crate::sprite::light::Light::preset(&v).is_none() {
+                    return Err(format!("--light is day, dusk, night or all, got '{}'", v));
+                }
+                light = Some(v);
+                i += 1;
+            }
             "--grid" => grid = true,
             "--every-clip" => every = true,
             "--bones" => bones = true,
@@ -108,9 +119,32 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     }
     if file.is_empty() || out.is_empty() {
         return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       doug sprite FILE.char --every-clip -o DIR   (pixel text of every clip, DIR/NAME.CLIP.txt, in one run)
-       --bones draws each bone over the drawing or every frame: its line, tip and pivot".to_string());
+       --bones draws each bone over the drawing or every frame: its line, tip and pivot
+       --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip".to_string());
+    }
+    if normals && light.is_some() {
+        return Err("--normals and --light: pick one".to_string());
     }
     let s = read_sprite_with(&file, &sets)?;
+    // A frame as asked: its normal map, relit, or as drawn (`all`: the drawing and the three
+    // lights side by side).
+    let cxl = crate::sprite::lint::Ctx::of(&s);
+    let look = |f: crate::sprite::Frame| -> crate::sprite::Frame {
+        use crate::sprite::light::{normal_map, relight, Light};
+        if normals {
+            return normal_map(&f, &cxl);
+        }
+        match light.as_deref() {
+            None => f,
+            Some("all") => {
+                let mut row = vec![f.clone()];
+                row.extend(Light::NAMES.iter().map(|n| relight(&f, &cxl, &Light::preset(n).unwrap())));
+                let refs: Vec<&crate::sprite::Frame> = row.iter().collect();
+                crate::io::tile(&refs, row.len(), 2, None)
+            }
+            Some(n) => relight(&f, &cxl, &Light::preset(n).unwrap()),
+        }
+    };
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if beside_of.is_some() && clip.is_none() {
         return Err("--beside goes with --clip".to_string());
@@ -139,6 +173,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     }
     if let Some(name) = clip {
         let mut frames = crate::sprite::anim::render_clip_with(&s, &name, bones)?;
+        frames = frames.into_iter().map(|(ms, f)| (ms, look(f))).collect();
         // Another clip to its right on one timeline, to compare two takes of a motion.
         if let Some(other) = beside_of {
             let (f2, c2) = other.rsplit_once(':').filter(|(f, _)| !f.is_empty()).ok_or("--beside is FILE.char:CLIP")?;
@@ -180,7 +215,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         }
         return Ok(());
     }
-    let f = if bones { crate::sprite::anim::render_bones(&s, view.as_deref())? } else { s.render(view.as_deref(), odd)? };
+    let f = look(if bones { crate::sprite::anim::render_bones(&s, view.as_deref())? } else { s.render(view.as_deref(), odd)? });
     let bytes = if out.ends_with(".txt") {
         crate::sprite::format::pixel_text(&f).into_bytes()
     } else {
@@ -389,6 +424,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut only: Option<Vec<String>> = None;
     let mut fit_top: Option<i32> = None;
     let mut sets: Vec<(String, String)> = Vec::new();
+    let mut normals = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -397,6 +433,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--format" => { format = val(i)?; i += 1; }
             "--clips" => { only = Some(val(i)?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()); i += 1; }
+            "--normals" => normals = true,
             "--fit-top" => { fit_top = Some(val(i)?.parse().map_err(|_| "--fit-top needs a whole number (a drawing row)")?); i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
@@ -405,7 +442,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals]".to_string());
     }
     // `--palette all`: one export per colourway, OUT.NAME.json beside OUT.json.
     if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
@@ -417,16 +454,16 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         let stem = out.strip_suffix(".json").unwrap_or(&out).to_string();
         for (name, _) in &plain.palettes {
             let s = crate::sprite::format::parse_in(&text, &load, &sets, Some(name)).map_err(|e| format!("{}: {}", file, e))?;
-            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top)?;
+            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals)?;
         }
         return Ok(());
     }
     let s = read_sprite_with(&file, &sets)?;
-    export_one(&s, &file, &out, &format, only, fit_top)
+    export_one(&s, &file, &out, &format, only, fit_top, normals)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool) -> Result<(), String> {
     let s = s.clone();
     let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
     if names.is_empty() {
@@ -439,6 +476,9 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames });
     }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    if format == "app" && normals {
+        return Err("--normals goes with --format aseprite".to_string());
+    }
     if format == "app" {
         let text = crate::adapt::appsheet::export(&s, &mut clips, fit_top).map_err(|e| format!("{}: {}", file, e))?;
         return write(out, text.into_bytes());
@@ -455,6 +495,17 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
     write(&png, crate::io::png(w, h, &px))?;
+    // The normal map sheet, frame for frame in the same places (OUT_n.png).
+    if normals {
+        let cx = crate::sprite::lint::Ctx::of(&s);
+        for c in clips.iter_mut() {
+            for (_, f) in c.frames.iter_mut() {
+                *f = crate::sprite::light::normal_map(f, &cx);
+            }
+        }
+        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
+        write(&format!("{}_n.png", base), crate::io::png(w, h, &px))?;
+    }
     write(&format!("{}.json", base), text.into_bytes())
 }
 

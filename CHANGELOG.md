@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (light, milestone 13)
+
+- Normal maps per frame, worked out from the finished frame (silhouette and material domes):
+  `doug sprite --normals`, and `doug export --format aseprite --normals` writes `OUT_n.png`.
+- Light preview: `doug sprite --light day|dusk|night|all` relights a drawing or a clip in four
+  bands; glints and sparks stay unlit.
+
 ### Added (palettes, milestone 12)
 
 - `palette NAME RAMP=#c0,... RAMP=gen:#base`: colourways of one drawing, applied as the file is

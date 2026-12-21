@@ -259,10 +259,14 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 - [ ] **An effects layer** in clips: slash arcs, impact flashes, sparks, dust, with their own
   timing and palette, exported as a separate sheet as well.
-- [ ] **Normal maps per frame**, derived from the region grid and its ramps, with hand hints per
-  region; exported beside the sheet for engines with 2D lights.
-- [ ] **Light preview**: direction, colour, rim, day / dusk / night, a global neon pass; held
-  weapons and sheet entries receive the body's lamp and lift-dark.
+- [x] **Normal maps per frame** (`src/sprite/light.rs`): a height from the distance to the
+  silhouette's edge plus a smaller one from the distance to another material, its slope the
+  normal; worked out from every finished frame (turned weapons and smears included). `--normals`
+  on `sprite`, and on `export --format aseprite` as `OUT_n.png` (OpenGL convention, green up).
+  Not yet: hand hints per region.
+- [x] **Light preview**: `--light day|dusk|night|all`, N.L in four bands, glints and sparks left
+  unlit. Not yet: a rim colour, a neon pass, and marking a flat colour as glowing (the Vults
+  knight's eye darkens at night).
 - Acceptance: a **Katana ZERO tier** 36-px courier with an electric baton (dash, one-frame slash
   arc, roll; readable at quarter speed); a **Sea of Stars tier** 40-px monk with a quarterstaff
   (idle turnaround front / side / back first, combat idle, hurt, an attack whose contact frame is

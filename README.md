@@ -74,6 +74,15 @@ palette crimson coat=gen:#5e2228 lining=gen:#2f4a44
 `doug sprite hunter.char --palette crimson` draws it; `doug export --palette all` writes a sheet per
 colourway. Each one is regenerated with the same steps and hue shift, so every tone keeps its place.
 
+## Lit by the engine
+
+<p align="center">
+  <img src="docs/media/light.png" width="620" alt="The castellan as drawn, then relit at day, dusk and night, and its normal map">
+</p>
+
+`doug sprite castellan.char --light all` previews the light; `--normals` gives the normal map that
+engines with 2D lights read, frame for frame in `doug export --normals`.
+
 ## How a character reads
 
 A drawing is a grid of region chars, one per pixel. Materials are ramps, and a rig of bones moves
