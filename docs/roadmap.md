@@ -250,18 +250,19 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ### M11: material, detail and faces (the Blasphemous tier)
 
-- [ ] **Material passes**: metal with sharp specular and a reflected dark band, cloth folds as
+- [x] **Material passes**: metal with sharp specular and a reflected dark band, cloth folds as
   shaped clusters (not stripes), skin, wood grain. (Done: **rim light**, `pass rim`; the pilgrim's
-  folds as shaped clusters; the castellan's plate on a wider ramp for a brighter specular. Not yet:
-  the reflected dark band on metal, wood grain; a top catch light on plate, `side=top
-  ramps=plate`, still speckles the castellan's posed frames.)
+  folds as shaped clusters; the castellan's plate on a wider ramp; the blade's reflected band and
+  `wood_haft`'s grain, task 5. Not yet: a top catch light on plate, `side=top ramps=plate`, still
+  speckles the castellan's posed frames; grain does not survive a 2-px haft's diagonals, so the
+  monk's staff is plain.)
 - [x] **Selective anti-aliasing**: `pass aa`, one intermediate tone from the neighbours' ramps at
   each stair's elbow of the line (no new colour).
-- [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
+- [x] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
   than skin, nose bump for direction, hands 3 px at least; templates for them. (Done: `paint_face`,
-  used by the hunter and the friar; the pilgrim's profile in the hood stays by hand.)
-- [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
-  1x, palette budget.
+  used by the hunter, the friar and the monk; the pilgrim's profile in the hood stays by hand.)
+- [x] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
+  1x (task 7). Not yet: the palette budget per row (M12).
 - Acceptance (done: the castellan and the pilgrim upgraded; `friar.char`): the castellan and the
   pilgrim upgraded (folds, metal, a face for the pilgrim); and a **Blasphemous tier** subject:
   `examples/artist/friar.char`, a 64-px bell-warden friar swinging a great bronze bell on a chain,
@@ -269,8 +270,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ### M12: palettes (the Final Fantasy Tactics and Dead Cells approach)
 
-- [ ] **Palette rows**: a character renders against named rows of 16 colours or fewer, same
-  index layout; team, element or cursed variants are rows, not new art.
+- [x] **Palette rows**: team, element or cursed variants are rows, not new art (task 8: `palette
+  NAME RAMP=...`, `--palette`). Not yet: a row as an indexed table of 16 colours or fewer.
 - [ ] **Gradient maps**: recolour greyscale value art through a ramp (biomes, moods).
 - [ ] Lint: palette budget per row, each ramp's hue shift monotonic, rows keep their layout.
 - Acceptance: a **Final Fantasy Tactics tier** 32-px lantern-warden unit, two facings mirrored to
