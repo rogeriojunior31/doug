@@ -12,6 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   back light that sets them off a dark ground (`out/v2/m11/rim_before_after.png`).
 - `castellan.char`: the plate ramp spreads wider (0.8), so polished plate has a bright specular
   against near-black shadow, as metal does (`out/v2/m11/castellan_metal_before_after.png`).
+- `pilgrim.char`: the attack's recovery is two beats (the body settles, then the staff rises), so
+  the motion check finds no pop; all three artist characters now pass `doug check --motion`.
 
 ### Added (milestone 10, first part)
 

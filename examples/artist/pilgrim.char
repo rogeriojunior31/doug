@@ -239,6 +239,10 @@ frame 200
   pose hips by=3,3
   reach fore to=43,33
   pose staff angle=114
+frame 120 tween=2 ease=in-out
+  pose hips by=1,1
+  reach fore to=40,34
+  pose staff angle=60
 frame 120 tween=4 ease=in-out
   reach fore to=35,34
   pose staff angle=0
