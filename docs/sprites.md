@@ -304,6 +304,15 @@ once at each of N angles (k * 360 / N degrees) and every frame takes an entry, n
 - The entries are flat colours to the style: the body's outline is drawn round them, nothing
   re-shades them.
 
+**Limbs on sheets.** A body part is a sheet bone as well: `bone fore fore pivot=... tip=...
+angles=32 light=key` draws the forearm from 32 entries. A limb's tones are drawn for the light at
+rest, so a limb turned past its axis would carry its lit side away from the light (an arm raised
+overhead lit from below). With `light=key` each entry whose lit side the turn put away from the
+light has its tones mirrored across the bone's axis, so the lit side faces the key (the shade
+pass's lit corner) at every angle. The castellan's `arm` and `fore` use it. An artist fixes an
+entry with an `angle` block, or adds a named pose: `pose BONE NAME angle=DEG at=X,Y ...` with its
+rows joins the sheet and wins near its angle.
+
 `doug sprite FILE.char --angles BONE -o OUT.txt` writes every entry as an `angle` block with its
 fidelity (below); paste one into the `.char` (above or below the clips), edit its pixels, and it
 replaces the generated entry: the artist's fix of one angle. `-o OUT.png` draws the sheet, 8 angles

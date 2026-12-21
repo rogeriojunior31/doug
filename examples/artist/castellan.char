@@ -225,8 +225,8 @@ bone ffoot ffoot pivot=20,63 parent=fshin steady behind
 bone thigh thigh pivot=27,38 parent=hips
 bone shin shin pivot=28,49.6 parent=thigh tip=28,63
 bone foot foot pivot=28,63 parent=shin steady
-bone arm arm pivot=30.5,21.5 parent=chest
-bone fore fore pivot=31.8,31.4 parent=arm tip=36.4,37.4
+bone arm arm pivot=30.5,21.5 parent=chest angles=32 light=key
+bone fore fore pivot=31.8,31.4 parent=arm tip=36.4,37.4 angles=32 light=key
 bone halberd halberd pivot=37,37.5 parent=fore tip=37,0 steady visible=0.5 angles=32
 
 group hem chars=abcde rows=50-62

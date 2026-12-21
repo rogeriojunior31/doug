@@ -40,7 +40,7 @@ What the references share: strong key poses first, in-betweens only next to the 
 Cells); new frames are edits of the previous one (Blasphemous); impact sold by timing and effects.
 Today the body barely moves in an attack and turned limbs carry their light with them.
 
-- [ ] **Pose sheets for body parts**, like the weapons' angle sheets: a limb (arm, forearm, leg)
+- [x] **Pose sheets for body parts** (`angles=N light=key` on a limb bone; drawn `pose` blocks), like the weapons' angle sheets: a limb (arm, forearm, leg)
   gets drawn entries per angle or per named pose, redrawn with its light kept from the key side;
   `pose` and `reach` snap to them. Fixes "an arm raised overhead is lit from below" and the
   speckle on small turns; makes 1-pixel arms read at an angle.

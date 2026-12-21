@@ -16,6 +16,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- The castellan's arm and forearm are sheet bones with `light=key`: raised, they stay lit from
+  above (`out/v2/m10/arm_light_before_after.png`).
+
 - `examples/artist/castellan.char` `attack`: the body leads: he leans back in the wind-up, lunges
   about 5 px into the chop with a hit-stop and dust, and his cloak is a bone hung from his shoulders
   that swings its hem back on the lunge, so it stays on him and in view.
