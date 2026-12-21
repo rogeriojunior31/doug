@@ -17,7 +17,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug sprite FILE --every-clip -o DIR`: every clip as pixel text in one run; `regress.sh`
   compares the 1110 Vults clips from 30 runs instead of 1110.
 
+### Fixed
+
+- A region char defined twice in one file is now an error (a file that `extends` another may still
+  redefine its parent's). The hunter's and the pilgrim's smear colour had reused a char of their
+  own drawing, so a forearm tone (hunter) and a hand tone (pilgrim) were drawn pale steel and pale
+  wood; both now use their own char.
+
 ### Changed
+
+- `pilgrim.char`: the robe's folds are shaped clusters (a lit ridge, its trough on the side away
+  from the light, narrow under the belt and widening and leaning out toward the hem, the hem
+  dipping under each), not vertical stripes.
+- `hunter.char`: a smaller head; the sleeve's back edge darkest so the arm reads apart from the
+  coat; the legs on angle sheets (a live-turned leg speckled in the dash).
 
 - The castellan's arm and forearm are sheet bones with `light=key`: raised, they stay lit from
   above (`out/v2/m10/arm_light_before_after.png`).

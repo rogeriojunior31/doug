@@ -294,6 +294,9 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
     let mut block: Option<Block> = None;
     let mut rows: Vec<String> = Vec::new();
     let mut clip: Option<Clip> = None;
+    // Region chars this file defines: one char named twice in one file is a mistake (the second
+    // silently recolours the first); a file that `extends` another may redefine its parent's.
+    let mut here: std::collections::HashSet<char> = std::collections::HashSet::new();
     for (n, raw) in text.lines().enumerate() {
         // In a drawing block `#` is a region char: only a line starting with `# ` is a comment.
         let line = if block.is_some() {
@@ -406,6 +409,9 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
             }
             "region" => {
                 let ch = one_char(arg(1)?).map_err(err)?;
+                if !here.insert(ch) {
+                    return Err(err(format!("region '{}' is defined twice in this file", ch)));
+                }
                 let what = arg(2)?;
                 let r = if what.starts_with('#') {
                     Region::Flat(colour(what).map_err(err)?)

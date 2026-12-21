@@ -79,7 +79,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
-| `region C #rrggbb` | One flat colour |
+| `region C #rrggbb` | One flat colour. A char is defined once per file (twice is an error; a file that `extends` another may redefine its parent's) |
 | `region "#" ...` | Quote a char a line would read as a comment or a quote |
 | `mark X0,Y0 X1,Y1 C` | A seam: a 4-connected stroke of `C`, only over ink, main drawing only |
 | `glint X,Y [on=CHARS]` | Two bright pixels from (X, Y) rightwards, optionally only over some chars |
@@ -757,7 +757,8 @@ art: two about 64 pixels tall from milestone 9 (dark, baroque, devotional fantas
   body sinking into the knees, a held follow-through, four frames of recovery), `walk` (8 frames;
   five on the ground and three in the air per foot, body rise by `shift`, the halberd swaying a frame
   behind the arm).
-- `pilgrim.char`: a figure in a heavy hooded robe with deep folds, a rope belt with hanging cords, a
+- `pilgrim.char`: a figure in a heavy hooded robe with deep folds (shaped clusters: a lit ridge and
+  its trough, widening and leaning out toward the hem), a rope belt with hanging cords, a
   lantern at the hip, a long staff. Clips: `idle` (a breath, the hand sliding on the planted staff,
   the lantern swinging), `attack` (13 frames, an overhead blow with the staff, the lantern swinging
   out behind and settling).
