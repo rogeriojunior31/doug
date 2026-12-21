@@ -218,7 +218,7 @@ night; `regress.sh` passes.
 
 ## Milestones, in order
 
-### M10: animate like an animator (key poses, then in-betweens)
+### M10: animate like an animator (key poses, then in-betweens), done
 
 What the references share: strong key poses first, in-betweens only next to the keys (Dead
 Cells); new frames are edits of the previous one (Blasphemous); impact sold by timing and effects.
@@ -232,7 +232,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
   as named frame kinds with default timing (strike about 33 / 67 / 167 ms; smear about 100 ms).
 - [x] **`hitstop=MS`** on a contact frame, and **`afterimage`** (earlier frames as fading copies)
   as an alternative to `smear`.
-- [ ] **Ease next to the keys** as the default in-between spacing; `ease=spline tension=`.
+- [x] **Ease next to the keys** as the default in-between spacing (`in-out` for a key with no
+  `ease=` or kind); `ease=spline tension=`.
 - [x] **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
   80 to 120 ms lag), following bones and turns (bone spring followers swing their angle about their
   pinned pivot; group spring followers track their attachment point through bone turns and `turn`).
@@ -242,7 +243,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **`doug check --motion`** (a report; not yet a gate): no-pop (trunk box width change 4 px, height 3 px at most per
   step, eye jump 4 px, a prop appearing 5 px), idle never still more than about 333 ms, cadence
   (no alternating holds of n and n+1 frames, n up to 5), loops close to the byte.
-- [ ] Two-bone IK gets joint limits; `reach ... to=BONE` eases; tweens ease items.
+- [x] Two-bone IK gets joint limits (`limit=A0,A1` on a bone); `reach ... to=BONE` eases; tweens
+  ease items (points, radii, angles of the same kind of item in the key before).
 - Acceptance (done: `castellan.char` attack, `hunter.char`): the castellan's attack redone with the body leading (hips, shoulders, then the
   halberd), a hit-stop and dust; and a **Symphony of the Night tier** subject: a 48-px scholar
   hunter in a long split coat with a rapier, a dash with afterimages and a thrust with a held

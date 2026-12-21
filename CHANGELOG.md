@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed (animation, milestone 10)
+
+- A key with no `ease=` and no kind now spaces its in-betweens `in-out` (bunched next to the keys)
+  instead of evenly; `ease=linear` gives the old spacing. `limit=A0,A1` on a bone is documented.
+
 ### Added (palettes, milestone 12)
 
 - The lantern warden (`examples/artist/warden.char`, painted by `tools/artist/warden.py`): a
