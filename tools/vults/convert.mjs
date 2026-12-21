@@ -1,11 +1,15 @@
-// Usage: node tools/vults/convert.mjs examples/vults tests/sprites/vults   (needs the Vults checkout beside Doug)
+// Usage: node tools/vults/convert.mjs examples/vults tests/sprites/vults   (needs the Vults checkout: ../Vults beside
+// Doug, or the folder named by VULTS_DIR)
 // Reads the Vults warriors app sources (read only, never written) and writes, for each warrior, a Doug .char file and
 // the expected pixel text of its base drawing (and of its views), plus every clip the app plays (clipSetOf) as Doug
 // clips and the expected pixel text of each clip's frames, rendered by the app over the whole canvas (as export.mjs
 // renders them before it crops; the island's marks, `fx`, are left out as export.mjs leaves them out).
 // A frame using something the conversion does not know is listed at the end, not guessed.
-import { load, LOOP, CLIPS, EXTRA } from "file:///C:/Users/roger/Projects/MyProjects/Vults/design/mascots/warriors/v3/load.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const VULTS = resolve(process.env.VULTS_DIR || "../Vults");
+const { load, LOOP, CLIPS, EXTRA } = await import(pathToFileURL(`${VULTS}/design/mascots/warriors/v3/load.mjs`).href);
 // The app's frame field for the upper body rising a few rows, read by its key.
 const RISE = String.fromCharCode(98, 111, 98);
 const outDir = process.argv[2], expDir = process.argv[3];

@@ -17,7 +17,8 @@ On Windows, run `regress.sh` in Git Bash.
    text in `tests/sprites/vults/`, and every clip (1110 clips, 8903 frames) exactly the text in
    `tests/sprites/vults/clips/`. Those expected frames come from the original app
    (`node tools/vults/convert.mjs examples/vults tests/sprites/vults`, which also rewrites the
-   `.char` files); they are never re-recorded from Doug's own output.
+   `.char` files; it reads the Vults checkout at `../Vults`, or the folder in `VULTS_DIR`); they
+   are never re-recorded from Doug's own output.
 3. **Motion:** the clips remade with milestone-4 and milestone-8 motion
    (`examples/vults/knight_motion.char`, `idle`, `slash` and `run`) give exactly the text in
    `tests/sprites/motion/`. These are recorded from Doug itself (there is no outside reference for
