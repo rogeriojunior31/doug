@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Documentation
+
+- `docs/references.md`: seven reference games (Symphony of the Night, Blasphemous 1 and 2, Dead
+  Cells, Katana ZERO, Final Fantasy Tactics, the Kingdom series, Sea of Stars) with sourced facts.
+- `docs/roadmap.md` reordered: M10 to M15, each with an original acceptance subject at one
+  reference game's quality tier.
+
 ### Fixed
 
 - `knight_motion.char` `slash`: the swing ran backwards (wind-up in front, cut toward his back);

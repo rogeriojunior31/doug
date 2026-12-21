@@ -1,89 +1,140 @@
 # Roadmap
 
+Doug's goal: pixel art and animation that are fast to make, beautiful, and faithful to the drawing,
+at the level of hand-made commercial work. The bar is set by seven reference games (sources and
+numbers in [references.md](references.md)): Castlevania: Symphony of the Night, Blasphemous 1 and
+2, Dead Cells, Katana ZERO, Final Fantasy Tactics, the Kingdom series and Sea of Stars. They are a
+quality and technique bar only: every design, palette and name in Doug is original.
+
+Each milestone ends with an **acceptance subject**: an original character made with the new
+features, at one reference game's quality tier, that passes `doug lint` and `doug check` and is
+judged by eye beside the earlier work.
+
 ## Done
 
+Engine v2 ([engine-v2.md](engine-v2.md)): a general 2D pixel-art engine; styles and character
+templates are data files.
 
-- [ ] **Engine v2** ([engine-v2.md](engine-v2.md)): a general 2D pixel-art engine; styles and
-  character templates are data files.
-  - [x] Milestone 1: region grids, ramps, style passes, `.char`/`.style`, `doug sprite`, pixel
-    text. 30 reference warriors, 112 drawings and views, pixel-identical.
-  - [x] Milestone 2: one style file for all of them, plus a second style (`flat.style`).
-  - [x] Milestone 3: clips, rig operations and drawn items; `doug sprite --clip` writes pixel
-    text, a PNG sheet and a GIF. All 1110 clips (8903 frames) of the 30 warriors pixel-identical.
-  - [x] Milestone 4: better motion. `turn` (RotSprite-style rotation on the region grid, with
-    `behind` and `smear=`), keyframes (`frame MS tween=N ease=E`), `follow` (secondary motion with
-    lag and drag), clip `room`, `--beside`. The knight's idle, an attack and his run remade in
-    `examples/vults/knight_motion.char`, all with his own sword.
-  - [x] Milestone 5: templates. `slot`, `${...}`, `extends`, `clear`, `.parts` libraries, `place`
-    with roles, `doug new`; a part library cut from the warriors, the `humanoid.char` template
-    (default slots: the knight, pixel-identical) and three new warriors made from it.
-  - [x] Milestone 6: adapters. `doug export --format app|aseprite`, `doug import`, `doug diff`;
-    all 30 app sheets round-trip byte for byte, and the converted warriors export to the app's
-    sheets (1080 clips, 7231 frames).
-  - [x] Milestone 7: agent skill. `skills/doug-sprites/` (steps with completion criteria,
-    pitfalls, reference files, a starter character and a recipe example), checked by
-    `tools/doug/skill_check.sh` from `regress.sh`; `doug sprite --grid`; literal row tokens.
-  - [x] Milestone 8: bones (`bone`, `pose`, `reach` with two-bone IK, `steady`, `visible=`),
-    cleanEdge rotation as the default (`method=rotsprite` kept), `doug sprite --bones`,
-    `doug check`; `examples/rig/rigman.char`; the knight's `slash` with both hands on his sword.
-  - [ ] Milestone 9: artist quality.
-    - [x] `doug lint`: orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps,
-      flat, tones, colours; boil, pop, still, wrap in clips; ramps in Oklab. Levels from the 112
-      reference drawings.
-    - [x] Angle sheets (`angles=N`, `angle` blocks, `held`, `--angles`), fidelity in `doug check`,
-      `pass clean`; the knight's slash and run use his sword's sheet.
-    - [x] Generated ramps (`gen=`, `from=`), `outline tones=1`, `follow ... to=BONE`; the artist
-      examples (castellan, pilgrim) gated by lint and check in `regress.sh`.
-  - [ ] The artist examples' limbs are hand-toned clusters turned live: their light turns with
-    them (an arm raised overhead is lit from below), and a turn of a few degrees moves cluster
-    edges (lint's speckle and banding warn on attack frames). An artist redraws the key poses; Doug
-    has no per-pose redraw of a body part yet (only of held items, as angle sheets).
-  - [ ] Faces at 24 to 32 px (pixelcore: eye 1x2 a little below the middle, hair two steps darker
-    than skin, nose bump, hands 3 px at least) are not checked; the artist examples hide their
-    faces (helm, hood).
-  - [ ] Spring followers (`follow ... f= z=`, pixelcore's f 1.2 Hz, z 0.25, one overshoot, 80 to
-    120 ms lag) are not built: followers lag whole frames with `drag`.
-  - [ ] Lint does not yet check pixelcore's head size (7x7 at least), a figure's contrast with the
-    background, the black-fill silhouette at 1x, an eye's jump between frames or a prop appearing;
-    nor animation cadence (alternating holds of n and n+1 frames).
-  - [ ] Angle sheets redraw straight items drawn along a pixel axis; a weapon drawn at a slant,
-    or curved (an axe head, a scythe), is turned with cleanEdge and wants approved `angle` blocks.
-    `turn` operations and `piece` items (the converted warriors) do not use sheets.
-  - [ ] Sheet entries are flat colours: the body's lamp and `lift-dark` do not reach them, and the
-    selective outline is plain ink round them.
-  - [ ] Bones turn whole cells: 1-pixel limbs (the knight's arms) read as thin lines at an angle;
-    a per-angle redrawn part (or a sub-pixel pass) would help.
-  - [ ] IK is two bones; no constraint on joint angles (an elbow can bend backwards if `bend=`
-    is wrong); `reach ... to=BONE` is not eased itself.
-  - [ ] `follow` does not follow bones (it follows `move`s and the shift).
-  - [ ] The skill was followed by the agent that wrote it, not by a fresh agent; a run by another
-    agent from the skill alone would show what it leaves out.
-  - [ ] No live preview (`doug watch`): each change is a render and a look at the PNG.
-  - [ ] App sheet export does not make the app's `takeoff`/`land`, `small` sheet or `bird`; an
-    imported sheet carries them unchanged, stale once its frames are edited.
-  - [ ] `doug import` gives flat pictures per frame; recovering regions, a drawing and a rig from a
-    sheet (so a style can shade it and clips can move parts) is not done. Doug does not read
-    Aseprite files.
-  - [ ] The part library has one body; more builds (a brute 40x48, a slim robe) would make new
-    warriors less alike. Parts do not scale with the `size` slot.
-  - [ ] Heads cut from other warriors are anchored by eye at the back of the neck; a neck or collar
-    part per head would make the joins cleaner.
-  - [ ] Turned `piece` items are still nearest-pixel (as the app draws them); a `smooth` flag using
-    the grid rotation on colours would clean the converted clips' swords without changing the
-    default.
-  - [ ] Followers lag by frames, not milliseconds, and do not follow turns; tweens do not ease
-    items (`line` arms, `piece` angles).
-  - [ ] The converted `fly` clips carry the app's bird as dots (most of each `.char`'s size); a
-    rig for it would make them small and editable.
+- [x] M1: region grids, ramps, style passes, `.char`/`.style`, `doug sprite`, pixel text. 30
+  reference warriors, 112 drawings and views, pixel-identical to the app.
+- [x] M2: one style file for all of them, plus a second style (`flat.style`).
+- [x] M3: clips, rig operations and drawn items; pixel text, PNG sheet and GIF. All 1110 clips
+  (8903 frames) pixel-identical.
+- [x] M4: `turn` (pixel-art rotation with `behind` and `smear=`), keyframes, `follow`, `room`,
+  `--beside`; the knight's idle, slash and run in `examples/vults/knight_motion.char`.
+- [x] M5: templates: `slot`, `${...}`, `extends`, `clear`, `.parts` libraries, `place`, `doug new`.
+- [x] M6: adapters: `doug export --format app|aseprite`, `doug import`, `doug diff`.
+- [x] M7: the agent skill `skills/doug-sprites/`, checked by `tools/doug/skill_check.sh`.
+- [x] M8: bones with FK and two-bone IK (`bone`, `pose`, `reach`, `steady`, `visible=`),
+  cleanEdge rotation by default, `--bones`, `doug check`; `examples/rig/rigman.char`.
+- [x] M9: artist quality. `doug lint` (levels from the 112 reference drawings); angle sheets for
+  held weapons (redrawn per angle, never turned live) with fidelity in `doug check`; `pass clean`;
+  generated Oklab ramps (`gen=`, `from=`); the castellan and the pilgrim (about 64 px) in
+  `examples/artist/`, gated in `regress.sh`.
 
-## Next
+## Next, in order
 
-- [ ] **3D front end:** a model posed and turned in 3D, written as a region grid (one char per
-  material) and finished by the same style passes; 4 or 8 directions in one sheet.
-- [ ] Batch rendering (all clips of a file in one call), so `regress.sh` runs faster.
+### M10: animate like an animator (key poses, then in-betweens)
+
+What the references share: strong key poses first, in-betweens only next to the keys (Dead
+Cells); new frames are edits of the previous one (Blasphemous); impact sold by timing and effects.
+Today the body barely moves in an attack and turned limbs carry their light with them.
+
+- [ ] **Pose sheets for body parts**, like the weapons' angle sheets: a limb (arm, forearm, leg)
+  gets drawn entries per angle or per named pose, redrawn with its light kept from the key side;
+  `pose` and `reach` snap to them. Fixes "an arm raised overhead is lit from below" and the
+  speckle on small turns; makes 1-pixel arms read at an angle.
+- [ ] **Key-pose presets**: `anticipation`, `hold`, `contact`, `recovery`, `squash`, `stretch`
+  as named frame kinds with default timing (strike about 33 / 67 / 167 ms; smear about 100 ms).
+- [ ] **`hitstop=MS`** on a contact frame, and **`afterimage`** (earlier frames as fading copies)
+  as an alternative to `smear`.
+- [ ] **Ease next to the keys** as the default in-between spacing; `ease=spline tension=`.
+- [ ] **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
+  80 to 120 ms lag), following bones and turns. Replaces frame lag; fixes tearing on hops.
+- [ ] **Frames edited from the previous frame**: a `frame ... from=previous` that changes only the
+  named parts, so clusters stay put (no boil).
+- [ ] **`doug check --motion`**: no-pop (trunk box width change 4 px, height 3 px at most per
+  step, eye jump 4 px, a prop appearing 5 px), idle never still more than about 333 ms, cadence
+  (no alternating holds of n and n+1 frames, n up to 5), loops close to the byte.
+- [ ] Two-bone IK gets joint limits; `reach ... to=BONE` eases; tweens ease items.
+- Acceptance: the castellan's attack redone with the body leading (hips, shoulders, then the
+  halberd), a hit-stop and dust; and a **Symphony of the Night tier** subject: a 48-px scholar
+  hunter in a long split coat with a rapier, a dash with afterimages and a thrust with a held
+  contact frame.
+
+### M11: material, detail and faces (the Blasphemous tier)
+
+- [ ] **Material passes**: metal with sharp specular and a reflected dark band, cloth folds as
+  shaped clusters (not stripes), skin, wood grain; **rim light** on the side away from the key.
+- [ ] **Selective anti-aliasing** on chosen curves only (one intermediate tone, inside the shape,
+  never on the outline's outer side).
+- [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
+  than skin, nose bump for direction, hands 3 px at least; templates for them.
+- [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
+  1x, palette budget.
+- Acceptance: the castellan and the pilgrim upgraded (folds, metal, a face for the pilgrim); a
+  **Blasphemous tier** subject: a 64-px bell-warden friar swinging a great bronze bell on a
+  chain, about 20 frames, long anticipation, hit-stop, a dust and spark effect layer, a kneeling
+  idle.
+
+### M12: palettes (the Final Fantasy Tactics and Dead Cells approach)
+
+- [ ] **Palette rows**: a character renders against named rows of 16 colours or fewer, same
+  index layout; team, element or cursed variants are rows, not new art.
+- [ ] **Gradient maps**: recolour greyscale value art through a ramp (biomes, moods).
+- [ ] Lint: palette budget per row, each ramp's hue shift monotonic, rows keep their layout.
+- Acceptance: a **Final Fantasy Tactics tier** 32-px lantern-warden unit, two facings mirrored to
+  four, four team rows that all stay legible; walk, cast, hit.
+
+### M13: effects and light (Dead Cells, Katana ZERO, Sea of Stars, Kingdom)
+
+- [ ] **An effects layer** in clips: slash arcs, impact flashes, sparks, dust, with their own
+  timing and palette, exported as a separate sheet as well.
+- [ ] **Normal maps per frame**, derived from the region grid and its ramps, with hand hints per
+  region; exported beside the sheet for engines with 2D lights.
+- [ ] **Light preview**: direction, colour, rim, day / dusk / night, a global neon pass; held
+  weapons and sheet entries receive the body's lamp and lift-dark.
+- Acceptance: a **Katana ZERO tier** 36-px courier with an electric baton (dash, one-frame slash
+  arc, roll; readable at quarter speed); a **Sea of Stars tier** 40-px monk with a quarterstaff
+  (idle turnaround front / side / back first, combat idle, hurt, an attack whose contact frame is
+  a clear timing cue), relit at day and night.
+
+### M14: scenes and speed of work
+
+- [ ] **`doug watch`**: re-render on save, live preview.
+- [ ] **Batch rendering**: all clips of a file in one call; `regress.sh` much faster.
+- [ ] **Reflection preview** (water mirror with ripple).
+- [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette).
+- Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle
+  and a 6-frame gallop, shown over water with its reflection at day, dusk and night; speck and
+  speckle at zero.
+
+### M15: 3D front end (the Dead Cells tier)
+
+- [ ] A model posed and turned in 3D, rendered at final size with no anti-aliasing into a region
+  grid (one char per material), finished by the same style passes; 4 or 8 directions in one
+  sheet. Pieces may migrate from `doug-legacy`, deliberately.
+- [ ] `boil` and `pop` must pass on every rendered clip; per-frame pixel overrides.
+- Acceptance: a **Dead Cells tier** 50-px hooded alchemist with twin daggers, a fast three-hit
+  combo of key poses eased next to the keys, normal map per frame.
+
+## Open points (not yet assigned)
+
+- [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are
+  turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
+  (the converted warriors) do not use sheets.
+- [ ] The skill was followed by the agent that wrote it, not by a fresh agent.
+- [ ] App sheet export does not make the app's `takeoff`/`land`, `small` sheet or `bird`.
+- [ ] `doug import` gives flat pictures per frame; recovering regions and a rig from a sheet is not
+  done. Doug does not read Aseprite files.
+- [ ] The part library has one body; more builds (a brute 40x48, a slim robe) would make new
+  warriors less alike. Parts do not scale with the `size` slot. Heads cut from other warriors
+  join at the neck by eye.
+- [ ] Turned `piece` items are nearest-pixel (as the app draws them); a `smooth` flag would clean
+  the converted clips' swords without changing the default.
+- [ ] The converted `fly` clips carry the app's bird as dots; a rig for it would make them small.
 
 ## Ideas
 
-- A `dither` style pass (ordered, off by default) and a `hue-shift` ramp generator.
-- Per-material outline colour.
+- A `dither` style pass (ordered, off by default), for seams of 6 px or less only.
 - Quadruped and bird templates.
