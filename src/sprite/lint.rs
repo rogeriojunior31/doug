@@ -660,54 +660,7 @@ pub fn clip(frames: &[(f64, Frame)], looped: bool, idle: bool, cx: &Ctx) -> Vec<
     // shaft, an arm, a thin smear, each with its outline, is gone; the trunk stays) and only the
     // largest piece left kept (a weapon's head cut off from its shaft is dropped), so a weapon or
     // an arm swinging out is not a pop, the body jumping or changing size is.
-    let bbox = |f: &Frame| {
-        let (w, h) = (f.w as i32, f.h as i32);
-        let mut on: Vec<bool> = f.px.iter().map(|p| p.is_some()).collect();
-        for _ in 0..3 {
-            let prev = on.clone();
-            let at = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && prev[(y * w + x) as usize];
-            for y in 0..h {
-                for x in 0..w {
-                    on[(y * w + x) as usize] = at(x, y) && at(x + 1, y) && at(x - 1, y) && at(x, y + 1) && at(x, y - 1);
-                }
-            }
-        }
-        let mut label = vec![usize::MAX; on.len()];
-        let mut sizes: Vec<usize> = Vec::new();
-        for start in 0..on.len() {
-            if !on[start] || label[start] != usize::MAX {
-                continue;
-            }
-            let id = sizes.len();
-            let mut stack = vec![start];
-            label[start] = id;
-            let mut n = 0;
-            while let Some(j) = stack.pop() {
-                n += 1;
-                let (x, y) = (j as i32 % w, j as i32 / w);
-                for (dx, dy) in N4 {
-                    let (nx, ny) = (x + dx, y + dy);
-                    if nx >= 0 && ny >= 0 && nx < w && ny < h {
-                        let k = (ny * w + nx) as usize;
-                        if on[k] && label[k] == usize::MAX {
-                            label[k] = id;
-                            stack.push(k);
-                        }
-                    }
-                }
-            }
-            sizes.push(n);
-        }
-        let big = (0..sizes.len()).max_by_key(|&i| sizes[i]);
-        let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
-        for j in 0..f.px.len() {
-            if on[j] && Some(label[j]) == big {
-                let (x, y) = ((j % f.w) as i32, (j / f.w) as i32);
-                b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
-            }
-        }
-        b
-    };
+    let bbox = trunk;
     let diff = |a: &Frame, b: &Frame| if a.w == b.w && a.h == b.h { (0..a.px.len()).filter(|&j| a.px[j] != b.px[j]).count() } else { a.px.len() };
     let mut pops = Vec::new();
     let steps = if looped { n } else { n.saturating_sub(1) };
@@ -744,6 +697,68 @@ pub fn clip(frames: &[(f64, Frame)], looped: bool, idle: bool, cx: &Ctx) -> Vec<
     }
     out.push(Finding { rule: "wrap", count: 0, value: wrap, cells: Vec::new() });
     out
+}
+
+/// The trunk's box (x0, y0, x1, y1): the frame's pixels eroded three times (a held shaft, an arm,
+/// a thin smear, each with its outline, is gone), the largest piece left; x0 is i32::MAX when
+/// nothing is left.
+pub fn trunk(f: &Frame) -> (i32, i32, i32, i32) {
+    trunk_of(f, None)
+}
+
+/// The trunk's box as [`trunk`], or with `share` the box of every eroded piece at least that
+/// share of the largest (a body the erosion cut at a thin waist or knee stays whole).
+pub fn trunk_of(f: &Frame, share: Option<f64>) -> (i32, i32, i32, i32) {
+    let (w, h) = (f.w as i32, f.h as i32);
+    let mut on: Vec<bool> = f.px.iter().map(|p| p.is_some()).collect();
+    for _ in 0..3 {
+        let prev = on.clone();
+        let at = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && prev[(y * w + x) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                on[(y * w + x) as usize] = at(x, y) && at(x + 1, y) && at(x - 1, y) && at(x, y + 1) && at(x, y - 1);
+            }
+        }
+    }
+    let mut label = vec![usize::MAX; on.len()];
+    let mut sizes: Vec<usize> = Vec::new();
+    for start in 0..on.len() {
+        if !on[start] || label[start] != usize::MAX {
+            continue;
+        }
+        let id = sizes.len();
+        let mut stack = vec![start];
+        label[start] = id;
+        let mut n = 0;
+        while let Some(j) = stack.pop() {
+            n += 1;
+            let (x, y) = (j as i32 % w, j as i32 / w);
+            for (dx, dy) in N4 {
+                let (nx, ny) = (x + dx, y + dy);
+                if nx >= 0 && ny >= 0 && nx < w && ny < h {
+                    let k = (ny * w + nx) as usize;
+                    if on[k] && label[k] == usize::MAX {
+                        label[k] = id;
+                        stack.push(k);
+                    }
+                }
+            }
+        }
+        sizes.push(n);
+    }
+    let big = (0..sizes.len()).max_by_key(|&i| sizes[i]);
+    let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for j in 0..f.px.len() {
+        let keep = match share {
+            None => Some(label[j]) == big,
+            Some(sh) => label[j] != usize::MAX && big.map_or(false, |b| sizes[label[j]] as f64 >= sh * sizes[b] as f64),
+        };
+        if on[j] && keep {
+            let (x, y) = ((j % f.w) as i32, (j / f.w) as i32);
+            b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+        }
+    }
+    b
 }
 
 /// Oklab (L, a, b) of an sRGB colour (Björn Ottosson's matrices).

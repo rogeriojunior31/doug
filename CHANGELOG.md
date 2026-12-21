@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (milestone 10, first part)
+
+- Key-pose kinds for frames (`anticipation`, `hold`, `contact`, `recovery`, `squash`, `stretch`)
+  with default times; `hitstop=MS` and `shake=PX`; `frame ... from=previous`; `afterimage N
+  COLOUR`; `ease=spline tension=T`; spring followers (`follow ... f= z= slack=`).
+- `doug check --motion`: pop, eye, prop, still, cadence and wrap per clip.
+- `doug sprite FILE --every-clip -o DIR`: every clip as pixel text in one run; `regress.sh`
+  compares the 1110 Vults clips from 30 runs instead of 1110.
+
+### Changed
+
+- `examples/artist/castellan.char` `attack`: the body leads: he leans back in the wind-up, lunges
+  about 5 px into the chop with a hit-stop and dust, and his cloak is a bone hung from his shoulders
+  that swings its hem back on the lunge, so it stays on him and in view.
+
 ### Documentation
 
 - `docs/references.md`: seven reference games (Symphony of the Night, Blasphemous 1 and 2, Dead

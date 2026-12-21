@@ -44,16 +44,16 @@ Today the body barely moves in an attack and turned limbs carry their light with
   gets drawn entries per angle or per named pose, redrawn with its light kept from the key side;
   `pose` and `reach` snap to them. Fixes "an arm raised overhead is lit from below" and the
   speckle on small turns; makes 1-pixel arms read at an angle.
-- [ ] **Key-pose presets**: `anticipation`, `hold`, `contact`, `recovery`, `squash`, `stretch`
+- [x] **Key-pose presets**: `anticipation`, `hold`, `contact`, `recovery`, `squash`, `stretch`
   as named frame kinds with default timing (strike about 33 / 67 / 167 ms; smear about 100 ms).
-- [ ] **`hitstop=MS`** on a contact frame, and **`afterimage`** (earlier frames as fading copies)
+- [x] **`hitstop=MS`** on a contact frame, and **`afterimage`** (earlier frames as fading copies)
   as an alternative to `smear`.
 - [ ] **Ease next to the keys** as the default in-between spacing; `ease=spline tension=`.
-- [ ] **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
+- [ ] (springs built: `f= z= slack=`; following bones and turns not yet) **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
   80 to 120 ms lag), following bones and turns. Replaces frame lag; fixes tearing on hops.
-- [ ] **Frames edited from the previous frame**: a `frame ... from=previous` that changes only the
+- [x] **Frames edited from the previous frame**: a `frame ... from=previous` that changes only the
   named parts, so clusters stay put (no boil).
-- [ ] **`doug check --motion`**: no-pop (trunk box width change 4 px, height 3 px at most per
+- [x] **`doug check --motion`** (a report; not yet a gate): no-pop (trunk box width change 4 px, height 3 px at most per
   step, eye jump 4 px, a prop appearing 5 px), idle never still more than about 333 ms, cadence
   (no alternating holds of n and n+1 frames, n up to 5), loops close to the byte.
 - [ ] Two-bone IK gets joint limits; `reach ... to=BONE` eases; tweens ease items.
@@ -102,7 +102,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
 ### M14: scenes and speed of work
 
 - [ ] **`doug watch`**: re-render on save, live preview.
-- [ ] **Batch rendering**: all clips of a file in one call; `regress.sh` much faster.
+- [x] **Batch rendering**: `--every-clip`, used by `regress.sh` for the Vults clips.
 - [ ] **Reflection preview** (water mirror with ripple).
 - [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette).
 - Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle

@@ -52,6 +52,63 @@ pub enum Item {
     Pillar { x0: f64, y0: f64, x1: f64, y1: f64, core: Rgb, edge: Rgb },
 }
 
+impl Item {
+    /// This item eased `e` of the way from `from` (the same kind of item, in the key before) to
+    /// itself: its points, radius and angles; None when `from` is another kind, another picture,
+    /// piece or bone, or has another number of points.
+    pub fn eased(&self, from: &Item, e: f64) -> Option<Item> {
+        let l = |a: f64, b: f64| a + (b - a) * e;
+        let p = |a: (f64, f64), b: (f64, f64)| (l(a.0, b.0), l(a.1, b.1));
+        let mut it = self.clone();
+        match (&mut it, from) {
+            (Item::Dots { pts, .. }, Item::Dots { pts: f, .. }) if f.len() == pts.len() => {
+                for (q, a) in pts.iter_mut().zip(f) {
+                    *q = p(*a, *q);
+                }
+            }
+            (Item::Line { a, b, .. }, Item::Line { a: fa, b: fb, .. }) | (Item::Strip { a, b, .. }, Item::Strip { a: fa, b: fb, .. }) => {
+                *a = p(*fa, *a);
+                *b = p(*fb, *b);
+            }
+            (Item::Pic { name, x, y }, Item::Pic { name: n, x: fx, y: fy }) if name == n => {
+                *x = l(*fx, *x);
+                *y = l(*fy, *y);
+            }
+            (Item::Piece { name, x, y, angle }, Item::Piece { name: n, x: fx, y: fy, angle: fa }) | (Item::Held { bone: name, x, y, angle }, Item::Held { bone: n, x: fx, y: fy, angle: fa }) if name == n => {
+                *x = l(*fx, *x);
+                *y = l(*fy, *y);
+                *angle = l(*fa, *angle);
+            }
+            (Item::Disc { x, y, r, .. }, Item::Disc { x: fx, y: fy, r: fr, .. }) | (Item::Burst { x, y, r, .. }, Item::Burst { x: fx, y: fy, r: fr, .. }) | (Item::Puff { x, y, r, .. }, Item::Puff { x: fx, y: fy, r: fr, .. }) => {
+                *x = l(*fx, *x);
+                *y = l(*fy, *y);
+                *r = l(*fr, *r);
+            }
+            (Item::Arc { x, y, r, from: a0, to: a1, .. }, Item::Arc { x: fx, y: fy, r: fr, from: f0, to: f1, .. }) => {
+                *x = l(*fx, *x);
+                *y = l(*fy, *y);
+                *r = l(*fr, *r);
+                *a0 = l(*f0, *a0);
+                *a1 = l(*f1, *a1);
+            }
+            (Item::Ring { x, y, rx, ry, .. }, Item::Ring { x: fx, y: fy, rx: frx, ry: fry, .. }) => {
+                *x = l(*fx, *x);
+                *y = l(*fy, *y);
+                *rx = l(*frx, *rx);
+                *ry = l(*fry, *ry);
+            }
+            (Item::Pillar { x0, y0, x1, y1, .. }, Item::Pillar { x0: a, y0: b, x1: c, y1: d, .. }) => {
+                *x0 = l(*a, *x0);
+                *y0 = l(*b, *y0);
+                *x1 = l(*c, *x1);
+                *y1 = l(*d, *y1);
+            }
+            _ => return None,
+        }
+        Some(it)
+    }
+}
+
 /// JavaScript's Math.round: the nearest whole number, halves up.
 pub fn js_round(v: f64) -> f64 {
     let f = v.floor();

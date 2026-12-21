@@ -1,4 +1,4 @@
-# The Castellan: an original character for Doug's artist examples (milestone 9). Ornate plate
+# The Castellan: an original character for Doug's artist examples (milestones 9 and 10). Ornate plate
 # armour, a crimson tabard with the gold lozenge of his order, a cloak and a plume, a halberd. Every
 # pixel's tone is placed (one region char per part, material and tone), not shaded by the style;
 # the style only draws the selective outline. Ramps are generated in Oklab with hue shifts.
@@ -208,12 +208,16 @@ rows
 end
 
 # The rig. Pivots are pixel corners; a bone is drawn over its parent. The hips carry the torso and
-# the head; the legs hang from them and IK keeps the feet on the floor. The halberd is a child of
-# the near forearm, `steady` (its angle is written as it shows: 0 up as drawn, 90 forward, 180
-# down, -90 back) and drawn from its angle sheet (`angles=32`): redrawn once per angle, never turned live.
-# Tabard, cloak and plume belong to no bone: they follow the hips a frame or two late.
+# the head; the chest (the rows above the belt) is their child, so the shoulders can lead or trail
+# the hips. The legs hang from the hips and IK keeps the feet on the floor. The halberd is a child
+# of the near forearm, `steady` (its angle is written as it shows: 0 up as drawn, 90 forward, 180
+# down, -90 back) and drawn from its angle sheet (`angles=32`, `light=key`: redrawn once per
+# angle with its lit edge kept toward the light, never turned live). Tabard, cloak and plume
+# belong to no bone: they follow the body on springs.
 bone hips chars=uvwxyzABCDEFQRSTUVWXYZ0 pivot=24,33 fill=below
-bone farm farm pivot=17,22 parent=hips behind
+bone chest chars=uvwxyzABCDEFQRSTUVWXYZ0 rows=0-30 pivot=24,31 parent=hips fill=below
+bone cape chars=abcde pivot=21,20 parent=chest behind
+bone farm farm pivot=17,22 parent=chest behind
 bone ffore ffore pivot=16,30 parent=farm tip=19,37 behind
 bone fthigh fthigh pivot=21.5,38 parent=hips behind
 bone fshin fshin pivot=20.4,49.5 parent=fthigh tip=20,63 behind
@@ -221,13 +225,13 @@ bone ffoot ffoot pivot=20,63 parent=fshin steady behind
 bone thigh thigh pivot=27,38 parent=hips
 bone shin shin pivot=28,49.6 parent=thigh tip=28,63
 bone foot foot pivot=28,63 parent=shin steady
-bone arm arm pivot=30.5,21.5 parent=hips
+bone arm arm pivot=30.5,21.5 parent=chest
 bone fore fore pivot=31.8,31.4 parent=arm tip=36.4,37.4
 bone halberd halberd pivot=37,37.5 parent=fore tip=37,0 steady visible=0.5 angles=32
 
 group hem chars=abcde rows=50-62
-# The swing's smear: pale steel, outlined like the body.
-region Z #8c91a2
+# The swing's smear: pale steel, outlined like the body (a char of its own).
+region ŝ #8c91a2
 pass clean
 
 # Idle: a slow breath (the torso rises a pixel and settles), the tabard a frame behind, the cloak
@@ -275,70 +279,62 @@ frame 300
   reach fshin to=20,63
 end
 
-# Attack: an overhead chop. Ready; the wind-up raises the halberd back over the helm and the body
-# leans back (anticipation, held a beat); two smear frames swing it over; the impact drives the
-# head down in front with the body dropping into the knees; a held follow-through; a four-frame
-# recovery to ready. The far hand stays on the shaft (IK onto the halberd's grip). 13 frames.
+# Attack: an overhead chop, the body leading. Ready; the anticipation sinks the hips back and
+# raises the halberd over the helm, held; then the hips drive forward first, the shoulders follow
+# a frame later and the halberd comes over last, two fast frames with a thin smear; the contact
+# drops the body into the knees with a hit-stop (the frame frozen 100 ms, shaken a pixel) and dust
+# where the blade bites; a held follow-through, then an eased recovery to ready. The far hand
+# stays on the shaft (IK onto the halberd's grip); tabard, cloak and plume answer on springs.
 clip attack canvas=112x112 at=14,36 room=14,36,44,2 loop
-follow tabard to=hips lag=1 fill=below behind
-follow cloak to=hips lag=2 fill=below behind
-follow plume to=hips lag=2 behind
+follow tabard to=hips f=2.6 z=0.4 slack=2 fill=below behind
+follow plume to=chest f=2.2 z=0.25 slack=3 behind
 frame 300
   reach fore to=36,36
   pose halberd angle=8
   reach ffore to=halberd
   reach shin to=28,63
   reach fshin to=20,63
-frame 110 tween=2 ease=out
-  pose hips by=-1,0
+frame anticipation tween=2
+  pose hips by=-1,1
+  pose chest by=-1,0
   reach fore to=31,17 bend=-
   pose halberd angle=-58
   reach ffore to=halberd
   reach shin to=28,63
   reach fshin to=20,63
-frame 360
-  pose hips by=-2,1
+frame anticipation 300 from=previous
+  pose cape angle=-3
+  pose hips by=-3,1
+  pose chest by=-3,0
   reach fore to=30,15 bend=-
   pose halberd angle=-68
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 50
-  pose hips by=0,0
+frame stretch 50 from=previous
+  pose cape angle=4
+  pose hips by=1,1
+  pose chest by=0,0
   reach fore to=37,15 bend=+
-  pose halberd angle=24 smear=Z depth=0.25
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 50
-  pose hips by=2,1
-  reach fore to=43,25
-  pose halberd angle=88 smear=Z depth=0.25
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 90
-  pose hips by=3,3
+  pose halberd angle=24 smear=ŝ depth=0.15
+frame stretch 50 from=previous
+  pose cape angle=5
+  pose hips by=3,2
+  pose chest by=3,1
+  reach fore to=41,26
+  pose halberd angle=88 smear=ŝ depth=0.15
+frame contact 90 hitstop=100 shake=1 from=previous
+  pose cape angle=10
+  pose hips by=5,3
+  pose chest by=5,2
   reach fore to=45,34
   pose halberd angle=124
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 300
-  pose hips by=3,4
+  fx puff 63,62 r=3 #6c6672 inner=#9a94a0
+frame hold 300 from=previous
+  pose cape angle=0
+  pose hips by=5,4
+  pose chest by=5,3
   reach fore to=45,35
   pose halberd angle=128
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 200
-  pose hips by=3,3
-  reach fore to=44,34
-  pose halberd angle=124
-  reach ffore to=halberd
-  reach shin to=28,63
-  reach fshin to=20,63
-frame 120 tween=4 ease=in-out
+  fx puff 63,61 r=4 #6c6672 inner=#9a94a0
+frame recovery tween=6 ease=out
   reach fore to=36,36
   pose halberd angle=8
   reach ffore to=halberd
@@ -351,7 +347,8 @@ end
 # pixels, 6% of his height); the whole figure is a pixel lower at contact and a pixel higher on
 # the passing (`shift`, the feet's targets moved against it so they stay on the floor). The far
 # arm hangs behind the cloak; the halberd arm barely moves (a loaded arm) and the halberd sways a
-# frame behind it; the plume trails.
+# frame behind it; cloak, tabard and plume ride on springs (in ms), lagging the bob and swinging
+# past it.
 clip walk canvas=64x84 at=5,5 room=5,5,5,2 loop
 follow plume to=body lag=1 behind
 frame 110

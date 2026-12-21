@@ -38,6 +38,14 @@ pub struct Bone {
     /// An angle sheet of this many angles (0: none): the bone is drawn from it, snapped to the
     /// nearest angle, never turned live (`sheet`).
     pub angles: usize,
+    /// Its sheet's entries keep their lit side toward the light (`light=key`), see `sheet::relight`.
+    pub light: bool,
+    /// The joint's range: the least and most angle relative to its parent IK may give it
+    /// (`limit=A0,A1`, degrees; an elbow or a knee that bends one way only).
+    pub limit: Option<(f64, f64)>,
+    /// Its sheet is made from its cells in this view (`from=VIEW`): a limb drawn whole where the
+    /// main drawing hides part of it (a thigh under a coat).
+    pub view: Option<String>,
 }
 
 /// A bone's pose in one frame.
@@ -157,6 +165,41 @@ fn reach(bones: &[Bone], local: &mut [f64], by: &[(i32, i32)], i: usize, to: (f6
     let q = &bones[p];
     let u0 = (b.pivot.0 - q.pivot.0, b.pivot.1 - q.pivot.1);
     let l1 = u0.0.hypot(u0.1);
+    let solve_side = |local: &mut [f64], side: Option<i8>| two_bone(bones, local, &posed, i, p, to, side);
+    if b.limit.is_none() && q.limit.is_none() {
+        solve_side(local, bend);
+        return;
+    }
+    // Joint limits: the side asked for (or as drawn) if it keeps both joints in range; without a
+    // `bend`, the other side if that one does; else the first, clamped into range.
+    let inside = |l: &[f64]| [(i, b), (p, q)].iter().all(|(k, bb)| bb.limit.map_or(true, |(lo, hi)| (lo - 1e-6..=hi + 1e-6).contains(&l[*k])));
+    let mut first = local.to_vec();
+    solve_side(&mut first, bend);
+    let pick = if inside(&first) || bend.is_some() {
+        first
+    } else {
+        let mut other = local.to_vec();
+        let drawn = { let v0 = (b.tip.0 - b.pivot.0, b.tip.1 - b.pivot.1); if u0.0 * v0.1 - u0.1 * v0.0 < 0.0 { -1 } else { 1 } };
+        solve_side(&mut other, Some(-drawn));
+        if inside(&other) { other } else { first }
+    };
+    local.copy_from_slice(&pick);
+    for (k, bb) in [(p, q), (i, b)] {
+        if let Some((lo, hi)) = bb.limit {
+            local[k] = local[k].clamp(lo, hi);
+        }
+    }
+    let _ = l1;
+}
+
+/// The two-bone solution for `reach`, bending to `bend`'s side (None: as drawn).
+fn two_bone(bones: &[Bone], local: &mut [f64], posed: &[Posed], i: usize, p: usize, to: (f64, f64), bend: Option<i8>) {
+    let b = &bones[i];
+    let v0 = (b.tip.0 - b.pivot.0, b.tip.1 - b.pivot.1);
+    let l2 = v0.0.hypot(v0.1);
+    let q = &bones[p];
+    let u0 = (b.pivot.0 - q.pivot.0, b.pivot.1 - q.pivot.1);
+    let l1 = u0.0.hypot(u0.1);
     let s = posed[p].at;
     // The angle the parent inherits from its own parent (none when it is steady).
     let gw = if q.steady { 0.0 } else { posed[p].world - local[p] };
@@ -196,7 +239,7 @@ mod tests {
     use super::*;
 
     fn bone(name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)) -> Bone {
-        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0 }
+        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None }
     }
 
     /// A straight arm pointing right: shoulder at 0, elbow at 10, wrist at 20, hand tip at 25.
@@ -296,6 +339,22 @@ mod tests {
             let p = solve(&b, &[Ask::Pose { bone: 0, angle: a, by: (0, 0) }, Ask::Reach { bone: 4, to: (0.0, 0.0), onto: Some(2), bend: None }]);
             assert!(close(place(&b, &p, 4, b[4].tip), p[2].at, 1e-6), "{}", a);
         }
+    }
+
+    #[test]
+    fn a_joint_limit_keeps_the_elbow_bending_one_way() {
+        let mut b = arm();
+        // The forearm may only bend clockwise from the upper arm (0 to 150 degrees).
+        b[1].limit = Some((0.0, 150.0));
+        for to in [(12.0, 8.0), (12.0, -8.0), (5.0, 12.0), (15.0, -6.0)] {
+            let p = solve(&b, &[Ask::Reach { bone: 1, to, onto: None, bend: None }]);
+            assert!((0.0 - 1e-6..=150.0 + 1e-6).contains(&p[1].local), "{:?}: {}", to, p[1].local);
+            // Reachable either way: the side in range is taken, so the tip still gets there.
+            assert!(close(place(&b, &p, 1, b[1].tip), to, 1.0), "{:?}", to);
+        }
+        // An asked side out of range is clamped.
+        let p = solve(&b, &[Ask::Reach { bone: 1, to: (12.0, 8.0), onto: None, bend: Some(-1) }]);
+        assert!((0.0 - 1e-6..=150.0 + 1e-6).contains(&p[1].local));
     }
 
     #[test]

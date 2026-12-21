@@ -192,6 +192,12 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
         }
     }
     build_sheets(&mut s)?;
+    // Which sheet entry each frame's sheet bones take (drawn poses among them).
+    let mut clips = std::mem::take(&mut s.clips);
+    for c in clips.iter_mut() {
+        anim::snap(c, &s)?;
+    }
+    s.clips = clips;
     // A picture's char with no key of its own takes the colour of the flat region of that char.
     for p in s.pics.values_mut() {
         for row in &p.rows {
@@ -209,6 +215,11 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
 /// drawing as the style shades them, its approved `angle` blocks put in, and each colour of its
 /// entries given a private region char (a flat region), so frames can draw entries on the grid.
 fn build_sheets(s: &mut Sprite) -> Result<(), String> {
+    for (bone, name, _, _) in &s.pose_blocks {
+        if !s.bones.iter().any(|b| &b.name == bone && b.angles > 0) {
+            return Err(format!("pose {} {}: no bone '{}' with angles= (a drawn pose joins its angle sheet)", bone, name, bone));
+        }
+    }
     for (bone, deg, _) in &s.angle_blocks {
         match s.bones.iter().find(|b| &b.name == bone) {
             Some(b) if b.angles > 0 => {
@@ -223,14 +234,15 @@ fn build_sheets(s: &mut Sprite) -> Result<(), String> {
     if !s.bones.iter().any(|b| b.angles > 0) {
         return Ok(());
     }
-    let g = s.grid(None)?;
-    let look = super::style::apply(s, &g, false);
-    let w = g.w as i32;
     let mut sheets = HashMap::new();
     for (k, b) in s.bones.iter().enumerate() {
         if b.angles == 0 {
             continue;
         }
+        // The item at rest: the bone's cells in the main drawing, or in its view (`from=`).
+        let g = s.grid(b.view.as_deref()).map_err(|e| format!("bone {}: from={}", b.name, e))?;
+        let look = super::style::apply(s, &g, false);
+        let w = g.w as i32;
         let rest: Vec<super::sheet::Px> = (0..g.cells.len())
             .filter_map(|i| {
                 let (x, y, ch) = (i as i32 % w, i as i32 / w, g.cells[i]);
@@ -239,14 +251,25 @@ fn build_sheets(s: &mut Sprite) -> Result<(), String> {
             })
             .collect();
         if rest.is_empty() {
-            return Err(format!("bone {}: angles= needs its cells in the main drawing", b.name));
+            return Err(format!("bone {}: angles= needs its cells in the main drawing (or the view from= names)", b.name));
         }
-        let mut sh = super::sheet::build(&rest, b.pivot, b.tip, b.angles);
+        let light = s.style.passes.iter().any(|p| matches!(p, super::style::Pass::Shade { right: true, .. }));
+        let mut sh = super::sheet::build(&rest, b.pivot, b.tip, b.angles, b.light.then(|| super::sheet::light_dir(light)));
         for (bone, deg, cells) in &s.angle_blocks {
             if bone == &b.name {
                 let i = super::sheet::index(b.angles, *deg);
                 sh.entries[i] = cells.clone();
                 sh.approved[i] = true;
+            }
+        }
+        for (bone, name, deg, cells) in &s.pose_blocks {
+            if bone == &b.name {
+                if sh.names.contains(name) {
+                    return Err(format!("pose {} {}: drawn twice", bone, name));
+                }
+                sh.entries.push(cells.clone());
+                sh.angles.push(*deg);
+                sh.names.push(name.clone());
             }
         }
         sheets.insert(k, sh);
@@ -290,18 +313,22 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     Some(Block::Pic(name, keys)) => {
                         s.pics.insert(name, Pic { keys, rows: std::mem::take(&mut rows) });
                     }
-                    Some(Block::Angle(bone, deg, (x0, y0), keys)) => {
+                    Some(Block::Angle(bone, deg, (x0, y0), keys, name)) => {
                         let mut cells = Vec::new();
+                        let what = if name.is_some() { "pose" } else { "angle" };
                         for (r, row) in std::mem::take(&mut rows).iter().enumerate() {
                             for (c, ch) in row.chars().enumerate() {
                                 if ch == '.' {
                                     continue;
                                 }
-                                let col = keys.get(&ch).ok_or_else(|| err(format!("angle {} {}: char '{}' has no colour (KEY=COLOUR on the angle line)", bone, deg, ch)))?;
+                                let col = keys.get(&ch).ok_or_else(|| err(format!("{} {} {}: char '{}' has no colour (KEY=COLOUR on the {} line)", what, bone, deg, ch, what)))?;
                                 cells.push((x0 + c as i32, y0 + r as i32, *col));
                             }
                         }
-                        s.angle_blocks.push((bone, deg, cells));
+                        match name {
+                            Some(nm) => s.pose_blocks.push((bone, nm, deg, cells)),
+                            None => s.angle_blocks.push((bone, deg, cells)),
+                        }
                     }
                     None => {}
                 }
@@ -457,7 +484,29 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     }
                 }
                 let at = at.ok_or_else(|| err("angle BONE DEG at=X,Y KEY=COLOUR ...: at= is required".to_string()))?;
-                block = Some(Block::Angle(arg(1)?.to_string(), deg, at, keys));
+                block = Some(Block::Angle(arg(1)?.to_string(), deg, at, keys, None));
+            }
+            "pose" => {
+                // pose BONE NAME angle=DEG at=X,Y KEY=COLOUR ...: a drawn pose of a sheet bone.
+                let usage = "pose BONE NAME angle=DEG at=X,Y KEY=COLOUR ... (rows) end";
+                let name = arg(2)?.to_string();
+                if name.contains('=') {
+                    return Err(err(usage.to_string()));
+                }
+                let (mut at, mut deg) = (None, None);
+                let mut keys = HashMap::new();
+                for w in &words[3..] {
+                    let (k, v) = w.split_once('=').ok_or_else(|| err(format!("pose: expected angle=, at= or CHAR=COLOUR, got '{}'", w)))?;
+                    match k {
+                        "at" => at = Some(xy(v).map_err(err)?),
+                        "angle" => deg = Some(num(v).map_err(err)?),
+                        _ => {
+                            keys.insert(one_char(k).map_err(err)?, colour_ref(v, s).map_err(err)?);
+                        }
+                    }
+                }
+                let (Some(at), Some(deg)) = (at, deg) else { return Err(err(format!("{}: angle= and at= are required", usage))) };
+                block = Some(Block::Angle(arg(1)?.to_string(), deg, at, keys, Some(name)));
             }
             "group" => {
                 let (bare, kv) = split_words(&words[2..]);
@@ -525,8 +574,9 @@ enum Block {
     Rows,
     View(String),
     Pic(String, HashMap<char, Rgb>),
-    /// An approved angle of a bone's sheet: bone, degrees, top-left cell, the chars' colours.
-    Angle(String, f64, (i32, i32), HashMap<char, Rgb>),
+    /// An approved angle of a bone's sheet: bone, degrees, top-left cell, the chars' colours; with
+    /// a name, a drawn pose (`pose` block) at that angle.
+    Angle(String, f64, (i32, i32), HashMap<char, Rgb>, Option<String>),
 }
 
 /// A line's words split into bare words and `key=value` settings.
@@ -636,7 +686,31 @@ fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
     let behind = bare.contains(&"behind");
     let steady = bare.contains(&"steady");
     let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind" && *w != "steady").collect();
-    let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible", "angles"]).map_err(|e| format!("bone {}: {}", name, e))?;
+    let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible", "angles", "light", "limit", "from"]).map_err(|e| format!("bone {}: {}", name, e))?;
+    let view = kv.get("from").map(|v| v.to_string());
+    if view.is_some() && !kv.contains_key("angles") {
+        return Err(format!("bone {}: from=VIEW goes with angles=N (its sheet is made from that view)", name));
+    }
+    let light = match kv.get("light").copied() {
+        None | Some("turn") => false,
+        Some("key") => true,
+        Some(v) => return Err(format!("bone {}: light is key (lit side kept toward the light) or turn, got '{}'", name, v)),
+    };
+    if light && !kv.contains_key("angles") {
+        return Err(format!("bone {}: light=key goes with angles=N (it relights the sheet's entries)", name));
+    }
+    let limit = match kv.get("limit") {
+        None => None,
+        Some(v) => {
+            let e = || format!("bone {}: limit is A0,A1 (degrees from its parent, A0 up to A1), got '{}'", name, v);
+            let (a, b) = v.split_once(',').ok_or_else(e)?;
+            let (a, b) = (num(a).map_err(|_| e())?, num(b).map_err(|_| e())?);
+            if a > b {
+                return Err(e());
+            }
+            Some((a, b))
+        }
+    };
     let angles = match kv.get("angles") {
         None => 0,
         Some(v) => v.parse::<usize>().ok().filter(|n| (4..=64).contains(n)).ok_or_else(|| format!("bone {}: angles is a whole number from 4 to 64 (16 or 32), got '{}'", name, v))?,
@@ -686,6 +760,9 @@ fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
         visible,
         method: kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?,
         angles,
+        light,
+        limit,
+        view,
     })
 }
 
@@ -710,24 +787,69 @@ fn smear(what: &str, kv: &HashMap<&str, &str>) -> Result<Option<Smear>, String> 
 fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
     let words: Vec<&str> = line.split_whitespace().collect();
     if words[0] == "frame" {
-        let ms = num(words.get(1).ok_or("frame MS: missing duration")?)?;
-        let (bare, kv) = split_words(&words[2..]);
+        // frame [KIND] [MS] [settings]: a kind gives a default time.
+        let mut i = 1;
+        let kind = words.get(1).and_then(|w| anim::Kind::parse(w));
+        if kind.is_some() {
+            i += 1;
+        }
+        let ms = match words.get(i).filter(|w| !w.contains('=')) {
+            Some(w) => {
+                i += 1;
+                num(w)?
+            }
+            None => kind.map(|k| k.ms()).ok_or("frame MS: missing duration (or a kind: anticipation, hold, contact, recovery, squash, stretch)")?,
+        };
+        let (bare, kv) = split_words(&words[i..]);
         if let Some(b) = bare.first() {
             return Err(format!("frame: unexpected '{}'", b));
         }
-        if let Some(k) = kv.keys().find(|k| !["tween", "ease"].contains(k)) {
-            return Err(format!("frame: unknown setting '{}' (tween, ease)", k));
+        const KNOWN: [&str; 6] = ["tween", "ease", "tension", "hitstop", "shake", "from"];
+        if let Some(k) = kv.keys().find(|k| !KNOWN.contains(k)) {
+            return Err(format!("frame: unknown setting '{}' ({})", k, KNOWN.join(", ")));
         }
         let tween = kv.get("tween").map_or(Ok(1), |v| v.parse::<usize>().ok().filter(|&n| n >= 1).ok_or("tween is a whole number of frames, at least 1"))?;
-        let ease = match kv.get("ease").copied().unwrap_or("linear") {
-            "linear" => Ease::Linear,
-            "in" => Ease::In,
-            "out" => Ease::Out,
-            "in-out" => Ease::InOut,
-            "hold" => Ease::Hold,
-            e => return Err(format!("ease is linear, in, out, in-out or hold, got '{}'", e)),
+        let ease = match kv.get("ease").copied() {
+            None => None,
+            Some("linear") => Some(Ease::Linear),
+            Some("in") => Some(Ease::In),
+            Some("out") => Some(Ease::Out),
+            Some("in-out") => Some(Ease::InOut),
+            Some("hold") => Some(Ease::Hold),
+            Some("spline") => Some(Ease::Spline),
+            Some(e) => return Err(format!("ease is linear, in, out, in-out, hold or spline, got '{}'", e)),
         };
-        c.frames.push(ClipFrame { ms, tween, ease, ..ClipFrame::default() });
+        let tension = match kv.get("tension") {
+            None => 0.0,
+            Some(v) => {
+                if ease != Some(Ease::Spline) {
+                    return Err("frame: tension= goes with ease=spline".to_string());
+                }
+                num(v).ok().filter(|t| (0.0..=1.0).contains(t)).ok_or("frame: tension is from 0 (Catmull-Rom) to 1 (straight)")?
+            }
+        };
+        let hitstop = kv.get("hitstop").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: hitstop is a time in ms"))?;
+        let shake = kv.get("shake").map_or(Ok(0), |v| v.parse::<i32>().map_err(|_| "frame: shake is whole pixels"))?;
+        if kv.contains_key("shake") && hitstop == 0.0 {
+            return Err("frame: shake= goes with hitstop=".to_string());
+        }
+        let mut f = ClipFrame { ms, tween, ease, tension, kind, hitstop, shake, ..ClipFrame::default() };
+        match kv.get("from").copied() {
+            None => {}
+            Some("previous") => {
+                // An edit of the frame before: its operations, shift, view, colours and lamp; the
+                // lines that follow change only what they name.
+                let p = c.frames.last().ok_or("frame from=previous: there is no frame before")?;
+                f.view = p.view.clone();
+                f.ops = p.ops.clone();
+                f.shift = p.shift;
+                f.recolor = p.recolor.clone();
+                f.lamp = p.lamp.clone();
+                f.inherited = f.ops.len();
+            }
+            Some(v) => return Err(format!("frame: from is previous, got '{}'", v)),
+        }
+        c.frames.push(f);
         return Ok(());
     }
     if words[0] == "follow" {
@@ -741,9 +863,27 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if !(0.0..1.0).contains(&drag) {
             return Err("follow: drag is from 0 up to (not including) 1".to_string());
         }
+        let spring = match kv.get("f") {
+            None => {
+                if let Some(k) = ["z", "r", "slack"].iter().find(|k| kv.contains_key(*k)) {
+                    return Err(format!("follow: {}= goes with f= (a spring)", k));
+                }
+                None
+            }
+            Some(f) => {
+                if kv.contains_key("lag") || kv.contains_key("drag") {
+                    return Err("follow: a spring (f=) has no lag= or drag=: it lags in ms by itself".to_string());
+                }
+                let f = num(f).ok().filter(|f| *f > 0.0).ok_or("follow: f is a frequency in Hz, over 0")?;
+                let z = kv.get("z").map_or(Ok(0.5), |v| num(v).ok().filter(|z| *z >= 0.0).ok_or("follow: z is a damping, 0 or more"))?;
+                let r = kv.get("r").map_or(Ok(0.0), |v| num(v))?;
+                Some(anim::Spring { f, z, r })
+            }
+        };
+        let slack = kv.get("slack").map_or(Ok(3.0), |v| num(v).ok().filter(|v| *v >= 0.0).ok_or("follow: slack is pixels, 0 or more"))?;
         let behind = bare.contains(&"behind");
         let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
-        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill"])?, to, lag, drag, fill: fill(kv.get("fill"))?, behind });
+        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill", "f", "z", "r", "slack"])?, to, lag, drag, fill: fill(kv.get("fill"))?, behind, spring, slack });
         return Ok(());
     }
     let f = c.frames.last_mut().ok_or_else(|| format!("'{}' before the clip's first `frame MS`", words[0]))?;
@@ -755,9 +895,9 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             let (dx, dy) = xy(kv.get("by").ok_or("move: by=DX,DY is required")?)?;
             let behind = bare.contains(&"behind");
             let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
-            f.ops.push(Op::Move { sel: sel(&bare, &kv, &["by", "fill"])?, dx, dy, fill: fill(kv.get("fill"))?, behind });
+            put(f, Op::Move { sel: sel(&bare, &kv, &["by", "fill"])?, dx, dy, fill: fill(kv.get("fill"))?, behind });
         }
-        "cut" => f.ops.push(Op::Cut { sel: sel(&bare, &kv, &["fill"])?, fill: fill(kv.get("fill"))? }),
+        "cut" => put(f, Op::Cut { sel: sel(&bare, &kv, &["fill"])?, fill: fill(kv.get("fill"))? }),
         "turn" => {
             let about = fxy(kv.get("about").ok_or("turn: about=X,Y is required")?)?;
             let angle = num(kv.get("angle").ok_or("turn: angle=DEGREES is required")?)?;
@@ -765,7 +905,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             let behind = bare.contains(&"behind");
             let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
             let method = kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?;
-            f.ops.push(Op::Turn { sel: sel(&bare, &kv, &["about", "angle", "fill", "smear", "depth", "method"])?, about, angle, fill: fill(kv.get("fill"))?, smear, behind, method });
+            put(f, Op::Turn { sel: sel(&bare, &kv, &["about", "angle", "fill", "smear", "depth", "method"])?, about, angle, fill: fill(kv.get("fill"))?, smear, behind, method });
         }
         "pose" | "reach" => {
             let what = words[0];
@@ -774,18 +914,22 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             if let Some(b) = bare.iter().skip(1).find(|w| **w != "behind") {
                 return Err(format!("{}: unexpected '{}'", what, b));
             }
-            let allowed: &[&str] = if what == "pose" { &["angle", "by", "smear", "depth"] } else { &["to", "bend", "smear", "depth"] };
+            let allowed: &[&str] = if what == "pose" { &["angle", "by", "smear", "depth", "use"] } else { &["to", "bend", "smear", "depth", "use"] };
             if let Some(k) = kv.keys().find(|k| !allowed.contains(k)) {
                 return Err(format!("{}: unknown setting '{}' (has: {})", what, k, allowed.join(", ")));
             }
             let smear = smear(what, &kv)?;
+            if let Some(u) = kv.get("use") {
+                f.force.retain(|p| p.0 != bone);
+                f.force.push((bone, u.to_string()));
+            }
             if what == "pose" {
-                if !kv.contains_key("angle") && !kv.contains_key("by") && smear.is_none() && !behind {
-                    return Err("pose: angle=DEGREES, by=DX,DY, smear=C or behind is required".to_string());
+                if !kv.contains_key("angle") && !kv.contains_key("by") && smear.is_none() && !behind && !kv.contains_key("use") {
+                    return Err("pose: angle=DEGREES, by=DX,DY, smear=C, use=NAME or behind is required".to_string());
                 }
                 let angle = kv.get("angle").map_or(Ok(0.0), |v| num(v))?;
                 let by = kv.get("by").map_or(Ok((0, 0)), |v| xy(v))?;
-                f.ops.push(Op::Pose { bone, angle, by, smear, behind });
+                put(f, Op::Pose { bone, angle, by, smear, behind });
             } else {
                 let to_v = kv.get("to").ok_or("reach: to=X,Y or to=BONE is required")?;
                 let (to, onto) = match fxy(to_v) {
@@ -798,15 +942,20 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                     Some("-") => Some(-1),
                     Some(b) => return Err(format!("reach: bend is + or -, got '{}'", b)),
                 };
-                f.ops.push(Op::Reach { bone, to, onto, bend, smear, behind });
+                put(f, Op::Reach { bone, to, onto, bend, smear, behind });
             }
         }
         "set" => {
             let to = kv.get("to").ok_or("set: to=CHAR is required")?;
             let to = if *to == "." { super::grid::EMPTY } else { one_char(to)? };
-            f.ops.push(Op::Set { sel: sel(&bare, &kv, &["to"])?, to });
+            put(f, Op::Set { sel: sel(&bare, &kv, &["to"])?, to });
         }
         "shift" => f.shift = xy(arg(1)?)?,
+        "afterimage" => {
+            // afterimage N COLOUR: the N frames before, as fading copies behind this one.
+            let n = arg(1)?.parse::<usize>().ok().filter(|n| (1..=8).contains(n)).ok_or("afterimage N COLOUR: N is 1 to 8 frames")?;
+            f.afterimage = Some(anim::Afterimage { n, c: colour_ref(arg(2)?, s)? });
+        }
         "recolor" => f.recolor.push((one_char(arg(1)?)?, colour_ref(arg(2)?, s)?)),
         "lamp" => {
             if arg(1)? == "none" {
@@ -830,9 +979,27 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 _ => f.fx.push(it),
             }
         }
-        w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, pose, reach, shift, recolor, lamp, dissolve, under, back, over, fx)", w)),
+        w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, pose, reach, shift, afterimage, recolor, lamp, dissolve, under, back, over, fx)", w)),
     }
     Ok(())
+}
+
+/// Adds an operation to a frame; in a frame edited from the one before (`from=previous`), it
+/// replaces the inherited operation on the same part (the same selection, or the same bone's pose
+/// or reach) instead.
+fn put(f: &mut ClipFrame, op: Op) {
+    let bone = |o: &Op| match o {
+        Op::Pose { bone, .. } | Op::Reach { bone, .. } => Some(*bone),
+        _ => None,
+    };
+    let target = |o: &Op| match (o, &op) {
+        (Op::Move { sel: a, .. } | Op::Cut { sel: a, .. } | Op::Set { sel: a, .. } | Op::Turn { sel: a, .. }, Op::Move { sel: b, .. } | Op::Cut { sel: b, .. } | Op::Set { sel: b, .. } | Op::Turn { sel: b, .. }) => a == b,
+        _ => bone(o).is_some() && bone(o) == bone(&op),
+    };
+    match (0..f.inherited.min(f.ops.len())).find(|&j| target(&f.ops[j])) {
+        Some(j) => f.ops[j] = op,
+        None => f.ops.push(op),
+    }
 }
 
 /// A drawn item: its kind, then points `X,Y`, colours (`#rrggbb`, `RAMP:STEP`), names, settings.

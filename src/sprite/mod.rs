@@ -15,6 +15,7 @@ pub mod draw;
 pub mod format;
 pub mod grid;
 pub mod lint;
+pub mod motion;
 pub mod ramp;
 pub mod rotate;
 pub mod sheet;
@@ -104,6 +105,9 @@ pub struct Sprite {
     pub sheets: HashMap<usize, sheet::Sheet>,
     /// Approved `angle` blocks as read: (bone, degrees, cells), applied when the sheets are built.
     pub angle_blocks: Vec<(String, f64, Vec<sheet::Px>)>,
+    /// Drawn poses as read (`pose BONE NAME angle=DEG ...` blocks): (bone, name, degrees, cells),
+    /// added to the bone's sheet as entries of their own.
+    pub pose_blocks: Vec<(String, String, f64, Vec<sheet::Px>)>,
     /// The region char standing for each colour of a sheet's entries (a flat region each).
     pub held_char: HashMap<Rgb, char>,
 }

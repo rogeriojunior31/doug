@@ -44,9 +44,11 @@ doug sprite examples/vults/pyromancer.char -o odd.png --odd        # the odd fra
 doug sprite examples/vults/knight.char -o knight.txt               # pixel text, to compare
 doug sprite examples/vults/knight.char --grid -o knight.grid.txt    # the region grid, to edit
 doug sprite examples/rig/rigman.char --bones -o rig.png --scale 8   # the bones over the drawing
+doug sprite examples/vults/knight.char --every-clip -o out/clips                  # every clip as pixel text, one run
 doug sprite examples/vults/knight_motion.char --angles sword --compare -o sword.png --scale 8
     # a held weapon's angle sheet (under each angle turned live); -o sword.txt: angle blocks to paste
 doug check examples/vults/knight_motion.char                        # held items show in every frame
+doug check examples/artist/castellan.char --motion                  # pops, head jumps, stillness, cadence
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
     # every frame of a clip: out/slash.txt (pixel text), .png (sheet) + .json, .gif
@@ -344,6 +346,23 @@ frame 70 tween=3 ease=out                     # 3 frames of 70 ms up to the rais
   shift -1,1
 ```
 
+**Key-pose kinds.** In place of `MS`, a frame may name its kind, which gives its time:
+`anticipation` and `hold` 167 ms, `contact` and `squash` 67 ms, `recovery` 100 ms, `stretch` 33 ms
+(the strike timing of the references: a short wind-up, a fast active part, a longer recovery).
+`frame anticipation 300` names the kind and overrides the time. `ease=spline tension=T` eases
+through the keys on a Catmull-Rom curve.
+
+**Hit-stop.** `hitstop=MS` on a frame holds it that much longer at contact; `shake=PX` (with
+`hitstop=`) jolts the whole picture by that many pixels during the hold.
+
+**Edits from the frame before.** `frame ... from=previous` starts from all the operations of the
+frame before and changes only the ones it writes (a `pose` of the same bone, a `reach` of the
+same bone, and so on): the way an animator makes a new frame by editing the last one, so the
+clusters that do not move stay put.
+
+**Afterimages.** `afterimage N COLOUR` inside a frame draws the `N` frames before it (1 to 8) as
+fading copies in that colour behind it: a dash's trail, an alternative to a smear.
+
 ### Followers
 
 `follow SEL to=GROUP lag=N` moves the cells of `SEL` each frame by the motion the parent had `lag`
@@ -356,6 +375,29 @@ followers). Followers are worked out after the tweens, as `move`s added at the e
 The lag counts frames, not milliseconds. `to=BONE` follows a bone's `pose BONE by=DX,DY`: a tabard,
 a cloak or a lantern trailing the hips that carry the torso. A held item drawn from its angle
 sheet stays in front of cells a `move` (or a follower) puts over it.
+
+**Springs.** `follow SEL to=PARENT f=HZ z=DAMPING [r=R] [slack=PX]` makes the follower a spring
+in milliseconds instead of a frame lag: `f` its frequency (about 1.2 to 3 Hz for cloth, lower is
+heavier), `z` its damping (0.25 to 0.4 gives one overshoot; 1 or more none), `slack` the most it may
+trail, in pixels (default 3). A spring has no `lag=` or `drag=`. A follower moves its cells whole, so a long cloak that follows the chest slides behind the body and seems to vanish, and one that follows nothing comes away from the shoulders. Hang a long cloak as a bone instead (`bone cape chars=... pivot=SHOULDER parent=chest behind`): it stays on the shoulders, and `pose cape angle=A` swings its hem back on a lunge (the castellan's attack: 5 on the way in, 10 at contact, 0 on the held frame).
+
+### Motion check
+
+`doug check FILE.char --motion [--clips A,B]` measures each clip frame to frame (on the body:
+afterimages, smears and effects left out) and lists what an animator would call a fault:
+
+| Rule | Fault when |
+|---|---|
+| pop | the trunk's box changes more than 4 px wide or its top moves more than 3 px in one step |
+| eye | the head (group `eyes`, else `head`) jumps more than 4 px in one step, travel (`shift`) left out |
+| prop | a piece of 4 pixels or more appears more than 5 px from everything of the frame before |
+| still | a looping idle holds one picture more than 350 ms |
+| cadence | holds alternate n and n+1 sixtieths of a second (n up to 5) over four steps |
+| wrap | a loop's last step changes more pixels than its biggest step inside |
+
+The numbers come from the references (see `docs/references.md` and the roadmap). It is a report,
+not yet a gate in `regress.sh`: the fast frames of a strike may snap on purpose (the castellan's
+lunge jumps the head 6.7 px in a 50 ms frame), so read its faults by eye.
 
 ### Smears
 

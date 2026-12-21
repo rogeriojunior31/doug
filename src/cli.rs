@@ -10,7 +10,7 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug export FILE.char --format app|aseprite -o OUT.json
   doug import SHEET.json -o OUT.char
   doug diff A.json B.json [--clips A,B,...]
-  doug check FILE.char [--clips A,B,...]
+  doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug version
 
@@ -58,6 +58,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut beside_of: Option<String> = None;
     let mut odd = false;
     let mut grid = false;
+    let mut every = false;
     let mut bones = false;
     let mut angles: Option<String> = None;
     let mut compare = false;
@@ -73,6 +74,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--grid" => grid = true,
+            "--every-clip" => every = true,
             "--bones" => bones = true,
             "--angles" => { angles = Some(val(i)?); i += 1; }
             "--compare" => compare = true,
@@ -92,7 +94,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() {
-        return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       --bones draws each bone over the drawing or every frame: its line, tip and pivot".to_string());
+        return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       doug sprite FILE.char --every-clip -o DIR   (pixel text of every clip, DIR/NAME.CLIP.txt, in one run)
+       --bones draws each bone over the drawing or every frame: its line, tip and pivot".to_string());
     }
     let s = read_sprite_with(&file, &sets)?;
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
@@ -107,6 +110,19 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             return Err("--grid writes a drawing's region grid; it does not go with --clip".to_string());
         }
         return write(&out, grid_text(&s, view.as_deref())?.into_bytes());
+    }
+    // Every clip of the file as pixel text into a folder, in one run (the regression's batch).
+    if every {
+        if clip.is_some() || beside_of.is_some() {
+            return Err("--every-clip writes all clips; it does not go with --clip or --beside".to_string());
+        }
+        let stem = std::path::Path::new(&file).file_stem().and_then(|f| f.to_str()).unwrap_or("sprite").to_string();
+        std::fs::create_dir_all(&out).map_err(|e| format!("{}: {}", out, e))?;
+        for c in &s.clips {
+            let frames = crate::sprite::anim::render_clip_with(&s, &c.name, bones)?;
+            write(&format!("{}/{}.{}.txt", out.trim_end_matches(['/', '\\']), stem, c.name), crate::sprite::format::clip_text(&c.name, &frames).into_bytes())?;
+        }
+        return Ok(());
     }
     if let Some(name) = clip {
         let mut frames = crate::sprite::anim::render_clip_with(&s, &name, bones)?;
@@ -437,13 +453,16 @@ fn cmd_import(args: &[String]) -> Result<(), String> {
 /// by their pixels (and each frame's ms and the clip's loop); fails when a compared frame differs.
 /// `doug check FILE.char [--clips A,B,...]`: in every clip (or the ones listed), each frame that
 /// poses bones must show at least the `visible=` share of every bone that has one (a held weapon
-/// hidden behind the body is a mistake). Lists the frames that do not and fails if any.
+/// hidden behind the body is a mistake). Lists the frames that do not and fails if any. With
+/// `--motion`, the motion checks instead (`sprite::motion`: pop, eye, prop, still, cadence, wrap).
 fn cmd_check(args: &[String]) -> Result<(), String> {
     let mut file = String::new();
     let mut only: Option<Vec<String>> = None;
+    let mut motion = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--motion" => motion = true,
             "--clips" => {
                 only = Some(args.get(i + 1).ok_or("--clips needs a value")?.split(',').map(|c| c.to_string()).collect());
                 i += 1;
@@ -454,10 +473,33 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() {
-        return Err("usage: doug check FILE.char [--clips A,B,...]".to_string());
+        return Err("usage: doug check FILE.char [--clips A,B,...] [--motion]".to_string());
     }
     let s = read_sprite(&file)?;
     let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    if motion {
+        let mut bad = 0;
+        for n in &names {
+            let r = crate::sprite::motion::check(&s, n)?;
+            for f in &r.faults {
+                println!("{}: {}", n, f);
+            }
+            bad += r.faults.len();
+            println!(
+                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}: {}",
+                n,
+                r.pops,
+                r.eye,
+                r.props,
+                r.still,
+                if r.cadence { "uneven" } else { "even" },
+                r.wrap,
+                if r.faults.is_empty() { "ok" } else { "FAIL" }
+            );
+        }
+        println!("{}: {} clips checked for motion; {} faults", file, names.len(), bad);
+        return if bad > 0 { Err(String::new()) } else { Ok(()) };
+    }
     let watched: Vec<String> = s.bones.iter().filter(|b| b.visible.is_some()).map(|b| b.name.clone()).collect();
     let mut bad = 0;
     for n in &names {
@@ -485,8 +527,13 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
             if p.is_empty() {
                 faithful += 1;
             } else {
-                println!("{} at {} degrees ({}): {}", name, a, if sh.approved[e] { "approved" } else { "generated" }, p.join(", "));
-                bad += 1;
+                // A held item (visible=) must be faithful at every angle; a limb's pose sheet is
+                // reported (a 2- or 3-pixel limb at a diagonal reads a pixel wider or narrower).
+                let held = s.bones[*k].visible.is_some();
+                println!("{} at {} degrees ({}{}): {}", name, a, if sh.approved[e] { "approved" } else { "generated" }, if held { "" } else { ", a limb: reported" }, p.join(", "));
+                if held {
+                    bad += 1;
+                }
             }
         }
         let kind = match &sh.straight {

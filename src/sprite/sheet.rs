@@ -15,7 +15,11 @@
 // - Any other item is turned with cleanEdge (`rotate`) on its colours, then lone pixels are dropped.
 //
 // An approved `angle BONE DEG at=X,Y KEY=COLOUR ...` block in the .char replaces the generated
-// entry for that angle (the artist's fix). `measure` checks an entry against the item at rest:
+// entry for that angle (the artist's fix); a `pose BONE NAME angle=DEG ...` block adds a drawn
+// entry of its own (a pose sheet for a limb: a fist raised, an arm foreshortened), which frames
+// snap to near its angle or take by name. With `light=key` a turned entry keeps its lit side toward
+// the light: where the turn put the item's lit side away from it, its tones are mirrored across
+// its axis (`relight`). `measure` checks an entry against the item at rest:
 // length, width, guard, colours and loose pixels.
 
 use super::rotate::{self, Cell, Method};
@@ -70,6 +74,117 @@ pub struct Sheet {
     /// The item at rest.
     pub rest: Vec<Px>,
     pub pivot: (f64, f64),
+    /// Every entry's angle: the `n` generated ones (k * 360 / n), then the drawn poses'.
+    pub angles: Vec<f64>,
+    /// The names of the drawn poses (entries `n..`).
+    pub names: Vec<String>,
+}
+
+impl Sheet {
+    /// The entry nearest an angle: the nearest generated one, unless a drawn pose is as near.
+    pub fn pick(&self, angle: f64) -> usize {
+        let g = index(self.n, angle);
+        if self.angles.len() == self.n {
+            return g;
+        }
+        let gap = |e: usize| ((angle - self.angles[e] + 180.0).rem_euclid(360.0) - 180.0).abs();
+        let mut best = (g, gap(g));
+        for e in self.n..self.angles.len() {
+            if gap(e) <= best.1 + 1e-9 {
+                best = (e, gap(e));
+            }
+        }
+        best.0
+    }
+
+    /// The entry kept for each of a run of angles (`hold`), with drawn poses among the entries;
+    /// `forced` names an entry for a frame (a `use=` pose), which the run then holds from.
+    pub fn hold(&self, angles: &[f64], forced: &[Option<usize>]) -> Vec<usize> {
+        if self.angles.len() == self.n && forced.iter().all(|f| f.is_none()) {
+            return hold(self.n, angles);
+        }
+        let step = 360.0 / self.n as f64;
+        let mut out = Vec::with_capacity(angles.len());
+        let mut cur: Option<usize> = None;
+        for (i, &a) in angles.iter().enumerate() {
+            let k = match (forced.get(i).copied().flatten(), cur) {
+                (Some(f), _) => f,
+                (None, Some(k)) => {
+                    let d = (a - self.angles[k] + 180.0).rem_euclid(360.0) - 180.0;
+                    if d.abs() > 0.6 * step {
+                        self.pick(a)
+                    } else {
+                        k
+                    }
+                }
+                (None, None) => self.pick(a),
+            };
+            cur = Some(k);
+            out.push(k);
+        }
+        out
+    }
+}
+
+/// The direction toward the light (the shade pass's lit corner): top left, or top right.
+pub fn light_dir(right: bool) -> (f64, f64) {
+    let r = std::f64::consts::FRAC_1_SQRT_2;
+    (if right { r } else { -r }, -r)
+}
+
+/// Whether an item turned `angle` degrees faces the light the other way across its axis than at
+/// rest; if so, its across direction now (else None). An axis drawn within 12 degrees of a pixel
+/// axis is that pixel axis (as `straight` takes it).
+pub fn flips(pivot: (f64, f64), tip: (f64, f64), angle: f64, light: (f64, f64)) -> Option<(f64, f64)> {
+    let d = (tip.0 - pivot.0, tip.1 - pivot.1);
+    if d.0.hypot(d.1) < 1e-9 {
+        return None;
+    }
+    let a0 = d.1.atan2(d.0).to_degrees();
+    let q = (a0 / 90.0).round() * 90.0;
+    let a0 = if (a0 - q).abs() <= 12.0 { q } else { a0 };
+    let u0 = (a0.to_radians().cos(), a0.to_radians().sin());
+    let v0 = (-u0.1, u0.0);
+    let (f0, v) = (dot(v0, light), rot(v0, angle));
+    let f1 = dot(v, light);
+    (f0 * f1 < 0.0 && f1.abs() >= 0.15 && f0.abs() >= 0.15).then_some(v)
+}
+
+/// A straight item with its lanes mirrored across each segment (the light lane to the other side).
+pub fn mirrored(st: &Straight) -> Straight {
+    let mut m = st.clone();
+    m.colour.clear();
+    for (&(a, o), &c) in &st.colour {
+        let s = st.segments.iter().find(|s| (s.a0..=s.a1).contains(&a)).map_or((o, o), |s| (s.o0, s.o1));
+        m.colour.insert((a, s.0 + s.1 - o), c);
+    }
+    m
+}
+
+/// An entry relit from the key side: an item turned `angle` degrees about `pivot` (its axis at rest
+/// from the pivot to `tip`) whose across direction now faces the light the other way than at rest
+/// has its tones mirrored across its axis (the line through the item's middle across), so the side
+/// toward the light keeps the light tones (an arm raised overhead stays lit from above, not from
+/// below). Each pixel takes the colour of the entry pixel at its mirror image, when there is one;
+/// the silhouette is kept as it is.
+pub fn relight(entry: &[Px], rest: &[Px], pivot: (f64, f64), tip: (f64, f64), angle: f64, light: (f64, f64)) -> Vec<Px> {
+    let Some(v) = flips(pivot, tip, angle, light) else { return entry.to_vec() };
+    if rest.is_empty() {
+        return entry.to_vec();
+    }
+    // The axis across the entry's middle: the mean of its cells across.
+    let c0 = entry.iter().map(|&(x, y, _)| dot((x as f64 + 0.5 - pivot.0, y as f64 + 0.5 - pivot.1), v)).sum::<f64>() / entry.len().max(1) as f64;
+    let p = (pivot.0 + c0 * v.0, pivot.1 + c0 * v.1);
+    let at: HashMap<(i32, i32), Rgb> = entry.iter().map(|&(x, y, c)| ((x, y), c)).collect();
+    entry
+        .iter()
+        .map(|&(x, y, c)| {
+            let q = (x as f64 + 0.5, y as f64 + 0.5);
+            let k = dot((q.0 - p.0, q.1 - p.1), v);
+            let m = ((q.0 - 2.0 * k * v.0).floor() as i32, (q.1 - 2.0 * k * v.1).floor() as i32);
+            (x, y, at.get(&m).copied().unwrap_or(c))
+        })
+        .collect()
 }
 
 fn rot((x, y): (f64, f64), deg: f64) -> (f64, f64) {
@@ -324,8 +439,9 @@ pub fn turned(rest: &[Px], pivot: (f64, f64), angle: f64, method: Method) -> Vec
     v
 }
 
-/// Builds a sheet of `n` angles for an item at rest. Entry 0 is the item at rest.
-pub fn build(rest: &[Px], pivot: (f64, f64), tip: (f64, f64), n: usize) -> Sheet {
+/// Builds a sheet of `n` angles for an item at rest. Entry 0 is the item at rest. With `light`
+/// (the direction toward the light), turned entries are relit from the key side (`relight`).
+pub fn build(rest: &[Px], pivot: (f64, f64), tip: (f64, f64), n: usize, light: Option<(f64, f64)>) -> Sheet {
     let st = straight(rest, pivot, tip);
     let mut entries = Vec::with_capacity(n);
     for k in 0..n {
@@ -335,13 +451,18 @@ pub fn build(rest: &[Px], pivot: (f64, f64), tip: (f64, f64), n: usize) -> Sheet
             r.sort_by_key(|p| (p.1, p.0));
             r
         } else {
-            match &st {
-                Some(s) => redraw(s, pivot, a),
-                None => turned(rest, pivot, a, Method::CleanEdge),
+            let flip = light.map_or(false, |l| flips(pivot, tip, a, l).is_some());
+            match (&st, light) {
+                // A straight item is redrawn with its lanes mirrored: exact, the parts kept apart.
+                (Some(s), _) if flip => redraw(&mirrored(s), pivot, a),
+                (Some(s), _) => redraw(s, pivot, a),
+                (None, Some(l)) => relight(&turned(rest, pivot, a, Method::CleanEdge), rest, pivot, tip, a, l),
+                (None, None) => turned(rest, pivot, a, Method::CleanEdge),
             }
         });
     }
-    Sheet { n, entries, approved: vec![false; n], straight: st, rest: rest.to_vec(), pivot }
+    let angles = (0..n).map(|k| k as f64 * 360.0 / n as f64).collect();
+    Sheet { n, entries, approved: vec![false; n], straight: st, rest: rest.to_vec(), pivot, angles, names: Vec::new() }
 }
 
 /// How an entry keeps the item: per segment of a straight item, its length along the axis and its
@@ -541,7 +662,7 @@ mod tests {
     fn every_angle_of_a_redrawn_sword_is_faithful() {
         let (rest, p, t) = sword();
         for n in [16, 32] {
-            let sh = build(&rest, p, t, n);
+            let sh = build(&rest, p, t, n, None);
             for k in 0..n {
                 let a = k as f64 * 360.0 / n as f64;
                 let f = measure(&sh, &sh.entries[k], a);
@@ -562,6 +683,53 @@ mod tests {
                 assert!(!(dx.abs() == 1 && dy.abs() == 1 && (w[1].0 == w[0].0 || w[1].1 == w[0].1) && (w[1].0 != w[2].0 || w[1].1 != w[2].1) && !(w[1].0 - w[0].0 != 0 && w[1].1 - w[0].1 != 0)), "{:?}", l);
             }
         }
+    }
+
+    #[test]
+    fn a_relit_blade_keeps_its_light_lane_toward_the_light() {
+        // The sword points down; its light lane (S1) is on the left, toward the top-left light.
+        let (rest, p, t) = sword();
+        let l = light_dir(false);
+        let sh = build(&rest, p, t, 16, Some(l));
+        // Turned upside down (180 degrees) the light lane would be on the right: relit, it is on
+        // the left again, on every blade row.
+        let e = &sh.entries[8];
+        let rows: std::collections::BTreeMap<i32, Vec<(i32, Rgb)>> = e.iter().filter(|p| p.2 == S0 || p.2 == S1).fold(Default::default(), |mut m, &(x, y, c)| {
+            m.entry(y).or_insert_with(Vec::new).push((x, c));
+            m
+        });
+        let mut checked = 0;
+        for (_, mut r) in rows {
+            if r.len() == 2 {
+                r.sort();
+                assert_eq!((r[0].1, r[1].1), (S1, S0));
+                checked += 1;
+            }
+        }
+        assert!(checked >= 10, "{}", checked);
+        // Unlit (light=turn) it carries the light lane to the right.
+        let plain = build(&rest, p, t, 16, None);
+        let row: Vec<(i32, Rgb)> = plain.entries[8].iter().filter(|p| p.1 == 4 && (p.2 == S0 || p.2 == S1)).map(|p| (p.0, p.2)).collect();
+        assert!(row.len() == 2 && row.iter().min().unwrap().1 == S0, "{:?}", row);
+        // Every relit entry is still faithful (no colour added or lost, same shape).
+        for k in 0..16 {
+            let f = measure(&sh, &sh.entries[k], k as f64 * 22.5);
+            assert!(f.problems(true).is_empty(), "{} {:?}", k, f.problems(true));
+        }
+    }
+
+    #[test]
+    fn a_drawn_pose_wins_near_its_angle_and_can_be_forced() {
+        let (rest, p, t) = sword();
+        let mut sh = build(&rest, p, t, 16, None);
+        sh.entries.push(rest.clone());
+        sh.angles.push(100.0);
+        sh.names.push("fist".into());
+        assert_eq!(sh.pick(95.0), 16);
+        assert_eq!(sh.pick(90.0), 4);
+        assert_eq!(sh.pick(0.0), 0);
+        assert_eq!(sh.hold(&[0.0, 99.0, 98.0, 0.0], &[None, None, None, None]), vec![0, 16, 16, 0]);
+        assert_eq!(sh.hold(&[0.0, 0.0, 3.0], &[None, Some(16), None]), vec![0, 16, 0]);
     }
 
     #[test]

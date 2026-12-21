@@ -27,11 +27,15 @@ done
 echo "ok: $ok frames pixel-identical"
 echo "== clips (examples/vults/*.char --clip against tests/sprites/vults/clips/*.txt)"
 ok=0
+# Every clip of a warrior in one run (--every-clip), then each recorded clip compared.
+mkdir -p "$tmp/clips"
+for id in $(ls tests/sprites/vults/clips/*.txt | sed 's|.*/||; s|\..*||' | sort -u); do
+  "$exe" sprite "examples/vults/$id.char" --every-clip -o "$tmp/clips" || { echo "FAIL: $id clips do not render"; exit 1; }
+done
 for want in tests/sprites/vults/clips/*.txt; do
-  b=$(basename "$want" .txt); id=${b%%.*}; clip=${b#"$id".}
-  "$exe" sprite "examples/vults/$id.char" --clip "$clip" -o "$tmp/clip.txt"
-  if ! cmp -s "$tmp/clip.txt" "$want"; then
-    echo "FAIL: clip $b differs"; diff "$tmp/clip.txt" "$want" | head -10; exit 1
+  b=$(basename "$want")
+  if ! cmp -s "$tmp/clips/$b" "$want"; then
+    echo "FAIL: clip $b differs"; diff "$tmp/clips/$b" "$want" | head -10; exit 1
   fi
   ok=$((ok+1))
 done

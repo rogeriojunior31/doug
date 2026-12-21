@@ -97,6 +97,81 @@ pub enum Ease {
     InOut,
     /// Stays on the previous pose and jumps on the last frame.
     Hold,
+    /// A cardinal spline through the keys before and after (the frame's `tension`: 0 a
+    /// Catmull-Rom curve, 1 straight lines), so motion flows through a key instead of stopping.
+    Spline,
+}
+
+/// A key pose's kind (`frame KIND [MS]`): a named key with a default time and in-between spacing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    /// The wind-up before an action, held so it reads: 167 ms, in-betweens bunched at the key.
+    Anticipation,
+    /// A pose kept on screen: 167 ms, settling into it.
+    Hold,
+    /// The hit: 67 ms, the in-betweens gathering speed into it.
+    Contact,
+    /// The way back to rest after an action: 100 ms, slow at both ends.
+    Recovery,
+    /// A body pressed down (a landing, a crouch before a jump): 67 ms, settling.
+    Squash,
+    /// A body drawn out in the fast part of an action: 33 ms, gathering speed.
+    Stretch,
+}
+
+impl Kind {
+    pub fn parse(w: &str) -> Option<Kind> {
+        Some(match w {
+            "anticipation" => Kind::Anticipation,
+            "hold" => Kind::Hold,
+            "contact" => Kind::Contact,
+            "recovery" => Kind::Recovery,
+            "squash" => Kind::Squash,
+            "stretch" => Kind::Stretch,
+            _ => return None,
+        })
+    }
+
+    /// Its default time in ms.
+    pub fn ms(self) -> f64 {
+        match self {
+            Kind::Anticipation | Kind::Hold => 167.0,
+            Kind::Contact | Kind::Squash => 67.0,
+            Kind::Recovery => 100.0,
+            Kind::Stretch => 33.0,
+        }
+    }
+
+    /// The in-between spacing into it when the frame gives no `ease`: next to the keys. Into a hit
+    /// or a stretch the in-betweens gather speed (bunched at the key before); into any other key
+    /// they slow down (bunched at this one); a recovery is slow at both ends.
+    pub fn ease(self) -> Ease {
+        match self {
+            Kind::Contact | Kind::Stretch => Ease::In,
+            Kind::Recovery => Ease::InOut,
+            _ => Ease::Out,
+        }
+    }
+}
+
+/// Earlier frames drawn as fading copies behind a frame (a dash's trail): the `n` frames before
+/// it, the nearest first, each in two tones of `c` (its light and dark pixels; its lower and right
+/// rim dark), each further copy darker toward the ink and thinner (copy k keeps one row in k);
+/// only on empty pixels a pixel clear of the frame's own figure.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Afterimage {
+    pub n: usize,
+    pub c: Rgb,
+}
+
+/// A follower on a spring (second-order dynamics): `f` its natural frequency in Hz, `z` its
+/// damping (under 1 overshoots), `r` its response at the start (0: it eases out, over 1: it
+/// overshoots ahead); in milliseconds, whatever the frames' durations.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spring {
+    pub f: f64,
+    pub z: f64,
+    pub r: f64,
 }
 
 impl Ease {
@@ -121,6 +196,7 @@ impl Ease {
                     0.0
                 }
             }
+            Ease::Spline => t,
         }
     }
 }
@@ -137,6 +213,11 @@ pub struct Follow {
     pub fill: Fill,
     /// Its cells only land on empty cells (a cape behind a held weapon).
     pub behind: bool,
+    /// On a spring instead of a frame lag (`f=`, `z=`, `r=`).
+    pub spring: Option<Spring>,
+    /// A spring follower stays within this many pixels of its parent on each axis (`slack=`), so a
+    /// cloak does not tear off a body that hops.
+    pub slack: f64,
 }
 
 /// One frame of a clip.
@@ -165,10 +246,32 @@ pub struct ClipFrame {
     /// As written: reach this frame's pose over `tween` frames from the previous one (0 or 1: at
     /// once), eased by `ease`. `finish` expands it.
     pub tween: usize,
-    pub ease: Ease,
-    /// The angle sheet entry each sheet bone takes this frame (bone, entry), settled by `finish`
+    /// The in-between spacing as written; None: the kind's, else linear.
+    pub ease: Option<Ease>,
+    /// The spline's tension (`ease=spline tension=T`), 0 to 1.
+    pub tension: f64,
+    /// A key pose's kind (`frame contact`), for its default time and spacing.
+    pub kind: Option<Kind>,
+    /// Hit-stop: the frame is held this many ms more, everything frozen (followers too).
+    pub hitstop: f64,
+    /// The hit-stop frame's shake: the body moved this many pixels across.
+    pub shake: i32,
+    /// Earlier frames drawn behind it as fading copies.
+    pub afterimage: Option<Afterimage>,
+    /// A drawn pose a sheet bone takes this frame by name (`pose BONE ... use=NAME`).
+    pub force: Vec<(usize, String)>,
+    /// How many of its operations it took from the frame before (`from=previous`), while read.
+    pub inherited: usize,
+    /// The angle sheet entry each sheet bone takes this frame (bone, entry), settled by `snap`
     /// with hysteresis; a bone not listed takes the entry nearest its angle.
     pub snap: Vec<(usize, usize)>,
+}
+
+impl ClipFrame {
+    /// The spacing its in-betweens take: as written, else its kind's, else linear.
+    pub fn spacing(&self) -> Ease {
+        self.ease.unwrap_or_else(|| self.kind.map_or(Ease::Linear, |k| k.ease()))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -295,7 +398,7 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
         g
     };
     let mut turned = vec![false; g.cells.len()];
-    let tr = apply_bones(s, &mut g, &f.ops, &f.snap, (l, t), &mut turned);
+    let mut tr = apply_bones(s, &mut g, &f.ops, &f.snap, (l, t), &mut turned);
     for op in &f.ops {
         match op {
             Op::Move { sel, dx, dy, fill, behind } => {
@@ -304,7 +407,11 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
                 // A held item drawn from its sheet stays in front of parts that move (a lantern
                 // swinging, a cape trailing): the cells a move put over it are its own again.
                 let w = g.w as i32;
-                for cells in &tr.drawn {
+                for (k, cells) in tr.drawn.iter().enumerate() {
+                    // Held items only (`visible=`): a limb from a pose sheet is covered as any part.
+                    if s.bones[k].visible.is_none() {
+                        continue;
+                    }
                     for &(x, y, ch) in cells {
                         if x >= 0 && y >= 0 && x < w && (y as usize) < g.h {
                             let i = (y * w + x) as usize;
@@ -345,6 +452,20 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
                         g.cells[(y * w + x) as usize] = ch;
                         turned[(y * w + x) as usize] |= free;
                     }
+                }
+            }
+        }
+    }
+    // A part drawn from a sheet keeps its entry where a later operation left a hole in it (a coat
+    // swinging off a leg drawn behind it uncovers the leg, not an empty cell).
+    let w = g.w as i32;
+    for (k, cells) in tr.drawn.iter().enumerate() {
+        for &(x, y, ch) in cells {
+            if x >= 0 && y >= 0 && x < w && (y as usize) < g.h {
+                let i = (y * w + x) as usize;
+                if g.cells[i] == EMPTY {
+                    g.cells[i] = ch;
+                    tr.who[i] = Some((k, ch));
                 }
             }
         }
@@ -405,7 +526,7 @@ pub fn asks(ops: &[Op]) -> Vec<Ask> {
         .collect()
 }
 
-/// Held items drawn from an angle sheet that a later operation changed: for every frame that poses
+/// Held items (`visible=`) drawn from an angle sheet that a later operation changed: for every frame that poses
 /// bones, each sheet bone's entry must show cell for cell, except where something else covers it
 /// (hidden behind the body); an entry cell left empty or changed into its own bone's other char is
 /// a fault. Gives (frame index, bone name, faulty cells).
@@ -418,6 +539,10 @@ pub fn rigid(s: &Sprite, name: &str) -> Result<Vec<(usize, String, usize)>, Stri
         }
         let (g, tr) = pose_tracked(s, f, clip.room)?;
         for (k, cells) in tr.drawn.iter().enumerate() {
+            // Held items only: a limb from a pose sheet may be covered by a moving part.
+            if s.bones[k].visible.is_none() {
+                continue;
+            }
             let bad = cells
                 .iter()
                 .filter(|&&(x, y, ch)| {
@@ -515,8 +640,8 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], snap: &[(usize, usize)], (l
         let behind = behind_now(k);
         let (cells, free) = match s.sheets.get(&k) {
             Some(sh) => {
-                let e = snap.iter().find(|p| p.0 == k).map_or_else(|| super::sheet::index(sh.n, posed[k].world), |p| p.1);
-                let cells: Vec<rotate::Cell> = if e == 0 {
+                let e = snap.iter().find(|p| p.0 == k).map_or_else(|| sh.pick(posed[k].world), |p| p.1);
+                let cells: Vec<rotate::Cell> = if e == 0 && b.view.is_none() {
                     own(k)
                 } else {
                     sh.entries[e].iter().filter_map(|&(x, y, c)| s.held_char.get(&c).map(|&ch| (x + l, y + t, ch))).collect()
@@ -636,22 +761,42 @@ fn same(a: &Op, b: &Op) -> bool {
 }
 
 fn with_amount(op: &Op, to: [f64; 3], e: f64, from: [f64; 3]) -> Op {
+    set_amount(op, [lerp(from[0], to[0], e), lerp(from[1], to[1], e), lerp(from[2], to[2], e)])
+}
+
+/// The operation with its amount set to `v` (moves rounded to whole pixels).
+fn set_amount(op: &Op, v: [f64; 3]) -> Op {
     let mut op = op.clone();
-    let px = |k: usize| js_round(lerp(from[k], to[k], e)) as i32;
+    let px = |k: usize| js_round(v[k]) as i32;
     match &mut op {
         Op::Move { dx, dy, .. } => {
             *dx = px(0);
             *dy = px(1);
         }
-        Op::Turn { angle, .. } => *angle = lerp(from[0], to[0], e),
+        Op::Turn { angle, .. } => *angle = v[0],
         Op::Pose { angle, by, .. } => {
-            *angle = lerp(from[0], to[0], e);
+            *angle = v[0];
             *by = (px(1), px(2));
         }
-        Op::Reach { to: t, .. } => *t = (lerp(from[0], to[0], e), lerp(from[1], to[1], e)),
+        Op::Reach { to: t, .. } => *t = (v[0], v[1]),
         _ => {}
     }
     op
+}
+
+/// A cardinal spline segment from `p1` to `p2` at `t`, shaped by the points before (`p0`) and after
+/// (`p3`); `tension` 0 is Catmull-Rom, 1 a straight line. Exact at t = 0 and 1.
+pub fn spline(p0: f64, p1: f64, p2: f64, p3: f64, t: f64, tension: f64) -> f64 {
+    if t >= 1.0 {
+        return p2;
+    }
+    if t <= 0.0 {
+        return p1;
+    }
+    let k = 1.0 - tension.clamp(0.0, 1.0);
+    let (m1, m2) = (k * (p2 - p0) / 2.0, k * (p3 - p1) / 2.0);
+    let (t2, t3) = (t * t, t * t * t);
+    (2.0 * t3 - 3.0 * t2 + 1.0) * p1 + (t3 - 2.0 * t2 + t) * m1 + (-2.0 * t3 + 3.0 * t2) * p2 + (t3 - t2) * m2
 }
 
 /// Where an operation stands in a frame that does not have it: a move or turn at rest; a bone as
@@ -671,16 +816,47 @@ fn rest_of(op: &Op, rig: &[Bone], posed: &[bones::Posed], near: [f64; 3]) -> [f6
 }
 
 /// The in-between frame `e` of the way from pose `a` to pose `b`: `b`'s lines, with its moves,
-/// turns, bone poses and reaches and its shift eased from `a`'s (one `a` lacks starts from rest,
-/// or for a bone from where `a`'s rig put it); `a`'s that `b` lacks ease back to rest (a bone: to
-/// where `b`'s rig puts it).
+/// turns, bone poses and reaches, its shift and its items eased from `a`'s (one `a` lacks starts
+/// from rest, or for a bone from where `a`'s rig put it); `a`'s that `b` lacks ease back to rest (a
+/// bone: to where `b`'s rig puts it).
 pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone]) -> ClipFrame {
+    tween_on(a, b, e, rig, None)
+}
+
+/// The keys round a spline segment: the one before `a` and the one after `b`, and the tension.
+pub struct Around<'a> {
+    pub before: &'a ClipFrame,
+    pub after: &'a ClipFrame,
+    pub tension: f64,
+}
+
+/// `tween`; with `around`, amounts and the shift follow a cardinal spline through the keys before
+/// and after (`e` is then the plain fraction of the way).
+pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Option<&Around>) -> ClipFrame {
     let mut f = b.clone();
     f.tween = 1;
     if e >= 1.0 {
         return f;
     }
-    f.shift = (lerp_px(a.shift.0, b.shift.0, e), lerp_px(a.shift.1, b.shift.1, e));
+    // A drawn pose asked by name belongs to the key.
+    f.force.clear();
+    let mix = |op: &Op, from: [f64; 3], to: [f64; 3]| -> [f64; 3] {
+        match around {
+            None => [lerp(from[0], to[0], e), lerp(from[1], to[1], e), lerp(from[2], to[2], e)],
+            Some(r) => {
+                let p0 = r.before.ops.iter().find(|o| same(o, op)).and_then(amount).unwrap_or(from);
+                let p3 = r.after.ops.iter().find(|o| same(o, op)).and_then(amount).unwrap_or(to);
+                [0, 1, 2].map(|k| spline(p0[k], from[k], to[k], p3[k], e, r.tension))
+            }
+        }
+    };
+    f.shift = match around {
+        None => (lerp_px(a.shift.0, b.shift.0, e), lerp_px(a.shift.1, b.shift.1, e)),
+        Some(r) => {
+            let c = |p0: i32, p1: i32, p2: i32, p3: i32| js_round(spline(p0 as f64, p1 as f64, p2 as f64, p3 as f64, e, r.tension)) as i32;
+            (c(r.before.shift.0, a.shift.0, b.shift.0, r.after.shift.0), c(r.before.shift.1, a.shift.1, b.shift.1, r.after.shift.1))
+        }
+    };
     let (pa, pb) = if rig.is_empty() { (Vec::new(), Vec::new()) } else { (bones::solve(rig, &asks(&a.ops)), bones::solve(rig, &asks(&b.ops))) };
     f.ops = b
         .ops
@@ -689,7 +865,7 @@ pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone]) -> ClipFrame {
             None => op.clone(),
             Some(to) => {
                 let from = a.ops.iter().find(|o| same(o, op)).and_then(amount).unwrap_or_else(|| rest_of(op, rig, &pa, to));
-                with_amount(op, to, e, from)
+                set_amount(op, mix(op, from, to))
             }
         })
         .collect();
@@ -705,31 +881,86 @@ pub fn tween(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone]) -> ClipFrame {
             }
         }
     }
+    // A reach onto a bone (a hand taking a grip) eases from where the hand was in `a` to the grip
+    // as this in-between puts it, unless the hand was on that grip in `a` already.
+    if !rig.is_empty() {
+        let held = |bone: usize, o: usize| {
+            let t = match a.ops.iter().find(|x| matches!(x, Op::Reach { bone: b2, .. } if *b2 == bone)) {
+                Some(Op::Reach { onto: Some(o2), .. }) if *o2 == o => return true,
+                Some(Op::Reach { onto: Some(o2), .. }) => pa[*o2].at,
+                Some(Op::Reach { to, .. }) => *to,
+                _ => bones::place(rig, &pa, bone, rig[bone].tip),
+            };
+            (t.0 - pa[o].at.0).hypot(t.1 - pa[o].at.1) <= 1.0
+        };
+        let switching: Vec<usize> = (0..f.ops.len())
+            .filter(|&j| match &f.ops[j] {
+                Op::Reach { bone, onto: Some(o), .. } => !held(*bone, *o),
+                _ => false,
+            })
+            .collect();
+        if !switching.is_empty() {
+            let rest: Vec<Op> = f.ops.iter().enumerate().filter(|(j, _)| !switching.contains(j)).map(|(_, o)| o.clone()).collect();
+            let mid = bones::solve(rig, &asks(&rest));
+            for j in switching {
+                if let Op::Reach { bone, onto: Some(o), .. } = f.ops[j].clone() {
+                    let to = mid[o].at;
+                    let from = match a.ops.iter().find(|x| matches!(x, Op::Reach { bone: b2, .. } if *b2 == bone)) {
+                        Some(Op::Reach { onto: Some(o2), .. }) => mid[*o2].at,
+                        Some(Op::Reach { to: t, .. }) => *t,
+                        _ => bones::place(rig, &pa, bone, rig[bone].tip),
+                    };
+                    if let Op::Reach { to: t, onto, .. } = &mut f.ops[j] {
+                        *t = (lerp(from.0, to.0, e), lerp(from.1, to.1, e));
+                        *onto = None;
+                    }
+                }
+            }
+        }
+    }
+    // Items ease too: each matched by its place in the list with one of the same kind in `a`.
+    let ease_items = |to: &mut Vec<Item>, from: &[Item]| {
+        for (j, it) in to.iter_mut().enumerate() {
+            if let Some(x) = from.get(j).and_then(|fr| it.eased(fr, e)) {
+                *it = x;
+            }
+        }
+    };
+    ease_items(&mut f.under, &a.under);
+    ease_items(&mut f.back, &a.back);
+    ease_items(&mut f.over, &a.over);
+    ease_items(&mut f.fx, &a.fx);
     f
 }
 
-/// Settles a clip as read: tweens become frames, smears learn where their part turned from, and
-/// followers get their moves. `rig` is the sprite's bones.
+/// Settles a clip as read: tweens become frames, smears learn where their part turned from,
+/// followers get their moves and hit-stops their frozen frames. `rig` is the sprite's bones.
+/// Sheet entries are settled after the sheets are built (`snap`).
 pub fn finish(clip: &mut Clip, rig: &[Bone]) {
     // Tweens: a frame with tween=N becomes N frames from the previous frame's pose (the last one's
     // in a loop; its own for a first frame) to its own.
     let keys = std::mem::take(&mut clip.frames);
     let n = keys.len();
+    let at = |i: isize| -> &ClipFrame {
+        if clip.looped {
+            &keys[i.rem_euclid(n as isize) as usize]
+        } else {
+            &keys[i.clamp(0, n as isize - 1) as usize]
+        }
+    };
     for (i, k) in keys.iter().enumerate() {
         let steps = k.tween.max(1);
         let prev = if i > 0 { &keys[i - 1] } else if clip.looped { &keys[n - 1] } else { k };
+        let ease = k.spacing();
         for j in 1..=steps {
-            clip.frames.push(tween(prev, k, k.ease.at(j as f64 / steps as f64), rig));
-        }
-    }
-    // Sheet bones: the entry each frame takes, kept until the angle is past 0.6 of a step.
-    for (k, b) in rig.iter().enumerate() {
-        if b.angles == 0 {
-            continue;
-        }
-        let angles: Vec<f64> = clip.frames.iter().map(|f| bones::solve(rig, &asks(&f.ops))[k].world).collect();
-        for (f, e) in clip.frames.iter_mut().zip(super::sheet::hold(b.angles, &angles)) {
-            f.snap.push((k, e));
+            let t = j as f64 / steps as f64;
+            let f = if ease == Ease::Spline {
+                let around = Around { before: at(i as isize - 2), after: at(i as isize + 1), tension: k.tension };
+                tween_on(prev, k, t, rig, Some(&around))
+            } else {
+                tween(prev, k, ease.at(t), rig)
+            };
+            clip.frames.push(f);
         }
     }
     // Smears turn from the same turn's angle in the frame before (the last one's in a loop), or
@@ -748,14 +979,20 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             }
         }
     }
-    // Followers: each frame, the parent's offset some frames back, smoothed.
+    // Followers: each frame, the parent's offset some frames back, smoothed; or on a spring.
     for fo in clip.follows.clone() {
+        let bone = rig.iter().position(|b| b.name == fo.to);
         let parent: Vec<(f64, f64)> = clip
             .frames
             .iter()
             .map(|f| {
                 if fo.to == "body" {
                     (f.shift.0 as f64, f.shift.1 as f64)
+                } else if let (Some(k), Some(_)) = (bone, fo.spring) {
+                    // On a spring, a bone is followed where it is: its pivot as solved, so a
+                    // follower of a bone turned by its parents follows the turn.
+                    let p = bones::solve(rig, &asks(&f.ops));
+                    (p[k].at.0 - rig[k].pivot.0, p[k].at.1 - rig[k].pivot.1)
                 } else {
                     f.ops.iter().fold((0.0, 0.0), |acc, op| match op {
                         Op::Move { sel, dx, dy, .. } if sel.group.as_deref() == Some(fo.to.as_str()) => (acc.0 + *dx as f64, acc.1 + *dy as f64),
@@ -766,7 +1003,13 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
                 }
             })
             .collect();
-        let offsets = follow_offsets(&parent, fo.lag, fo.drag, clip.looped);
+        let offsets = match fo.spring {
+            Some(sp) => {
+                let ms: Vec<f64> = clip.frames.iter().map(|f| f.ms).collect();
+                spring_offsets(&parent, &ms, sp, fo.slack, clip.looped)
+            }
+            None => follow_offsets(&parent, fo.lag, fo.drag, clip.looped),
+        };
         for (i, f) in clip.frames.iter_mut().enumerate() {
             // A follower of the body is carried by the shift already: it trails by the difference.
             let (mut dx, mut dy) = offsets[i];
@@ -779,6 +1022,92 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             }
         }
     }
+    // Hit-stop: the frame again, held, everything frozen (no smear, no afterimage), shaken across.
+    let frames = std::mem::take(&mut clip.frames);
+    for f in frames {
+        let stop = f.hitstop;
+        let mut held = f.clone();
+        clip.frames.push(f);
+        if stop > 0.0 {
+            held.ms = stop;
+            held.hitstop = 0.0;
+            held.shift.0 += held.shake;
+            held.afterimage = None;
+            for op in held.ops.iter_mut() {
+                if let Op::Turn { smear, .. } | Op::Pose { smear, .. } | Op::Reach { smear, .. } = op {
+                    *smear = None;
+                }
+            }
+            clip.frames.push(held);
+        }
+    }
+}
+
+/// Settles which angle sheet entry each sheet bone takes in each frame of a clip: the one nearest
+/// its angle, kept until the angle is past 0.6 of a step (drawn poses among the entries), or the
+/// drawn pose a frame asks for by name.
+pub fn snap(clip: &mut Clip, s: &Sprite) -> Result<(), String> {
+    let rig = &s.bones;
+    for (k, b) in rig.iter().enumerate() {
+        let Some(sh) = s.sheets.get(&k) else {
+            if let Some((_, nm)) = clip.frames.iter().flat_map(|f| f.force.iter()).find(|p| p.0 == k) {
+                return Err(format!("clip {}: use={}: bone {} has no angle sheet (angles=)", clip.name, nm, b.name));
+            }
+            continue;
+        };
+        let angles: Vec<f64> = clip.frames.iter().map(|f| bones::solve(rig, &asks(&f.ops))[k].world).collect();
+        let mut forced = Vec::with_capacity(clip.frames.len());
+        for f in &clip.frames {
+            forced.push(match f.force.iter().find(|p| p.0 == k) {
+                None => None,
+                Some((_, nm)) => Some(sh.names.iter().position(|x| x == nm).map(|i| sh.n + i).ok_or_else(|| format!("clip {}: use={}: bone {} has no drawn pose '{}' (pose {} {} ... end)", clip.name, nm, b.name, nm, b.name, nm))?),
+            });
+        }
+        for (f, e) in clip.frames.iter_mut().zip(sh.hold(&angles, &forced)) {
+            f.snap.retain(|p| p.0 != k);
+            f.snap.push((k, e));
+        }
+    }
+    Ok(())
+}
+
+/// A spring follower's whole-pixel offset each frame: second-order dynamics (as in t3ssel8r's
+/// procedural animation) toward the parent's offset, stepped each millisecond through the frames'
+/// durations and read at the middle of each frame, kept within `slack` pixels of the parent. A
+/// loop runs until it repeats (three times round), so its end leads into its start.
+pub fn spring_offsets(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64, looped: bool) -> Vec<(i32, i32)> {
+    let n = parent.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let pi = std::f64::consts::PI;
+    let f = sp.f.max(0.01);
+    let (k1, k2, k3) = (sp.z / (pi * f), 1.0 / ((2.0 * pi * f) * (2.0 * pi * f)), sp.r * sp.z / (2.0 * pi * f));
+    let h = 0.001;
+    let mut y = parent[0];
+    let mut v = (0.0, 0.0);
+    let mut prev = parent[if looped { n - 1 } else { 0 }];
+    let mut out = vec![(0, 0); n];
+    for _ in 0..if looped { 3 } else { 1 } {
+        for i in 0..n {
+            let x = parent[i];
+            let dur = (ms[i] / 1000.0).max(h);
+            // The parent's speed this frame, for the response term.
+            let xd = ((x.0 - prev.0) / dur, (x.1 - prev.1) / dur);
+            prev = x;
+            let steps = (dur / h).round().max(1.0) as usize;
+            for st in 0..steps {
+                y = (y.0 + h * v.0, y.1 + h * v.1);
+                let a = ((x.0 + k3 * xd.0 - y.0 - k1 * v.0) / k2, (x.1 + k3 * xd.1 - y.1 - k1 * v.1) / k2);
+                v = (v.0 + h * a.0, v.1 + h * a.1);
+                if st + 1 == (steps + 1) / 2 {
+                    let c = (y.0.clamp(x.0 - slack, x.0 + slack), y.1.clamp(x.1 - slack, x.1 + slack));
+                    out[i] = (js_round(c.0) as i32, js_round(c.1) as i32);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A follower's whole-pixel offset each frame: the parent's offset `lag` frames back (wrapping in a
@@ -920,7 +1249,7 @@ pub fn angle_pictures(s: &Sprite, bone: &str, compare: bool) -> Result<Vec<(f64,
     let k = s.bones.iter().position(|b| b.name == bone).ok_or_else(|| format!("no bone '{}'", bone))?;
     let sh = s.sheets.get(&k).ok_or_else(|| format!("bone {} has no angles=", bone))?;
     let b = &s.bones[k];
-    let g0 = s.grid(None)?;
+    let g0 = s.grid(b.view.as_deref())?;
     let w = g0.w as i32;
     let owner = owners(s, &g0, (0, 0));
     let own: Vec<rotate::Cell> = (0..g0.cells.len()).filter(|&i| owner[i] == Some(k)).map(|i| (i as i32 % w, i as i32 / w, g0.cells[i])).collect();
@@ -930,7 +1259,7 @@ pub fn angle_pictures(s: &Sprite, bone: &str, compare: bool) -> Result<Vec<(f64,
         if compare {
             sets.push((a, false, rotate::rotate_with(&own, b.pivot, a, b.method)));
         }
-        let cells = if e == 0 { own.clone() } else { sh.entries[e].iter().filter_map(|&(x, y, c)| s.held_char.get(&c).map(|&ch| (x, y, ch))).collect() };
+        let cells = if e == 0 && b.view.is_none() { own.clone() } else { sh.entries[e].iter().filter_map(|&(x, y, c)| s.held_char.get(&c).map(|&ch| (x, y, ch))).collect() };
         sets.push((a, true, cells));
     }
     let all = sets.iter().flat_map(|s| s.2.iter());
@@ -949,7 +1278,7 @@ pub fn angle_pictures(s: &Sprite, bone: &str, compare: bool) -> Result<Vec<(f64,
 
 /// Each sheet bone's entries and pivot, by bone name, for `held` items.
 fn held(s: &Sprite) -> HashMap<String, (Vec<Vec<(i32, i32, Rgb)>>, (f64, f64))> {
-    s.sheets.iter().map(|(&k, sh)| (s.bones[k].name.clone(), (sh.entries.clone(), sh.pivot))).collect()
+    s.sheets.iter().map(|(&k, sh)| (s.bones[k].name.clone(), (sh.entries[..sh.n].to_vec(), sh.pivot))).collect()
 }
 
 /// Every frame of a clip, with its duration in ms.
@@ -963,11 +1292,33 @@ pub fn render_bones(s: &Sprite, view: Option<&str>) -> Result<Frame, String> {
     let pieces = pieces(s)?;
     let held = held(s);
     let lib = Library { pics: &s.pics, pieces: &pieces, held: &held };
-    render_frame(s, s, &clip, &clip.frames[0], false, &lib, true)
+    Ok(render_frame(s, s, &clip, &clip.frames[0], false, &lib, true)?.0)
 }
 
 /// `render_clip`; with `bones`, each frame has its bones drawn over it (`mark_bones`).
 pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64, Frame)>, String> {
+    render_clip_full(s, name, bones, true)
+}
+
+/// Every frame of a clip without its afterimages, smears and effects (the motion checks measure
+/// the body, not its trail or the dust it raises).
+pub fn render_clip_bare(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
+    let mut b = s.clone();
+    for c in b.clips.iter_mut().filter(|c| c.name == name) {
+        for f in c.frames.iter_mut() {
+            f.fx.clear();
+            for op in f.ops.iter_mut() {
+                match op {
+                    Op::Turn { smear, .. } | Op::Pose { smear, .. } | Op::Reach { smear, .. } => *smear = None,
+                    _ => {}
+                }
+            }
+        }
+    }
+    render_clip_full(&b, name, false, false)
+}
+
+fn render_clip_full(s: &Sprite, name: &str, bones: bool, trails: bool) -> Result<Vec<(f64, Frame)>, String> {
     let clip = s.clips.iter().find(|c| c.name == name).ok_or_else(|| {
         let names: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
         format!("{}: no clip '{}' (has: {})", s.name, name, names.join(", "))
@@ -999,15 +1350,60 @@ pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64,
         &roomy
     };
     let mut out = Vec::new();
+    let mut bodies = Vec::new();
     for (i, f) in clip.frames.iter().enumerate() {
-        out.push((f.ms, render_frame(s, look, clip, f, i % 2 == 1, &lib, bones)?));
+        let (fr, body) = render_frame(s, look, clip, f, i % 2 == 1, &lib, bones)?;
+        out.push((f.ms, fr));
+        bodies.push(body);
+    }
+    // Afterimages: the bodies of the frames before, as fading copies on the empty pixels, a pixel
+    // clear of the frame's own figure (so its outline still meets empty space), their lower and
+    // right edges in the dark tone (a trail's rim faces away from the light too).
+    let n = clip.frames.len();
+    for (i, f) in clip.frames.iter().enumerate() {
+        let Some(ai) = f.afterimage.as_ref().filter(|_| trails) else { continue };
+        let (w, h) = (out[i].1.w, out[i].1.h);
+        let own: Vec<bool> = out[i].1.px.iter().map(|p| p.is_some()).collect();
+        let clear = |p: usize| {
+            let (x, y) = ((p % w) as i32, (p / w) as i32);
+            [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)].iter().all(|(dx, dy)| {
+                let (nx, ny) = (x + dx, y + dy);
+                nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h || !own[ny as usize * w + nx as usize]
+            })
+        };
+        let mut trail: Vec<Option<(usize, bool)>> = vec![None; w * h];
+        for k in 1..=ai.n {
+            if k >= n || (!clip.looped && k > i) {
+                break;
+            }
+            let j = (i + n - k) % n;
+            for (p, c) in bodies[j].iter().enumerate() {
+                // Further copies fade: the second keeps every other row, the third one row in three.
+                if (p / w) % k != 0 || trail[p].is_some() || !clear(p) {
+                    continue;
+                }
+                if let Some(c) = c {
+                    trail[p] = Some((k, super::luma(*c) >= 0.3));
+                }
+            }
+        }
+        let fr = &mut out[i].1;
+        for p in 0..w * h {
+            let Some((k, lit)) = trail[p] else { continue };
+            let light = super::mix(ai.c, s.style.ink, 0.22 * (k - 1) as f64);
+            let dark = super::mix(light, s.style.ink, 0.7);
+            let (x, y) = (p % w, p / w);
+            let rim = x + 1 >= w || y + 1 >= h || trail[p + 1].is_none() || trail[p + w].is_none();
+            fr.px[p] = Some(if lit && !rim { light } else { dark });
+        }
     }
     Ok(out)
 }
 
 /// One frame: `s` is the sprite as written (its groups and drawings), `look` the same sprite with
 /// its style points moved by the clip's room.
-fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool, lib: &Library, marks: bool) -> Result<Frame, String> {
+/// Gives the frame and the body alone on the canvas (for afterimages).
+fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool, lib: &Library, marks: bool) -> Result<(Frame, Vec<Option<Rgb>>), String> {
     let (rl, rt, _, _) = clip.room;
     let rig = s;
     let mut g = pose(s, f, clip.room)?;
@@ -1078,12 +1474,14 @@ fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool
     draw::draw(&mut cv, &f.under, (0, 0), odd, lib);
     let inked = draw::draw(&mut cv, &f.back, f.shift, odd, lib);
     cv.outline(&inked, ink);
+    let mut alone = vec![None; cw * chh];
     for i in 0..w * h {
         if let Some(c) = body.px[i] {
             let x = (i % w) as i32 - rl + clip.origin.0 + dx;
             let y = (i / w) as i32 - rt + clip.origin.1 + dy;
             if x >= 0 && y >= 0 && (x as usize) < cw && (y as usize) < chh {
                 cv.px[y as usize * cw + x as usize] = Some(c);
+                alone[y as usize * cw + x as usize] = Some(c);
             }
         }
     }
@@ -1093,7 +1491,7 @@ fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool
     if marks {
         mark_bones(rig, &f.ops, &mut cv, (clip.origin.0 + dx, clip.origin.1 + dy));
     }
-    Ok(Frame { w: cw, h: chh, px: cv.px })
+    Ok((Frame { w: cw, h: chh, px: cv.px }, alone))
 }
 
 /// Colours of the bone marks: the line from pivot to tip, the tip, the pivot.
@@ -1196,7 +1594,7 @@ mod tests {
     #[test]
     fn a_tween_ends_exactly_on_its_key() {
         let a = ClipFrame { ms: 100.0, ops: vec![turn(-30.0), Op::Move { sel: Sel::default(), dx: 0, dy: 0, fill: Fill::None, behind: false }], shift: (0, 0), ..ClipFrame::default() };
-        let b = ClipFrame { ms: 50.0, ops: vec![turn(150.0)], shift: (3, -2), tween: 4, ease: Ease::In, ..ClipFrame::default() };
+        let b = ClipFrame { ms: 50.0, ops: vec![turn(150.0)], shift: (3, -2), tween: 4, ease: Some(Ease::In), ..ClipFrame::default() };
         let mut clip = Clip { frames: vec![a, b.clone()], ..Clip::default() };
         finish(&mut clip, &[]);
         assert_eq!(clip.frames.len(), 5);
@@ -1231,11 +1629,84 @@ mod tests {
     fn a_body_follower_trails_the_shift() {
         let f = |dx: i32| ClipFrame { ms: 100.0, shift: (dx, 0), ..ClipFrame::default() };
         let cape = Sel { chars: Some("c".into()), ..Sel::default() };
-        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false }], ..Clip::default() };
+        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: None, slack: 0.0 }], ..Clip::default() };
         finish(&mut clip, &[]);
         // Frame 1: the body jumped 2 right, the cape still where the body was.
         assert_eq!(clip.frames[1].ops, vec![Op::Move { sel: cape, dx: -2, dy: 0, fill: Fill::None, behind: false }]);
         assert!(clip.frames[0].ops.is_empty() && clip.frames[2].ops.is_empty());
+    }
+
+    #[test]
+    fn a_spring_follower_lags_overshoots_once_and_settles() {
+        // The parent steps 10 px right at frame 1 and stays; frames of 20 ms.
+        let parent: Vec<(f64, f64)> = (0..40).map(|i| (if i == 0 { 0.0 } else { 10.0 }, 0.0)).collect();
+        let ms = vec![20.0; 40];
+        let o: Vec<i32> = spring_offsets(&parent, &ms, Spring { f: 4.0, z: 0.3, r: 0.0 }, 100.0, false).iter().map(|p| p.0).collect();
+        // It lags: not there on the first frame after the step.
+        assert!(o[1] < 10, "{:?}", o);
+        // It overshoots (once past 10) and comes back to rest on 10.
+        let peak = *o.iter().max().unwrap();
+        assert!(peak > 10, "{:?}", o);
+        assert_eq!(*o.last().unwrap(), 10);
+        // The time to get there is in ms, not frames: at 40 ms a frame it is as far along at the same
+        // time (frame 2 at 40 ms against frame 4 at 20 ms... within a pixel).
+        let o40: Vec<i32> = spring_offsets(&parent[..20], &[40.0; 20], Spring { f: 4.0, z: 0.3, r: 0.0 }, 100.0, false).iter().map(|p| p.0).collect();
+        assert!((o40[3] - o[5]).abs() <= 1, "{:?} {:?}", o40, o);
+        // Slack keeps it near its parent.
+        let s: Vec<i32> = spring_offsets(&parent, &ms, Spring { f: 1.0, z: 0.3, r: 0.0 }, 2.0, false).iter().map(|p| p.0).collect();
+        assert!(s.iter().zip(&parent).all(|(a, p)| (*a as f64 - p.0).abs() <= 2.0), "{:?}", s);
+        // A loop leads into itself: the same offsets whichever lap.
+        let lp: Vec<(f64, f64)> = (0..8).map(|i| ((i % 4) as f64 * 2.0, 0.0)).collect();
+        let a = spring_offsets(&lp, &[50.0; 8], Spring { f: 2.0, z: 0.5, r: 0.0 }, 10.0, true);
+        assert_eq!(a[..4], a[4..]);
+    }
+
+    #[test]
+    fn a_spline_passes_through_its_keys_smoothly() {
+        assert_eq!(spline(0.0, 1.0, 2.0, 3.0, 0.0, 0.0), 1.0);
+        assert_eq!(spline(0.0, 1.0, 2.0, 3.0, 1.0, 0.0), 2.0);
+        // On a straight run it is a straight line.
+        assert!((spline(0.0, 1.0, 2.0, 3.0, 0.5, 0.0) - 1.5).abs() < 1e-12);
+        // Tension 1 is linear whatever the neighbours; tension 0 bends toward them.
+        assert!((spline(5.0, 0.0, 1.0, -4.0, 0.5, 1.0) - 0.5).abs() < 1e-12);
+        assert!(spline(-5.0, 0.0, 1.0, 1.0, 0.5, 0.0) > 0.5);
+    }
+
+    #[test]
+    fn kinds_give_time_and_spacing_and_a_hitstop_freezes() {
+        let k = |kind: Kind, hit: f64| ClipFrame { ms: kind.ms(), kind: Some(kind), hitstop: hit, shake: 1, ops: vec![turn(90.0)], ..ClipFrame::default() };
+        assert_eq!(Kind::Contact.ms(), 67.0);
+        assert_eq!(k(Kind::Contact, 0.0).spacing(), Ease::In);
+        assert_eq!(k(Kind::Anticipation, 0.0).spacing(), Ease::Out);
+        let cape = Sel { chars: Some("c".into()), ..Sel::default() };
+        let mut a = k(Kind::Anticipation, 0.0);
+        a.shift = (0, 0);
+        let mut c = k(Kind::Contact, 120.0);
+        c.shift = (6, 0);
+        let mut clip = Clip { frames: vec![a, c], follows: vec![Follow { sel: cape, to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: Some(Spring { f: 3.0, z: 0.5, r: 0.0 }), slack: 8.0 }], ..Clip::default() };
+        finish(&mut clip, &[]);
+        // The contact, then its hit-stop: the same frame (followers frozen), shaken a pixel, 120 ms.
+        assert_eq!(clip.frames.len(), 3);
+        assert_eq!(clip.frames[2].ms, 120.0);
+        assert_eq!(clip.frames[2].shift, (7, 0));
+        assert_eq!(clip.frames[2].ops, clip.frames[1].ops);
+    }
+
+    #[test]
+    fn items_and_a_reach_onto_a_bone_ease_between_keys() {
+        let dot = |x: f64| Item::Dots { c: [1, 2, 3], pts: vec![(x, 0.0)] };
+        let a = ClipFrame { ms: 50.0, fx: vec![dot(0.0)], ..ClipFrame::default() };
+        let b = ClipFrame { ms: 50.0, fx: vec![dot(8.0)], ..ClipFrame::default() };
+        let m = tween(&a, &b, 0.5, &[]);
+        assert_eq!(m.fx, vec![dot(4.0)]);
+        // A hand that takes a grip: from its own point to the grip, not at once.
+        let bone = |name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)| Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None };
+        let rig = vec![bone("grip", (10.0, 0.0), None, (10.0, 4.0)), bone("up", (0.0, 0.0), None, (0.0, 5.0)), bone("lo", (0.0, 5.0), Some(1), (0.0, 10.0))];
+        let a = ClipFrame { ms: 50.0, ops: vec![Op::Reach { bone: 2, to: (0.0, 10.0), onto: None, bend: None, smear: None, behind: false }], ..ClipFrame::default() };
+        let b = ClipFrame { ms: 50.0, ops: vec![Op::Reach { bone: 2, to: (0.0, 0.0), onto: Some(0), bend: None, smear: None, behind: false }], ..ClipFrame::default() };
+        let m = tween(&a, &b, 0.5, &rig);
+        assert!(matches!(m.ops[0], Op::Reach { onto: None, to, .. } if (to.0 - 5.0).abs() < 1e-9 && (to.1 - 5.0).abs() < 1e-9), "{:?}", m.ops);
+        assert_eq!(tween(&a, &b, 1.0, &rig).ops, b.ops);
     }
 
     #[test]
