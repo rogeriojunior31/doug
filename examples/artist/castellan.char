@@ -347,7 +347,7 @@ end
 # pixels, 6% of his height); the whole figure is a pixel lower at contact and a pixel higher on
 # the passing (`shift`, the feet's targets moved against it so they stay on the floor). The far
 # arm hangs behind the cloak; the halberd arm barely moves (a loaded arm) and the halberd sways a
-# frame behind it; cloak, tabard and plume ride on springs (in ms), lagging the body's rise and fall and swinging
+# frame behind it; cloak, tabard and plume follow one or two frames behind the body's rise and fall, swinging
 # past it.
 clip walk canvas=64x84 at=5,5 room=5,5,5,2 loop
 follow plume to=body lag=1 behind
