@@ -1,7 +1,7 @@
 # Architecture
 
-Doug turns text files into pixel-art frames. Only `cli.rs` reads and writes files; every other
-module computes.
+Doug turns text files into pixel-art frames. Only `cli.rs` and `mcp.rs` read and write files; every
+other module computes.
 
 ```
 .char / .style / .parts ──► sprite::template (slots, extends, part libraries) ──► sprite::format (parse)
@@ -18,7 +18,8 @@ module computes.
 | Module | Holds |
 |---|---|
 | `main.rs` | Entry point |
-| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint` |
+| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `validate`, `watch`, `mcp`; `par_map` spreads clips over the cores |
+| `mcp.rs` | `doug mcp`: the Model Context Protocol server on stdio (JSON-RPC, base64 PNG image blocks), its tools over the same functions as the commands (`check` and `export` run the binary itself), the skill and reference compiled in as resources |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
 | `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
 | `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |
@@ -29,6 +30,7 @@ module computes.
 | `sprite/clean.rs` | Clean-up of turned cells on the region grid (pixel-perfect corners, lone cells, bites) |
 | `sprite/bones.rs` | The rig: bones, forward kinematics, two-bone IK (`solve`), where a drawn point lands (`place`) |
 | `sprite/ramp.rs` | Generated ramps in Oklab: `gen=` (hue-shifted round a base), `from=` (through key tones) |
+| `sprite/validate.rs` | Authoring mistakes that render without an error: chars with no region, unknown groups (with a near name), selection chars no region has |
 | `sprite/lint.rs` | Artist quality rules on rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps, flat, tones, colours), clip rules (boil, pop, still, wrap), ramp checks in Oklab; their warn and fail levels |
 | `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
 | `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |

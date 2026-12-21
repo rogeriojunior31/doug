@@ -5,7 +5,7 @@
 // does not run.
 
 use super::grid::{Grid, EMPTY};
-use super::{luma, mix, Frame, Region, Rgb, Sprite};
+use super::{luma, mix, Frame, Lamp, Region, Rgb, Sprite};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pass {
@@ -67,13 +67,29 @@ struct Layers<'a> {
     boxes: Vec<[i32; 4]>,
     tone: Vec<i32>,
     col: Vec<Option<Rgb>>,
+    /// Each char's region and ramp, looked up once per frame (chars under 256; others go through
+    /// the sprite's maps).
+    regs: Vec<Option<&'a Region>>,
+    rmps: Vec<Option<&'a Vec<Rgb>>>,
+    over: &'a [(char, Region)],
+    lamp: Option<&'a Lamp>,
 }
 
 impl<'a> Layers<'a> {
+    fn region(&self, ch: char) -> Option<&'a Region> {
+        match self.regs.get(ch as usize) {
+            Some(r) => *r,
+            None => self.over.iter().rfind(|(c, _)| *c == ch).map(|(_, r)| r).or_else(|| self.s.regions.get(&ch)),
+        }
+    }
+
     fn ramp(&self, ch: char) -> Option<&'a Vec<Rgb>> {
-        match self.s.regions.get(&ch) {
-            Some(Region::Ramp(n)) | Some(Region::Tone(n, _)) => self.s.ramps.get(n),
-            _ => None,
+        match self.rmps.get(ch as usize) {
+            Some(r) => *r,
+            None => match self.region(ch) {
+                Some(Region::Ramp(n)) | Some(Region::Tone(n, _)) => self.s.ramps.get(n),
+                _ => None,
+            },
         }
     }
 
@@ -89,9 +105,26 @@ impl<'a> Layers<'a> {
 
 /// Runs the sprite's style over a grid.
 pub fn apply(s: &Sprite, g: &Grid, odd: bool) -> Frame {
+    apply_with(s, g, odd, &[], s.lamp.as_ref())
+}
+
+/// `apply` with some regions replaced (a frame's `recolor`, as flat colours) and the lamp given,
+/// without copying the sprite.
+pub fn apply_with(s: &Sprite, g: &Grid, odd: bool, over: &[(char, Region)], lit: Option<&Lamp>) -> Frame {
     let (comp, boxes) = g.masses();
     let n = g.w * g.h;
-    let mut l = Layers { s, g, comp, boxes, tone: vec![-1; n], col: vec![None; n] };
+    let mut regs: Vec<Option<&Region>> = vec![None; 256];
+    let mut rmps: Vec<Option<&Vec<Rgb>>> = vec![None; 256];
+    for (&ch, r) in s.regions.iter().chain(over.iter().map(|(c, r)| (c, r))) {
+        if (ch as usize) < 256 {
+            regs[ch as usize] = Some(r);
+            rmps[ch as usize] = match r {
+                Region::Ramp(m) | Region::Tone(m, _) => s.ramps.get(m),
+                _ => None,
+            };
+        }
+    }
+    let mut l = Layers { s, g, comp, boxes, tone: vec![-1; n], col: vec![None; n], regs, rmps, over, lamp: lit };
     base_colours(&mut l, odd);
     for p in &s.style.passes {
         match *p {
@@ -118,7 +151,7 @@ fn base_colours(l: &mut Layers, odd: bool) {
         if ch == EMPTY {
             continue;
         }
-        l.col[i] = match l.s.regions.get(&ch) {
+        l.col[i] = match l.region(ch) {
             None => Some(MAGENTA),
             Some(Region::Flat(c)) => Some(if odd { *l.s.flicker.get(&ch).unwrap_or(c) } else { *c }),
             Some(Region::Tone(_, t)) => l.step(ch, *t as i32).or(Some(MAGENTA)),
@@ -135,7 +168,7 @@ fn shade(l: &mut Layers, wx: f64, wy: f64, cuts: (f64, f64), right: bool) {
         for x in 0..w {
             let i = (y * w + x) as usize;
             let ch = l.g.cells[i];
-            if ch == EMPTY || !matches!(l.s.regions.get(&ch), Some(Region::Ramp(_))) || l.ramp(ch).is_none() {
+            if ch == EMPTY || !matches!(l.region(ch), Some(Region::Ramp(_))) || l.ramp(ch).is_none() {
                 continue;
             }
             let b = l.boxes[l.comp[i] as usize];
@@ -208,7 +241,7 @@ fn despeckle(l: &mut Layers, times: usize) {
 }
 
 fn lamp(l: &mut Layers, near: f64, near_mix: f64, far: f64) {
-    let Some(lp) = l.s.lamp.clone() else { return };
+    let Some(lp) = l.lamp.cloned() else { return };
     let (w, h) = (l.g.w as i32, l.g.h as i32);
     for y in 0..h {
         for x in 0..w {
@@ -300,7 +333,7 @@ fn rim(l: &mut Layers, steps: i32, (dx, dy): (i32, i32), depth: i32, ramps: &[St
             if !(1..=depth).any(|k| l.g.at(x + dx * k, y + dy * k) == EMPTY) {
                 continue;
             }
-            let (name, t) = match l.s.regions.get(&ch) {
+            let (name, t) = match l.region(ch) {
                 Some(Region::Tone(n, t)) => (n, *t as i32),
                 Some(Region::Ramp(n)) if l.tone[i] >= 0 => (n, l.tone[i]),
                 _ => continue,
@@ -367,7 +400,14 @@ fn aa(l: &mut Layers, m: f64) {
 fn outline(l: &mut Layers, ink: Rgb, selective: bool, soften: f64, tones: bool) {
     let (w, h) = (l.g.w as i32, l.g.h as i32);
     let col = l.col.clone();
-    let fixed = |j: usize| tones && matches!(l.s.regions.get(&l.g.cells[j]), Some(Region::Tone(..)));
+    let regs = &l.regs;
+    let (sr, ov) = (l.s, l.over);
+    let region = |ch: char| match regs.get(ch as usize) {
+        Some(r) => *r,
+        None => ov.iter().rfind(|(c, _)| *c == ch).map(|(_, r)| r).or_else(|| sr.regions.get(&ch)),
+    };
+    let cells = l.g;
+    let fixed = |j: usize| tones && matches!(region(cells.cells[j]), Some(Region::Tone(..)));
     let shaded = |j: usize| col[j].is_some() && (l.tone[j] >= 0 || fixed(j));
     for y in 0..h {
         for x in 0..w {

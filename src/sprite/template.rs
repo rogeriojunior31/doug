@@ -462,6 +462,53 @@ pub fn encode_row(cells: &[char]) -> String {
     toks.join(" ")
 }
 
+/// One slot of a template: its name, its default value and the comment written after it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SlotInfo {
+    pub name: String,
+    pub default: String,
+    pub note: String,
+}
+
+/// A template's slots (base files merged, in order) and the parts of each library it reads
+/// (`parts FILE` lines, with the slots at their defaults): the menu a new character picks from.
+pub fn slots(text: &str, load: &Loader) -> Result<(Vec<SlotInfo>, Vec<(String, Vec<String>)>), String> {
+    let items = settle(items_of(&flatten(text, "", load, 0)?))?;
+    let mut out: Vec<SlotInfo> = Vec::new();
+    let mut vars: HashMap<String, String> = HashMap::new();
+    for it in &items {
+        if it.kind == "slot" {
+            let raw = &it.lines[0];
+            let code = strip_comment(raw).trim().to_string();
+            let mut w = code.splitn(3, char::is_whitespace);
+            w.next();
+            let name = w.next().ok_or("slot: missing name")?.to_string();
+            let default = w.next().unwrap_or("").trim().to_string();
+            let note = raw[strip_comment(raw).len()..].trim().trim_start_matches('#').trim().to_string();
+            vars.insert(name.clone(), default.clone());
+            match out.iter_mut().find(|s| s.name == name) {
+                Some(s) => {
+                    s.default = default;
+                    if !note.is_empty() {
+                        s.note = note;
+                    }
+                }
+                None => out.push(SlotInfo { name, default, note }),
+            }
+        }
+    }
+    let mut libs: Vec<(String, Vec<String>)> = Vec::new();
+    for it in &items {
+        if it.kind == "parts" {
+            let l = substitute(strip_comment(&it.lines[0]), &vars)?;
+            let path = l.split_whitespace().nth(1).ok_or("parts: missing file")?.to_string();
+            let names = parse_parts(&load(&path)?).map_err(|e| format!("{}: {}", path, e))?.into_iter().map(|p| p.name).collect();
+            libs.push((path, names));
+        }
+    }
+    Ok((out, libs))
+}
+
 /// Expands a template into a plain `.char`: base files merged, slots filled (`sets` override
 /// them), parts placed into the drawing and its views, and every `${...}` replaced.
 pub fn expand(text: &str, load: &Loader, sets: &[(String, String)]) -> Result<String, String> {

@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (AI agents and speed)
+
+- `doug mcp`: a Model Context Protocol server on stdio, with no new dependency. Its `render` tool
+  returns the drawing or a clip's frames as a PNG image block, with the file's problems and the
+  lint findings that warn or fail beside it, so an agent sees and fixes in one call per step; also
+  `grid`, `lint`, `validate`, `check`, `slots`, `new` and `export`, the skill and `docs/sprites.md`
+  as resources, and a `new_character` prompt. Answers the `initialize` handshake (2024-11-05 to
+  2025-11-25) and the stateless 2026-07-28 `server/discover`.
+- `doug validate`: chars with no region (magenta), groups a selection names that do not exist
+  (with a near name), selection chars no region has. It finds two in `castellan.char`'s attack
+  (`follow cape`, `follow crest`), listed in the roadmap.
+- Free colours: `region C gen:#rrggbb[:STEPS]`, so a template's colour slot takes any colour and
+  keeps its shading (`--set cloth=gen:#2f6d8a`).
+- A `fast` build profile (no LTO, 16 codegen units, incremental): a rebuild after an edit in
+  seconds instead of about 35 s. Releases keep fat LTO.
+
+### Changed (speed; every frame unchanged)
+
+- The GIF encoder's LZW dictionary is a flat table and palette indices are found at 1x: about 2x
+  faster at `--scale 8`.
+- The style looks regions and ramps up in a per-frame table, and a frame's recolour and lamp no
+  longer copy the whole sprite.
+- `--every-clip` and `lint --clips` render clips on every core; `solidity` takes each row's ends
+  only. The knight's `--every-clip` went from about 150 ms to 45 ms, its `lint --clips` from 315
+  ms to 110 ms, all 30 warriors' clips from 3.7 s to 1.5 s.
+
 ### Added (palettes, milestone 12)
 
 - The lantern warden (`examples/artist/warden.char`, painted by `tools/artist/warden.py`): a

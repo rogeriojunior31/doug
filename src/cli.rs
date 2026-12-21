@@ -13,10 +13,12 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
+  doug validate FILE.char ... [--json] [--set SLOT=VALUE ...]
+  doug mcp     (an MCP server on stdio: render, grid, lint, validate, check, slots, new, export for an AI agent)
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | new | export | import | diff | check | lint | watch (each alone prints its usage)
+Commands: doug sprite | new | export | import | diff | check | lint | watch | validate | mcp (each alone prints its usage)
 ";
 
 /// The colourway every file is read in (`--palette NAME`, taken out of the arguments by `run`).
@@ -45,6 +47,8 @@ pub fn run() {
         Some("check") => cmd_check(&args[2..]),
         Some("lint") => cmd_lint(&args[2..]),
         Some("watch") => cmd_watch(&args[2..]),
+        Some("validate") => cmd_validate(&args[2..]),
+        Some("mcp") => crate::mcp::serve(),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -210,9 +214,10 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         }
         let stem = std::path::Path::new(&file).file_stem().and_then(|f| f.to_str()).unwrap_or("sprite").to_string();
         std::fs::create_dir_all(&out).map_err(|e| format!("{}: {}", out, e))?;
-        for c in &s.clips {
-            let frames = crate::sprite::anim::render_clip_with(&s, &c.name, bones)?;
-            write(&format!("{}/{}.{}.txt", out.trim_end_matches(['/', '\\']), stem, c.name), crate::sprite::format::clip_text(&c.name, &frames).into_bytes())?;
+        // Clips rendered on every core (a shared counter hands out the next clip), written in order.
+        let texts = par_map(&s.clips, |c| crate::sprite::anim::render_clip_with(&s, &c.name, bones).map(|f| crate::sprite::format::clip_text(&c.name, &f)));
+        for (c, t) in s.clips.iter().zip(texts) {
+            write(&format!("{}/{}.{}.txt", out.trim_end_matches(['/', '\\']), stem, c.name), t?.into_bytes())?;
         }
         return Ok(());
     }
@@ -354,7 +359,7 @@ fn angle_sheet_out(s: &crate::sprite::Sprite, bone: &str, compare: bool, scale: 
 
 /// A drawing's region grid as a `rows` block, one char per pixel, to read and edit by hand: rows
 /// indented under an x ruler, a `# y=N` comment every ten rows (both comments to the parser).
-fn grid_text(s: &crate::sprite::Sprite, view: Option<&str>) -> Result<String, String> {
+pub(crate) fn grid_text(s: &crate::sprite::Sprite, view: Option<&str>) -> Result<String, String> {
     let g = s.grid(view)?;
     let tens: String = (0..g.w).map(|x| if x % 10 == 0 { char::from(b'0' + (x / 10 % 10) as u8) } else { ' ' }).collect();
     let ones: String = (0..g.w).map(|x| char::from(b'0' + (x % 10) as u8)).collect();
@@ -386,7 +391,7 @@ fn read_sprite(file: &str) -> Result<crate::sprite::Sprite, String> {
 }
 
 /// A file's text and a loader for the files it names (paths relative to it).
-fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String, String>), String> {
+pub(crate) fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String, String>), String> {
     let dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
     let load = move |name: &str| -> Result<String, String> {
@@ -429,11 +434,17 @@ fn cmd_new(args: &[String]) -> Result<(), String> {
     if file.is_empty() || out.is_empty() {
         return Err("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char".to_string());
     }
+    new_file(&file, &sets, &out)
+}
+
+/// Writes `out`, a plain character file made from the template `file` with `sets` (`doug new`).
+pub(crate) fn new_file(file: &str, sets: &[(String, String)], out: &str) -> Result<(), String> {
+    let (file, out) = (file.to_string(), out.to_string());
     let (text, load) = file_and_loader(&file)?;
     if !crate::sprite::template::uses_templates(&text) {
         return Err(format!("{}: not a template (no extends, slot, parts or place line)", file));
     }
-    let plain = crate::sprite::template::expand(&text, &load, &sets).map_err(|e| format!("{}: {}", file, e))?;
+    let plain = crate::sprite::template::expand(&text, &load, sets).map_err(|e| format!("{}: {}", file, e))?;
     // The file must parse as it is written.
     let check_load = |name: &str| load(name);
     crate::sprite::format::parse(&plain, &check_load).map_err(|e| format!("{}: the expanded file does not parse: {}", file, e))?;
@@ -772,13 +783,68 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `doug validate FILE.char ... [--json] [--set SLOT=VALUE ...]`: the mistakes that render without
+/// an error (`sprite::validate`): chars with no region, unknown groups, selection chars no region
+/// has. Fails when it finds any.
+fn cmd_validate(args: &[String]) -> Result<(), String> {
+    let mut files: Vec<String> = Vec::new();
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut json = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => json = true,
+            "--set" => {
+                sets.push(slot_value(args.get(i + 1).ok_or("--set needs a value")?)?);
+                i += 1;
+            }
+            a if !a.starts_with('-') => files.push(a.to_string()),
+            a => return Err(format!("validate: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if files.is_empty() {
+        return Err("usage: doug validate FILE.char ... [--json] [--set SLOT=VALUE ...]".to_string());
+    }
+    let mut bad = 0;
+    let mut js: Vec<String> = Vec::new();
+    for file in &files {
+        let s = read_sprite_with(file, &sets)?;
+        let p = crate::sprite::validate::problems(&s);
+        bad += p.len();
+        if json {
+            let items: Vec<String> = p
+                .iter()
+                .map(|p| {
+                    let cells: Vec<String> = p.cells.iter().map(|c| format!("[{},{}]", c.0, c.1)).collect();
+                    format!("{{\"kind\":{},\"message\":{},\"cells\":[{}]}}", json_str(p.kind), json_str(&p.message), cells.join(","))
+                })
+                .collect();
+            js.push(format!("{{\"file\":{},\"problems\":[{}]}}", json_str(file), items.join(",")));
+            continue;
+        }
+        for p in &p {
+            let cells: Vec<String> = p.cells.iter().map(|c| format!("{},{}", c.0, c.1)).collect();
+            println!("{}: {}{}", file, p.message, if cells.is_empty() { String::new() } else { format!(" at {}", cells.join(" ")) });
+        }
+        println!("{}: {}", file, if p.is_empty() { "ok".to_string() } else { format!("{} problems", p.len()) });
+    }
+    if json {
+        println!("[{}]", js.join(","));
+    }
+    if bad > 0 {
+        return Err(String::new());
+    }
+    Ok(())
+}
+
 /// One linted frame or clip: its label and findings.
 struct Linted {
     label: String,
     findings: Vec<crate::sprite::lint::Finding>,
 }
 
-fn json_str(s: &str) -> String {
+pub(crate) fn json_str(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
@@ -873,13 +939,23 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         }
         if let Some(only) = &clips {
             let names: Vec<String> = only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
-            for n in &names {
+            // One thread per clip (each renders and lints its frames); results kept in clip order.
+            let one = |n: &String| -> Result<Vec<Linted>, String> {
                 let frames = crate::sprite::anim::render_clip_untrailed(&s, n)?;
                 let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+                let mut v = Vec::new();
                 for (k, (_, f)) in frames.iter().enumerate() {
-                    out.push(Linted { label: format!("clip {} frame {}", n, k), findings: lint::frame(f, &cx) });
+                    v.push(Linted { label: format!("clip {} frame {}", n, k), findings: lint::frame(f, &cx) });
                 }
-                out.push(Linted { label: format!("clip {}", n), findings: lint::clip(&frames, c.looped, n.starts_with("idle"), &cx) });
+                v.push(Linted { label: format!("clip {}", n), findings: lint::clip(&frames, c.looped, n.starts_with("idle"), &cx) });
+                Ok(v)
+            };
+            let done: Vec<Result<Vec<Linted>, String>> = std::thread::scope(|sc| {
+                let hs: Vec<_> = names.iter().map(|n| sc.spawn(|| one(n))).collect();
+                hs.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            for r in done {
+                out.extend(r?);
             }
         }
         let ramps = lint::ramps(&s);
@@ -1373,4 +1449,33 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// `items.iter().map(f)` on up to `available_parallelism` threads, results in item order.
+fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len().max(1));
+    let next = AtomicUsize::new(0);
+    let mut out: Vec<Option<R>> = (0..items.len()).map(|_| None).collect();
+    let parts: Vec<Vec<(usize, R)>> = std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..n)
+            .map(|_| {
+                sc.spawn(|| {
+                    let mut got = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= items.len() {
+                            break got;
+                        }
+                        got.push((i, f(&items[i])));
+                    }
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for (i, r) in parts.into_iter().flatten() {
+        out[i] = Some(r);
+    }
+    out.into_iter().map(|r| r.unwrap()).collect()
 }

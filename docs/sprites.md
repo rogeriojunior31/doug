@@ -95,6 +95,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
+| `region C gen:#rrggbb[:STEPS]` | A free colour: a ramp generated round it (hue-shifted, as `gen=` with its defaults), as many steps as the file's most common ramp unless `:STEPS` says. Mostly for template colour slots: `--set cloth=gen:#2f6d8a` |
 | `region C #rrggbb` | One flat colour. A char is defined once per file (twice is an error; a file that `extends` another may redefine its parent's) |
 | `region "#" ...` | Quote a char a line would read as a comment or a quote |
 | `mark X0,Y0 X1,Y1 C` | A seam: a 4-connected stroke of `C`, only over ink, main drawing only |
@@ -575,6 +576,11 @@ greatsword, leather armour) and `condor_cleric.char` (from `robed.char`: Andean 
 ruff). `regress.sh` checks they are what `doug new` writes, that they draw as recorded in
 `tests/sprites/templates/` and that no pixel is magenta (an unknown region).
 
+Any colour slot takes a free colour too, shaded like the ramp it replaces:
+`doug new examples/vults/humanoid.char --set cloth=gen:#2f6d8a --set metal=gen:#7a6a50 -o hero.char`.
+`doug mcp`'s `slots` tool lists a template's slots with their notes, the parts of each library and
+the named ramps.
+
 ## Adapters
 
 Adapters convert at the edges (`src/adapt/`); the sprite core never calls them.
@@ -696,6 +702,45 @@ ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.68
 ramp crimson gen=#6a2230 steps=7 hue=26 sat=0.4 spread=0.5
 ramp stone from=#1c1a22,#6c6470,#d8d0c4 steps=6
 ```
+
+## Validate
+
+`doug validate FILE.char ... [--json] [--set SLOT=VALUE ...]` lists the mistakes that render without
+an error: a char in a drawing or view with no `region` line (drawn magenta; its count and first
+cells), a selection (`group`, `bone`, clip operation or `follow`) naming a group that does not
+exist (it selects nothing; a near name is suggested), and a selection char no region has. It exits
+non-zero when it finds any. The converted `revenant.char` keeps one (the app's clips name a char its
+drawing lacks), and `castellan.char`'s attack names two groups it does not have (see the roadmap).
+
+## With an AI agent: `doug mcp`
+
+`doug mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on stdio (one
+JSON-RPC message a line; the `initialize` handshake of 2024-11-05 to 2025-11-25 and the stateless
+2026-07-28 `server/discover`). An agent then draws in one call per step: it edits the `.char` with
+its own file tools and calls `render`, which returns the picture itself and, beside it, what to fix.
+
+| Tool | Does |
+|---|---|
+| `render` | A drawing, view or clip (`path` or `source`, `view`, `clip`, `set`, `palette`, `scale`, `columns`, `light`, `mirror`, `normals`, `bones`, `save`) as a PNG image, a clip's frames tiled about square; with `ok`, `problems` (as `validate`) and `lint` (only what warns or fails, fails first, cells in frame coordinates). The default scale fits about 1200 px |
+| `grid` | The region grid as an editable `rows ... end` block (`--grid`) |
+| `lint` | Every drawing (and with `clips` every clip frame and the clip rules): what warns or fails, and ramp warnings |
+| `validate` | As `doug validate` |
+| `check` | `doug check` (`clips`, `motion`) |
+| `slots` | A template's slots with their defaults and notes, the parts of each library, the named ramps and palettes |
+| `new` | `doug new` (`template`, `set`, `out`), then `render` of the new file |
+| `export` | `doug export` (`format`, `out`, `clips`, `normals`, `split_fx`, `palette`) |
+
+Resources hold the agent skill (`doug://skill/SKILL.md` and its references), the starter goblin with
+the style it names, and this file (`doug://docs/sprites.md`), compiled in, so the binary is all an
+agent needs. The prompt `new_character` (`description`, `size`, `clips`, `palette`) sets out the
+workflow. A client config:
+
+```json
+{ "mcpServers": { "doug": { "command": "/path/to/doug", "args": ["mcp"] } } }
+```
+
+Paths are relative to the server's working directory; give absolute ones when unsure. With `source`
+instead of `path`, `dir` is where its `style`, `include` and `parts` lines are read.
 
 ## Lint
 

@@ -203,10 +203,12 @@ pub fn frame_png(f: &Frame, scale: usize) -> Vec<u8> {
 
 /// LZW for GIF (8-bit symbols, codes up to 12 bits), packed least significant bit first.
 fn lzw(idx: &[u8]) -> Vec<u8> {
-    use std::collections::HashMap;
     let (clear, end) = (256u32, 257u32);
     let mut b = Bits { out: Vec::new(), acc: 0, n: 0 };
-    let mut dict: HashMap<(u32, u8), u32> = HashMap::new();
+    // The dictionary as a flat table: child code of (prefix code, symbol), 0 for none (code 0 is
+    // never a child, children start at 258). Reset clears only the rows in use.
+    let mut dict: Vec<u16> = vec![0; 4096 * 256];
+    let mut used: Vec<usize> = Vec::with_capacity(4096);
     let mut next = 258u32;
     let mut width = 9u32;
     b.put(clear, width);
@@ -214,19 +216,22 @@ fn lzw(idx: &[u8]) -> Vec<u8> {
     for &s in idx {
         match cur {
             None => cur = Some(s as u32),
-            Some(c) => match dict.get(&(c, s)) {
-                Some(&code) => cur = Some(code),
-                None => {
+            Some(c) => match dict[(c as usize) << 8 | s as usize] {
+                code if code != 0 => cur = Some(code as u32),
+                _ => {
                     b.put(c, width);
                     if next < 4096 {
-                        dict.insert((c, s), next);
+                        dict[(c as usize) << 8 | s as usize] = next as u16;
+                        used.push((c as usize) << 8 | s as usize);
                         next += 1;
                         if next > (1 << width) && width < 12 {
                             width += 1;
                         }
                     } else {
                         b.put(clear, width);
-                        dict.clear();
+                        for k in used.drain(..) {
+                            dict[k] = 0;
+                        }
                         next = 258;
                         width = 9;
                     }
@@ -253,21 +258,38 @@ pub fn gif(frames: &[(f64, Frame)], scale: usize) -> Vec<u8> {
     out.extend([w as u8, (w >> 8) as u8, h as u8, (h >> 8) as u8, 0, 0, 0]);
     out.extend(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
     for (ms, f) in frames {
+        // Indices at 1x (first-seen order is the same as at any scale), then enlarged.
         let mut table: Vec<Rgb> = Vec::new();
-        let mut idx = Vec::with_capacity(w * h);
-        for y in 0..h {
-            for x in 0..w {
-                idx.push(match f.px[(y / scale) * f.w + x / scale] {
-                    None => CLEAR_INDEX,
-                    Some(c) => match table.iter().position(|t| *t == c) {
+        let mut last: Option<(Rgb, u8)> = None;
+        let small: Vec<u8> = f
+            .px
+            .iter()
+            .map(|p| match *p {
+                None => CLEAR_INDEX,
+                Some(c) => {
+                    if let Some((lc, k)) = last {
+                        if lc == c {
+                            return k;
+                        }
+                    }
+                    let k = match table.iter().position(|t| *t == c) {
                         Some(k) => k as u8,
                         None if table.len() < 255 => {
                             table.push(c);
                             (table.len() - 1) as u8
                         }
                         None => nearest(&table, c),
-                    },
-                });
+                    };
+                    last = Some((c, k));
+                    k
+                }
+            })
+            .collect();
+        let mut idx = Vec::with_capacity(w * h);
+        for y in 0..h {
+            let row = &small[(y / scale) * f.w..(y / scale + 1) * f.w];
+            for x in 0..w {
+                idx.push(row[x / scale]);
             }
         }
         let cs = ((ms / 10.0).round() as usize).max(2);

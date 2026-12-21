@@ -340,6 +340,15 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ## Open points (not yet assigned)
 
+- [x] An AI agent drives Doug through `doug mcp` (render returns the picture with its problems and
+  lint), and `doug validate` catches what renders silently wrong.
+- [ ] `castellan.char`'s `attack` follows groups `cape` and `crest`, which it does not have (its
+  groups are `cloak` and `plume`), so in the attack the cloak and plume do not follow
+  (`doug validate`). Fix in `tools/artist/castellan.py`, look at the GIF, re-record.
+- [ ] The humanoid template's spear crosses the condor head's face; nothing warns when two parts
+  overlap a face. A `check --parts` for roles covering eyes would.
+- [ ] `regress.sh` could gate `doug validate` on the artist examples once the castellan is fixed.
+
 - [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
   (the converted warriors) do not use sheets.

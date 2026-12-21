@@ -20,6 +20,12 @@ reference files beside it hold the recipes:
 - [reference/export.md](reference/export.md): every output, Aseprite and app sheets, import, diff. Read before step 5.
 - [reference/quality.md](reference/quality.md): artist quality: `doug lint` (lone pixels, jaggies, doubled corners, banding, pillow shading, ramps, boil), clean-up passes, angle sheets for held weapons. Read before steps 3 and 4.
 
+**With MCP:** if your client can run an MCP server, add `doug mcp` (`{"command": "/path/to/doug",
+"args": ["mcp"]}`). Then each step below is one tool call: `render` returns the picture itself with
+the file's problems and lint findings beside it (no PNG to open, no grep), `grid` the editable rows,
+`slots` and `new` a template's menu and a new character, `check` and `export` as below. The
+workflow and its "Done when" lines stay the same.
+
 Commands below are bash (Git Bash on Windows). Set `DOUG_REPO` to the Doug checkout
 (`export DOUG_REPO=/path/to/doug`). Work in your own directory, not inside the repo's `examples/`.
 
@@ -70,13 +76,17 @@ Rename it on its `sprite NAME WxH` line.
 doug sprite imp.char -o imp.png --scale 10
 doug sprite imp.char -o imp.txt
 grep -qi ff00ff imp.txt && echo "magenta: a char has no region line" || echo "no magenta"
+doug validate imp.char
 ```
+
+`doug validate` lists what renders without an error but is wrong: a char with no region (magenta),
+a group a clip names that does not exist (it moves nothing), with a near name to use.
 
 Open `imp.png` with your image-reading tool and describe what you see: silhouette, face, where the
 light falls, any stray or missing pixel. Magenta pixels are chars with no `region` line.
 
-**Done when** you have looked at the PNG, written down every flaw you see (or "none"), and the
-grep prints `no magenta`.
+**Done when** you have looked at the PNG, written down every flaw you see (or "none"), the
+grep prints `no magenta` and `doug validate` prints `ok`.
 
 ## 3. Draw and fix
 

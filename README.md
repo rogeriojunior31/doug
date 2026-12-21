@@ -240,10 +240,18 @@ doug sprite monk.char --clip idle --water -o ../../out/try/pond.gif --scale 5   
 doug export courier.char --format aseprite --normals --split-fx -o ../../out/try/courier.json  # + normals and effects sheets
 cd ../../out/try
 doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear -o hero.char
+doug new ../../examples/vults/humanoid.char --set cloth=gen:#2f6d8a --set metal=gen:#7a6a50 -o tide.char   # any colour, shaded
+doug validate tide.char                                        # chars with no region, groups that do not exist
 ```
 
 To draw with an AI agent, the [agent skill](skills/doug-sprites/SKILL.md) gives the same workflow
-step by step, with recipes for idle, attack, hurt, death and hop, and the common pitfalls.
+step by step, with recipes for idle, attack, hurt, death and hop, and the common pitfalls. Or run
+Doug as an MCP server, `doug mcp`: the agent edits the file and calls `render`, which hands back the
+picture itself with what to fix beside it (`docs/sprites.md`, "With an AI agent"):
+
+```json
+{ "mcpServers": { "doug": { "command": "/path/to/doug", "args": ["mcp"] } } }
+```
 
 ## What is in the repo
 

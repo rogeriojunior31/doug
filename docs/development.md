@@ -5,8 +5,9 @@
 ```sh
 cargo build --release          # target/release/doug(.exe)
 cargo test --release           # unit tests
+cargo build --profile fast     # target/fast/doug: no LTO, incremental; a rebuild in seconds while you work
 bash tools/doug/regress.sh     # unit tests + recorded frames, three Vults warriors (~20 s)
-DOUG_FULL=1 bash tools/doug/regress.sh   # all 30 warriors (a few minutes)
+DOUG_FULL=1 bash tools/doug/regress.sh   # all 30 warriors (under a minute with a warm build)
 ```
 
 On Windows, run `regress.sh` in Git Bash. By default it checks three Vults warriors, which between
