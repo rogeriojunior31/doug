@@ -579,6 +579,7 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
     let mut files: Vec<String> = Vec::new();
     let mut clips: Option<Option<Vec<String>>> = None;
     let (mut json, mut strict, mut summary) = (false, false, false);
+    let mut ground: Option<crate::sprite::Rgb> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -594,13 +595,18 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
             "--json" => json = true,
             "--strict" => strict = true,
             "--summary" => summary = true,
+            "--ground" => {
+                let v = args.get(i + 1).ok_or("lint: --ground needs a colour, #rrggbb")?;
+                ground = Some(crate::sprite::hex(v).ok_or_else(|| format!("lint: --ground: '{}' is not #rrggbb", v))?);
+                i += 1;
+            }
             a if !a.starts_with('-') => files.push(a.to_string()),
             a => return Err(format!("lint: unknown argument '{}'", a)),
         }
         i += 1;
     }
     if files.is_empty() {
-        return Err("usage: doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]".to_string());
+        return Err("usage: doug lint FILE.char ... [--clips [A,B,...]] [--ground #rrggbb] [--json] [--strict] [--summary]".to_string());
     }
     let mut worst = Grade::Ok;
     let mut spread: std::collections::BTreeMap<&'static str, Vec<f64>> = std::collections::BTreeMap::new();
@@ -609,7 +615,8 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
     let mut js: Vec<String> = Vec::new();
     for file in &files {
         let s = read_sprite(file)?;
-        let cx = lint::Ctx::of(&s);
+        let mut cx = lint::Ctx::of(&s);
+        cx.ground = ground;
         let mut out: Vec<Linted> = Vec::new();
         let mut views: Vec<Option<String>> = vec![None];
         let mut vn: Vec<&String> = s.views.keys().collect();
@@ -617,7 +624,11 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         views.extend(vn.into_iter().map(|v| Some(v.clone())));
         for v in &views {
             let f = s.render(v.as_deref(), false)?;
-            out.push(Linted { label: format!("drawing {}", v.as_deref().unwrap_or("main")), findings: lint::frame(&f, &cx) });
+            let mut findings = lint::frame(&f, &cx);
+            if v.is_none() {
+                findings.extend(lint::head(&s));
+            }
+            out.push(Linted { label: format!("drawing {}", v.as_deref().unwrap_or("main")), findings });
         }
         // The odd frame (flicker, sparks; the main drawing again when it has none).
         {

@@ -142,7 +142,13 @@ The moods are `calm`, `stern` and `pained` (brow and mouth change by a pixel or 
   - a sheet of the three moods at two sizes is shown;
   - `tools/artist/check.sh` and `regress.sh` pass.
 
-### 7. Lint for readability: head, silhouette, ground (medium, M11)
+### 7. Lint for readability: head, silhouette, ground (medium, M11, done)
+
+Done: `head`, `silhouette` (a blob check: the figure's share of its convex hull) and `ground`
+(`--ground #rrggbb`), levels set over the artist characters and all 30 Vults warriors (worst:
+silhouette 93 %, ground 64 % on the README's ground). Not done: comparing a clip's key frames
+(a silhouette that collapses between keys).
+
 
 Three new `doug lint` rules, in `src/sprite/lint.rs`, documented in `docs/sprites.md` (the
 rules table):

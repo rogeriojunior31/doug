@@ -682,7 +682,7 @@ ramp stone from=#1c1a22,#6c6470,#d8d0c4 steps=6
 
 ## Lint
 
-`doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]` runs artist quality
+`doug lint FILE.char ... [--clips [A,B,...]] [--ground #rrggbb] [--json] [--strict] [--summary]` runs artist quality
 checks on rendered frames at 1x: every drawing and view and the odd frame, and with `--clips` every
 frame of every clip (or those listed) plus the clip rules. For each frame it prints the rules that
 warn or fail with their count, value and first cells (x,y on the frame), then each ramp's report,
@@ -706,6 +706,9 @@ of each rule over every frame linted. The rules, what they find and why, with th
 | `flat`: material mass of 12+ px in one tone | masses | 3 | 6 |
 | `tones`: tones besides the ink in a figure 24+ px tall (a minimum) | tones | under 8 | under 4 |
 | `colours`: colours in the frame | colours | 50 | 64 |
+| `silhouette`: the figure's pixels as a share of its convex hull; near 100 is a blob that does not read filled black at 1x (limbs, weapon and cloth stand out of a readable one) | % | 93 | 97 |
+| `ground` (with `--ground #rrggbb`, the background it is shown on): edge pixels lost on it, where neither the pixel nor one beside it differs from the ground by 0.1 in Oklab lightness | % of edge pixels | 35 | 70 |
+| `head` (main drawing, when a `head` group or bone exists): the smaller side of the head's box; under 7 a face cannot hold an eye, a brow and a nose (a minimum) | px | under 7 | under 5 |
 | `boil` (loops): ramp-tone pixel changing and coming back within 2 frames, nothing within 2 px of it changing | per 1000 | 1 | 3 |
 | `pop`: steps where the trunk's box jumps (width by 5+, height by 4+); the trunk is the frame eroded 3 times, its largest piece (arms, shafts, smears left out) | steps | 2 | 6 |
 | `still` (looping idles): longest time with no change | ms | 333 | 1000 |

@@ -32,6 +32,9 @@ value passes its fail level.
 | `flat` | a material mass of 12 pixels or more in one tone | a part with no form reads as a cut-out (pixelcore readability) |
 | `tones` | tones besides the ink, in a figure 24 pixels tall or more | fewer than 4 cannot model a form (pixelcore) |
 | `colours` | colours in the frame | Blasphemous-scale figures sit around 30 to 60 |
+| `silhouette` | the figure's pixels as a share of its convex hull | a figure must read filled black at 1x: limbs, weapon and cloth standing out of the mass; near 100 % is a blob |
+| `ground` | with `--ground #rrggbb`: edge pixels as dark (or light) as the background | the silhouette melts into the ground there; a rim light or a lighter edge material fixes it |
+| `head` | the head's smaller side, in pixels | under 7 a face cannot hold an eye, a brow and a nose |
 | `boil` | in a loop, a ramp-tone pixel that changes and comes back within 2 frames while nothing round it moves | shading that flickers on parts that should be still |
 | `pop` | a step where the figure's box jumps (width by over 4, height by over 3) | a jump that is not motion; an attack's smears may cause a few |
 | `still` | in a looping idle, the longest time nothing changes (ms) | an idle frozen for over a third of a second looks paused (pixelcore) |

@@ -65,6 +65,9 @@ pub const RULES: &[Rule] = &[
     Rule { name: "flat", unit: "masses", warn: 3.0, fail: 6.0, low: false },
     Rule { name: "tones", unit: "tones", warn: 8.0, fail: 4.0, low: true },
     Rule { name: "colours", unit: "colours", warn: 50.0, fail: 64.0, low: false },
+    Rule { name: "head", unit: "px", warn: 7.0, fail: 5.0, low: true },
+    Rule { name: "silhouette", unit: "%", warn: 93.0, fail: 97.0, low: false },
+    Rule { name: "ground", unit: "%", warn: 35.0, fail: 70.0, low: false },
     Rule { name: "boil", unit: "/k", warn: 1.0, fail: 3.0, low: false },
     Rule { name: "pop", unit: "steps", warn: 2.0, fail: 6.0, low: false },
     Rule { name: "still", unit: "ms", warn: 333.0, fail: 1000.0, low: false },
@@ -111,6 +114,8 @@ pub struct Ctx {
     pub tone: HashMap<Rgb, (usize, usize)>,
     /// Light from the top right (else the top left).
     pub right: bool,
+    /// The background the sprite is shown on (`doug lint --ground`): the `ground` rule runs when set.
+    pub ground: Option<Rgb>,
 }
 
 impl Ctx {
@@ -140,7 +145,7 @@ impl Ctx {
                 tone.entry(*c).or_insert((k, j));
             }
         }
-        Ctx { ink: s.style.ink, skip, tone, right }
+        Ctx { ink: s.style.ink, skip, tone, right, ground: None }
     }
 }
 
@@ -249,7 +254,100 @@ pub fn frame(f: &Frame, cx: &Ctx) -> Vec<Finding> {
     let tones = if tall >= 24 { cols.len() as f64 } else { 99.0 };
     out.push(Finding { rule: "tones", count: cols.len(), value: tones, cells: Vec::new() });
     out.push(Finding { rule: "colours", count: colours, value: colours as f64, cells: Vec::new() });
+    out.push(Finding { rule: "silhouette", count: ink, value: solidity(f), cells: Vec::new() });
+    if let Some(g) = cx.ground {
+        let lost = ground(f, g);
+        let edge = (0..f.h as i32).flat_map(|y| (0..f.w as i32).map(move |x| (x, y))).filter(|&(x, y)| on_edge(f, x, y)).count();
+        let v = share(lost.len(), edge);
+        out.push(found("ground", lost, v));
+    }
     out
+}
+
+/// Silhouette: the figure's ink as a share of its convex hull. A figure whose limbs, weapon and
+/// cloth stand out of its mass reads at 1x filled black; one that fills its hull is a blob.
+pub fn solidity(f: &Frame) -> f64 {
+    let mut pts: Vec<(i64, i64)> = Vec::new();
+    let mut ink = 0usize;
+    for y in 0..f.h {
+        for x in 0..f.w {
+            if f.px[y * f.w + x].is_some() {
+                ink += 1;
+                let (x, y) = (x as i64, y as i64);
+                pts.extend_from_slice(&[(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]);
+            }
+        }
+    }
+    if ink == 0 {
+        return 0.0;
+    }
+    pts.sort();
+    pts.dedup();
+    let cross = |o: (i64, i64), a: (i64, i64), b: (i64, i64)| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let mut hull: Vec<(i64, i64)> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let it: Box<dyn Iterator<Item = &(i64, i64)>> = if pass == 0 { Box::new(pts.iter()) } else { Box::new(pts.iter().rev()) };
+        for &p in it {
+            while hull.len() >= start + 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0 {
+                hull.pop();
+            }
+            hull.push(p);
+        }
+        hull.pop();
+    }
+    let n = hull.len();
+    let area2: i64 = (0..n).map(|i| { let (a, b) = (hull[i], hull[(i + 1) % n]); a.0 * b.1 - b.0 * a.1 }).sum();
+    let area = area2.abs() as f64 / 2.0;
+    if area <= 0.0 { 0.0 } else { 100.0 * ink as f64 / area }
+}
+
+fn on_edge(f: &Frame, x: i32, y: i32) -> bool {
+    at(f, x, y).is_some() && N4.iter().any(|&(dx, dy)| at(f, x + dx, y + dy).is_none())
+}
+
+/// Ground: an edge pixel of the figure is lost on the background when neither it nor any pixel
+/// beside it differs from the ground by 0.1 in Oklab lightness: there the silhouette melts away.
+pub fn ground(f: &Frame, g: Rgb) -> Vec<(i32, i32)> {
+    let gl = oklab(g).0;
+    let mut lost = Vec::new();
+    for y in 0..f.h as i32 {
+        for x in 0..f.w as i32 {
+            if !on_edge(f, x, y) {
+                continue;
+            }
+            let best = std::iter::once((0, 0)).chain(N8.iter().copied())
+                .filter_map(|(dx, dy)| at(f, x + dx, y + dy))
+                .map(|c| (oklab(c).0 - gl).abs())
+                .fold(0.0f64, f64::max);
+            if best < 0.1 {
+                lost.push((x, y));
+            }
+        }
+    }
+    lost
+}
+
+/// Head: the smaller side of the head's box in the main drawing (the `head` group, else the
+/// `head` bone's cells), when the sprite names one. Under 7 pixels a face cannot hold an eye, a
+/// brow and a nose.
+pub fn head(s: &Sprite) -> Option<Finding> {
+    let sel = s.groups.get("head").cloned().or_else(|| s.bones.iter().find(|b| b.name == "head").map(|b| b.sel.clone()))?;
+    let g = s.grid(None).ok()?;
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for y in 0..g.h as i32 {
+        for x in 0..g.w as i32 {
+            let ch = g.at(x, y);
+            if ch != super::grid::EMPTY && super::anim::matches(s, &sel, x, y, ch, 0) {
+                x0 = x0.min(x); y0 = y0.min(y); x1 = x1.max(x); y1 = y1.max(y);
+            }
+        }
+    }
+    if x0 == i32::MAX {
+        return None;
+    }
+    let side = (x1 - x0 + 1).min(y1 - y0 + 1);
+    Some(Finding { rule: "head", count: 1, value: side as f64, cells: vec![(x0, y0), (x1, y1)] })
 }
 
 /// The silhouette's four profiles (left and right edge per row, top and bottom per column): in a
@@ -900,7 +998,32 @@ mod tests {
     }
 
     fn ctx() -> Ctx {
-        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false }
+        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None }
+    }
+
+    #[test]
+    fn a_blob_fills_its_hull_and_a_figure_with_limbs_does_not() {
+        let square = frame(&["aaaa", "aaaa", "aaaa", "aaaa"], &[('a', A)]);
+        assert!((solidity(&square) - 100.0).abs() < 1e-9);
+        let figure = frame(&["a...a", ".a.a.", "..a..", "..a..", ".a.a."], &[('a', A)]);
+        assert!(solidity(&figure) < 60.0, "{}", solidity(&figure));
+    }
+
+    #[test]
+    fn an_edge_as_dark_as_the_ground_is_lost_and_a_lit_one_is_not() {
+        let dark = frame(&["aaa", "aaa", "aaa"], &[('a', A)]);
+        assert_eq!(ground(&dark, [12, 12, 12]).len(), 8);
+        let lit = frame(&["bbb", "bbb", "bbb"], &[('b', B)]);
+        assert!(ground(&lit, [12, 12, 12]).is_empty());
+    }
+
+    #[test]
+    fn the_head_rule_measures_the_head_groups_smaller_side() {
+        let text = "sprite t 8x8\nregion h #c08060\nregion b #404040\nrows\n.\n. 4h\n. 4h\n. 4h\n. 6b\n. 6b\nend\ngroup head chars=h\n";
+        let s = super::super::format::parse(text, &|_| Err(String::new())).unwrap();
+        let f = head(&s).unwrap();
+        assert_eq!(f.value, 3.0);
+        assert_eq!(f.grade(), Grade::Fail);
     }
 
     fn count(f: &Frame, rule: &str) -> usize {

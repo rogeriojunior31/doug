@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (lint)
+
+- Three readability rules: `head` (the head's smaller side, at least 7 px), `silhouette` (the
+  figure's share of its convex hull: a blob does not read at 1x) and `ground` (`doug lint --ground
+  #rrggbb`: edge pixels lost on the background). Levels measured on the artist characters and the
+  30 Vults warriors; all pass.
+
 ### Added (faces)
 
 - `paint_face` (`tools/artist/paint.py`): a face's features placed from the head's centre and
