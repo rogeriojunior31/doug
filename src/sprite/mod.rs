@@ -15,6 +15,7 @@ pub mod draw;
 pub mod format;
 pub mod grid;
 pub mod lint;
+pub mod ramp;
 pub mod rotate;
 pub mod sheet;
 pub mod style;

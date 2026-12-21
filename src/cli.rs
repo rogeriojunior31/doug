@@ -497,7 +497,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
             None => "turned with cleanEdge".to_string(),
         };
         let approved = sh.approved.iter().filter(|&&a| a).count();
-        println!("{}: angle sheet of {} ({}; {} approved): {} of {} angles faithful (length within 1, constant width, whole guard, same colours, no loose pixel)", file, name, kind, approved, faithful, sh.n);
+        println!("{}: angle sheet of {} ({}; {} approved): {} of {} angles faithful (length within 1 or 5%, constant width, whole guard, same colours, no loose pixel)", file, name, kind, approved, faithful, sh.n);
     }
     if watched.is_empty() {
         println!("{}: no bone has visible=, nothing to check", file);

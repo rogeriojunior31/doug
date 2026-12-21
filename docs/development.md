@@ -48,7 +48,10 @@ On Windows, run `regress.sh` in Git Bash.
 7. **Lint:** `doug lint --summary` on the 30 warriors (their 112 drawings): the spread of every
    artist quality rule is printed as a report, and the run fails if a hand-made drawing passes a
    rule's fail level (the levels must let hand-made art pass; see sprites.md, Lint).
-8. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
+8. **Artist:** `examples/artist/*.char` (original characters for milestone 9): `doug lint --clips`
+   must pass on every drawing and every clip frame, `doug check` must pass, and their drawings and
+   clips must match `tests/sprites/artist/` (re-record only after looking at the frames).
+9. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
    `skills/doug-sprites/SKILL.md`, `reference/export.md`, `reference/templates.md` and `reference/quality.md` as written,
    in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files
    the walkthrough writes and that it has no magenta pixel; then that every ```` ```char ```` block

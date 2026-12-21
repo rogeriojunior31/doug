@@ -120,6 +120,22 @@ ids=$(ls tests/sprites/vults/*.txt | sed -E 's#.*/([a-z]+)\..*#\1#; s#.*/([a-z]+
 files=$(for id in $ids; do echo "examples/vults/$id.char"; done)
 if ! "$exe" lint $files --summary > "$tmp/lint.txt"; then echo "FAIL: a reference drawing fails lint (its levels must let hand-made art pass)"; cat "$tmp/lint.txt"; exit 1; fi
 cat "$tmp/lint.txt"
+echo "== artist (examples/artist: new art must pass lint with every clip frame, and check; drawings and clips as recorded)"
+if ! "$exe" lint examples/artist/*.char --clips > "$tmp/artist.txt"; then echo "FAIL: new art fails lint"; grep -B2 "fail" "$tmp/artist.txt" | head -20; exit 1; fi
+ok=0
+for f in examples/artist/*.char; do
+  "$exe" check "$f" > /dev/null || { echo "FAIL: doug check $f"; "$exe" check "$f"; exit 1; }
+  id=$(basename "$f" .char)
+  "$exe" sprite "$f" -o "$tmp/a.txt"
+  cmp -s "$tmp/a.txt" "tests/sprites/artist/$id.txt" || { echo "FAIL: $id differs"; exit 1; }
+  for want in tests/sprites/artist/$id.*.txt; do
+    clip=$(basename "$want" .txt); clip=${clip#"$id".}
+    "$exe" sprite "$f" --clip "$clip" -o "$tmp/a.txt"
+    cmp -s "$tmp/a.txt" "$want" || { echo "FAIL: $id clip $clip differs"; diff "$tmp/a.txt" "$want" | head -10; exit 1; }
+    ok=$((ok+1))
+  done
+done
+echo "ok: examples/artist pass lint (every clip frame) and check; $ok clips as recorded"
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

@@ -32,6 +32,17 @@
       reference drawings.
     - [x] Angle sheets (`angles=N`, `angle` blocks, `held`, `--angles`), fidelity in `doug check`,
       `pass clean`; the knight's slash and run use his sword's sheet.
+    - [x] Generated ramps (`gen=`, `from=`), `outline tones=1`, `follow ... to=BONE`; the artist
+      examples (castellan, pilgrim) gated by lint and check in `regress.sh`.
+  - [ ] The artist examples' limbs are hand-toned clusters turned live: their light turns with
+    them (an arm raised overhead is lit from below), and a turn of a few degrees moves cluster
+    edges (lint's speckle and banding warn on attack frames). An artist redraws the key poses; Doug
+    has no per-pose redraw of a body part yet (only of held items, as angle sheets).
+  - [ ] Faces at 24 to 32 px (pixelcore: eye 1x2 a little below the middle, hair two steps darker
+    than skin, nose bump, hands 3 px at least) are not checked; the artist examples hide their
+    faces (helm, hood).
+  - [ ] Spring followers (`follow ... f= z=`, pixelcore's f 1.2 Hz, z 0.25, one overshoot, 80 to
+    120 ms lag) are not built: followers lag whole frames with `drag`.
   - [ ] Lint does not yet check pixelcore's head size (7x7 at least), a figure's contrast with the
     background, the black-fill silhouette at 1x, an eye's jump between frames or a prop appearing;
     nor animation cadence (alternating holds of n and n+1 frames).

@@ -18,21 +18,6 @@ pub fn rgba(f: &Frame, scale: usize) -> (usize, usize, Vec<u8>) {
     (w, h, px)
 }
 
-/// Frames side by side in one row, `gap` empty pixels between them (all frames share a size).
-pub fn strip(frames: &[&Frame], gap: usize) -> Frame {
-    let (fw, fh) = (frames[0].w, frames[0].h);
-    let w = frames.len() * fw + frames.len().saturating_sub(1) * gap;
-    let mut out = Frame { w, h: fh, px: vec![None; w * fh] };
-    for (k, f) in frames.iter().enumerate() {
-        for y in 0..fh.min(f.h) {
-            for x in 0..fw.min(f.w) {
-                out.px[y * w + k * (fw + gap) + x] = f.px[y * f.w + x];
-            }
-        }
-    }
-    out
-}
-
 /// Frames in rows of `cols`, `gap` empty pixels between them, on `bg` when given (all frames share
 /// a size).
 pub fn tile(frames: &[&Frame], cols: usize, gap: usize, bg: Option<Rgb>) -> Frame {

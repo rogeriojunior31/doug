@@ -506,7 +506,15 @@ fn materials(f: &Frame, cx: &Ctx) -> Vec<Vec<(i32, i32)>> {
 fn pillow(f: &Frame, cx: &Ctx) -> (usize, Vec<(i32, i32)>) {
     let mut n = 0;
     let mut cells = Vec::new();
+    let step0 = |p: &(i32, i32)| at(f, p.0, p.1).and_then(|c| cx.tone.get(&c)).map_or(false, |t| t.1 == 0);
     for m in materials(f, cx) {
+        // A selective outline in the material's darkest step is a line, not shading: the rim's
+        // darkest-step pixels are left out.
+        // Only on the lit sides (up, and left or right with the light), where a selective outline
+        // puts it, and only next to empty space.
+        let side = if cx.right { 1 } else { -1 };
+        let empty = |x: i32, y: i32| at(f, x, y).is_none();
+        let m: Vec<(i32, i32)> = m.iter().copied().filter(|p| !(step0(p) && (empty(p.0, p.1 - 1) || empty(p.0 + side, p.1)))).collect();
         if m.len() < 16 {
             continue;
         }
@@ -629,9 +637,11 @@ pub fn clip(frames: &[(f64, Frame)], looped: bool, idle: bool, cx: &Ctx) -> Vec<
                 if [a.px[j], b.px[j]].iter().flatten().any(|c| cx.skip.contains(c) || !cx.tone.contains_key(c)) {
                     continue;
                 }
-                let around = N8.iter().filter(|&&(dx, dy)| {
+                // Only where nothing within 2 pixels changes: a still part flickering. A pixel on
+                // a turning limb or a moving edge changes with its neighbours, and is motion.
+                let around = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (dx, dy))).filter(|&(dx, dy)| {
                     let (nx, ny) = (x + dx, y + dy);
-                    nx >= 0 && ny >= 0 && (nx as usize) < a.w && (ny as usize) < a.h && changed[ny as usize * a.w + nx as usize]
+                    (dx, dy) != (0, 0) && nx >= 0 && ny >= 0 && (nx as usize) < a.w && (ny as usize) < a.h && changed[ny as usize * a.w + nx as usize]
                 });
                 if around.count() > 0 {
                     continue;
@@ -646,10 +656,52 @@ pub fn clip(frames: &[(f64, Frame)], looped: bool, idle: bool, cx: &Ctx) -> Vec<
     let v = per_k(boil.len(), ink);
     out.push(found("boil", boil, v));
     // Pop and wrap.
+    // The figure's box, limbs and props left out: the frame's pixels eroded three times (a held
+    // shaft, an arm, a thin smear, each with its outline, is gone; the trunk stays) and only the
+    // largest piece left kept (a weapon's head cut off from its shaft is dropped), so a weapon or
+    // an arm swinging out is not a pop, the body jumping or changing size is.
     let bbox = |f: &Frame| {
+        let (w, h) = (f.w as i32, f.h as i32);
+        let mut on: Vec<bool> = f.px.iter().map(|p| p.is_some()).collect();
+        for _ in 0..3 {
+            let prev = on.clone();
+            let at = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && prev[(y * w + x) as usize];
+            for y in 0..h {
+                for x in 0..w {
+                    on[(y * w + x) as usize] = at(x, y) && at(x + 1, y) && at(x - 1, y) && at(x, y + 1) && at(x, y - 1);
+                }
+            }
+        }
+        let mut label = vec![usize::MAX; on.len()];
+        let mut sizes: Vec<usize> = Vec::new();
+        for start in 0..on.len() {
+            if !on[start] || label[start] != usize::MAX {
+                continue;
+            }
+            let id = sizes.len();
+            let mut stack = vec![start];
+            label[start] = id;
+            let mut n = 0;
+            while let Some(j) = stack.pop() {
+                n += 1;
+                let (x, y) = (j as i32 % w, j as i32 / w);
+                for (dx, dy) in N4 {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if nx >= 0 && ny >= 0 && nx < w && ny < h {
+                        let k = (ny * w + nx) as usize;
+                        if on[k] && label[k] == usize::MAX {
+                            label[k] = id;
+                            stack.push(k);
+                        }
+                    }
+                }
+            }
+            sizes.push(n);
+        }
+        let big = (0..sizes.len()).max_by_key(|&i| sizes[i]);
         let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
         for j in 0..f.px.len() {
-            if f.px[j].is_some() {
+            if on[j] && Some(label[j]) == big {
                 let (x, y) = ((j % f.w) as i32, (j / f.w) as i32);
                 b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
             }

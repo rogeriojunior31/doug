@@ -73,6 +73,8 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `sprite NAME WxH` | Name and size in pixels |
 | `style FILE` / `include FILE` | Read another file's lines here (path relative to this file) |
 | `ramp NAME #c0 #c1 ...` | A material's tones, dark to light (2 or more; the shade pass is tuned for 4) |
+| `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
+| `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
 | `region C #rrggbb` | One flat colour |
@@ -167,7 +169,7 @@ Clip lines outside any frame:
 
 | Line | Does |
 |---|---|
-| `follow SEL to=GROUP\|body [lag=N] [drag=D] [fill=F] [behind]` | Secondary motion: the cells move as the parent moved `lag` frames earlier (default 1), see Followers; `behind`: they pass behind what is there (a cape behind a held sword) |
+| `follow SEL to=GROUP\|BONE\|body [lag=N] [drag=D] [fill=F] [behind]` | Secondary motion: the cells move as the parent moved `lag` frames earlier (default 1), see Followers; `behind`: they pass behind what is there (a cape behind a held sword) |
 
 Operations run in the order written. `F`, what a moved or cut cell leaves behind: `none` (empty,
 the default), `below` (the cell below, else left, else right: a head lifted off its neck), `side`
@@ -351,7 +353,9 @@ difference). In a `loop` the lag wraps round. `drag=D` (0 to under 1) smooths it
 follower goes only `1 - D` of the way to where the lag puts it. The follower must not be in the
 parent's moves itself (`group chest rows=11-22 not=hvykcw` leaves head and cape to their
 followers). Followers are worked out after the tweens, as `move`s added at the end of each frame.
-The lag counts frames, not milliseconds.
+The lag counts frames, not milliseconds. `to=BONE` follows a bone's `pose BONE by=DX,DY`: a tabard,
+a cloak or a lantern trailing the hips that carry the torso. A held item drawn from its angle
+sheet stays in front of cells a `move` (or a follower) puts over it.
 
 ### Smears
 
@@ -589,8 +593,33 @@ regions their ramp's step 1.
 | `lift-dark` | `below=0.13` | A shaded edge pixel darker than this luma climbs a step |
 | `glints` | `color=#f6f8fb` | The sprite's glints |
 | `sparks` | `color=#ffd25a` | The sprite's sparks |
-| `outline` | `mode=selective soften=0.2` | One pixel of ink around the ink; `selective` uses a light material's darkest step under or left of it; `full` is all ink |
+| `outline` | `mode=selective soften=0.2 tones=0` | One pixel of ink around the ink; `selective` uses a light material's darkest step under or left of it; `full` is all ink; `tones=1`: fixed-tone regions (hand-toned clusters) soften it too |
 | `clean` | `perfect=1 orphans=1 notches=0` | Clean-up of the cells a free turn put on the grid (a `turn`, a bone turned live), run on the region grid when a frame is posed, before the other passes, wherever the line stands; an unturned drawing never changes. `perfect`: a cell making an L in a 1-pixel line of its char goes (the pixel-perfect rule); `orphans`: a turned cell with no 8-neighbour of its char takes its neighbours'; `notches`: an empty cell with 3 sides on one turned char is filled (off by default: it also fills a star's points) |
+
+## Ramps
+
+`ramp NAME gen=#base steps=N` makes a ramp around a colour (its middle step) in Oklab, Björn
+Ottosson's perceptual space, so its steps are even to the eye (`src/sprite/ramp.rs`):
+
+- Lightness runs evenly over `spread` (0.1 per step by default: Oklab ΔL 0.1, inside the lint's
+  0.06 to 0.15 window).
+- The hue turns as the steps leave the middle, `hue` degrees at the ends (default 20): the darks
+  toward blue (Oklch 265), the lights toward yellow (85), never past them. Shadows cool, lights
+  warm: the painter's hue shifting taught by Slynyrd's Pixelblog and Pedro Medeiros's colour
+  tutorials, and pixelcore's ramp rules (darks cooler toward a shared near-black, lights warmer).
+- Chroma peaks in the middle: the ends lose `sat` of it (default 0.45) by the square of their
+  distance, the lights a little more than the darks (rich darks, desaturated lights). A dark end
+  keeps a high HSV saturation at low chroma, so the end steps lose chroma until the saturation (as
+  the lint reads it) peaks inside the ramp.
+
+`ramp NAME from=#a,#b,#c steps=N` spaces the given key tones evenly and fills between them in
+Oklab: an artist's hand-picked darkest, middle and lightest, with even in-betweens.
+
+```text
+ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.68
+ramp crimson gen=#6a2230 steps=7 hue=26 sat=0.4 spread=0.5
+ramp stone from=#1c1a22,#6c6470,#d8d0c4 steps=6
+```
 
 ## Lint
 
@@ -613,13 +642,13 @@ of each rule over every frame linted. The rules, what they find and why, with th
 | `jaggies`: silhouette step run out of order (1,3,1), runs up to 4 long | per 1000 | 4 | 12 |
 | `doubles`: L-corner the outline does not need (pixel-perfect rule) | per 1000 | 4 | 7 |
 | `banding`: 1-2 px tone band whose edges step in parallel 3+ times | per 1000 band px | 7 | 100 |
-| `pillow`: material mass darker on every edge, lit side no lighter | masses | 1 | 2 |
+| `pillow`: material mass darker on every edge, lit side no lighter (a selective outline in the material's darkest step on the lit side left out) | masses | 1 | 2 |
 | `gaps`: rim pixel not dark (ink, a ramp's darkest step, luma under 0.2) facing away from the light | per 1000 | 17 | 25 |
 | `flat`: material mass of 12+ px in one tone | masses | 3 | 6 |
 | `tones`: tones besides the ink in a figure 24+ px tall (a minimum) | tones | under 8 | under 4 |
 | `colours`: colours in the frame | colours | 50 | 64 |
-| `boil` (loops): ramp-tone pixel changing and coming back within 2 frames, nothing round it changing | per 1000 | 1 | 3 |
-| `pop`: steps where the figure's box jumps (width by 5+, height by 4+) | steps | 2 | 6 |
+| `boil` (loops): ramp-tone pixel changing and coming back within 2 frames, nothing within 2 px of it changing | per 1000 | 1 | 3 |
+| `pop`: steps where the trunk's box jumps (width by 5+, height by 4+); the trunk is the frame eroded 3 times, its largest piece (arms, shafts, smears left out) | steps | 2 | 6 |
 | `still` (looping idles): longest time with no change | ms | 333 | 1000 |
 | `wrap` (loops): last-to-first step over the biggest inner step | times | 1.5 | 3 |
 
@@ -644,7 +673,7 @@ drawings, views and odd frames; `doug lint ... --summary`) measured:
 | jaggies | 0.68 | 0 | 3.77 | 11.40 |
 | doubles | 1.51 | 0.87 | 3.92 | 6.45 |
 | banding | 3.10 | 0 | 5.86 | 94.6 (the astromancer's rim-lit hat brim) |
-| pillow | 0.40 | 0 | 2 | 2 |
+| pillow | 0.14 | 0 | 1 | 2 |
 | gaps | 5.05 | 2.93 | 16.65 | 23.33 |
 | flat | 0.82 | 0 | 3 | 6 |
 | tones | 37.7 | 36 | 29 (10th pct) | 23 (fewest) |
@@ -655,12 +684,42 @@ hand-made drawing passes (`regress.sh` runs `--summary` on them and fails if one
 references are small (30x36) and textured, so `orphans` is high in them by design (feathers, bone,
 rivets): at 64 pixels tall, clean clusters should sit far under it. The clip rules' levels come from
 the literature (pixelcore's no-pop and idle limits, no boil), not from the reference clips, which
-the app made by program: across their 1110 clips boil has a median of 0.7 and a worst of 191 per
-1000, pop a worst of 35 steps (the `fly` transformation), still a worst of 2100 ms. Of the 237
+the app made by program: across their 1110 clips boil has a median of 0 and a worst of 45.6 per
+1000, pop a median of 0 and a worst of 27 steps (the `fly` transformation), still a worst of 2100
+ms (milestone 9's first measure, before `boil` looked 2 pixels round and `pop` at the trunk only:
+boil median 0.7, worst 191; pop worst 35). Of the 237
 ramps the warriors use, 195 have a warning: most are 4-step ramps whose saturation peaks at the
 lightest or darkest step, or whose steps are wider than 0.15.
 
 ## Examples
+
+### Artist examples
+
+`examples/artist/` holds two original characters made for milestone 9 to the quality bar of the
+best hand-made pixel art (dark, baroque, devotional fantasy), about 64 pixels tall:
+
+- `castellan.char`: a knight in ornate plate (a gilded brow band, gold-rimmed pauldrons), a
+  crimson tabard with the gold lozenge of his order and a torn hem, a cloak, a plume, a halberd.
+  Clips: `idle` (a 2.65 s breath; tabard, cloak and plume trailing; the cloak's hem swaying),
+  `attack` (13 frames: ready, wind-up and a held anticipation, two smear frames, impact with the
+  body sinking into the knees, a held follow-through, four frames of recovery), `walk` (8 frames;
+  five on the ground and three in the air per foot, body rise by `shift`, the halberd swaying a frame
+  behind the arm).
+- `pilgrim.char`: a figure in a heavy hooded robe with deep folds, a rope belt with hanging cords, a
+  lantern at the hip, a long staff. Clips: `idle` (a breath, the hand sliding on the planted staff,
+  the lantern swinging), `attack` (13 frames, an overhead blow with the staff, the lantern swinging
+  out behind and settling).
+
+Every pixel's tone is placed: one region char per part, material and tone (`region C RAMP tone=T`),
+and the style is only `pass outline mode=selective soften=0 tones=1` with a dark violet ink, so
+the outline is the material's darkest step on the lit side and the ink on the other. Ramps are
+generated (`gen=`, 5 to 8 steps). The tones were laid by shaded primitives per part (planes,
+cylinders, spheres lit from the top left; polished metal with a dark reflected band and a hot
+specular; cloth with fold clusters) and fixed by hand. The weapons are bones drawn from 32-angle
+sheets; the limbs are bones (IK on the legs, the far hand reaching the weapon's grip); tabard,
+cloak, plume, cords and lantern are followers of the hips. Their drawings and clips are recorded in
+`tests/sprites/artist/`; `regress.sh` requires every frame to pass `doug lint` and each file
+`doug check`.
 
 `examples/vults/` holds 30 warrior characters with `vults.style` (ramp shading, selective
 outline), `flat.style` (flat tones, black outline: the same knight as `knight_flat.char`) and

@@ -28,7 +28,8 @@ pub enum Pass {
     Sparks { color: Rgb },
     /// One pixel of ink around the ink. Selective: under or left of a shaded material whose
     /// darkest step is at least `soften` luma, the line is that darkest step instead.
-    Outline { selective: bool, soften: f64 },
+    /// `tones`: fixed-tone regions (hand-toned clusters) soften the line like shaded ones.
+    Outline { selective: bool, soften: f64, tones: bool },
     /// Clean-up of the cells a free turn put on the grid (`clean`): runs on the region grid when
     /// a frame is posed, before the other passes, wherever the line stands.
     Clean(super::clean::Opts),
@@ -89,7 +90,7 @@ pub fn apply(s: &Sprite, g: &Grid, odd: bool) -> Frame {
             Pass::LiftDark { below } => lift_dark(&mut l, below),
             Pass::Glints { color } => glints(&mut l, color),
             Pass::Sparks { color } => sparks(&mut l, color, odd),
-            Pass::Outline { selective, soften } => outline(&mut l, s.style.ink, selective, soften),
+            Pass::Outline { selective, soften, tones } => outline(&mut l, s.style.ink, selective, soften, tones),
             Pass::Clean(_) => {}
         }
     }
@@ -271,10 +272,11 @@ fn sparks(l: &mut Layers, color: Rgb, odd: bool) {
     }
 }
 
-fn outline(l: &mut Layers, ink: Rgb, selective: bool, soften: f64) {
+fn outline(l: &mut Layers, ink: Rgb, selective: bool, soften: f64, tones: bool) {
     let (w, h) = (l.g.w as i32, l.g.h as i32);
     let col = l.col.clone();
-    let shaded = |j: usize| col[j].is_some() && l.tone[j] >= 0;
+    let fixed = |j: usize| tones && matches!(l.s.regions.get(&l.g.cells[j]), Some(Region::Tone(..)));
+    let shaded = |j: usize| col[j].is_some() && (l.tone[j] >= 0 || fixed(j));
     for y in 0..h {
         for x in 0..w {
             let i = (y * w + x) as usize;

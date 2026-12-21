@@ -144,13 +144,13 @@ fn pass(words: &[&str]) -> Result<Pass, String> {
             Pass::Sparks { color: c("color", [0xff, 0xd2, 0x5a])? }
         }
         "outline" => {
-            known(&["mode", "soften"])?;
+            known(&["mode", "soften", "tones"])?;
             let selective = match kv.get("mode").copied().unwrap_or("selective") {
                 "selective" => true,
                 "full" => false,
                 v => return Err(format!("pass outline: mode is selective or full, got '{}'", v)),
             };
-            Pass::Outline { selective, soften: f("soften", 0.2)? }
+            Pass::Outline { selective, soften: f("soften", 0.2)?, tones: f("tones", 0.0)? != 0.0 }
         }
         "clean" => {
             known(&["notches", "perfect", "orphans"])?;
@@ -345,6 +345,31 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 *ink_set = true;
             }
             "pass" => s.style.passes.push(pass(&words[1..]).map_err(err)?),
+            "ramp" if words.get(2).map_or(false, |w| w.starts_with("gen=") || w.starts_with("from=")) => {
+                // A generated ramp (ramp.rs): gen=#base around a colour, from=#a,#b,... through stops.
+                let kv: HashMap<&str, &str> = words[2..].iter().filter_map(|w| w.split_once('=')).collect();
+                for k in kv.keys() {
+                    if !["gen", "from", "steps", "hue", "sat", "spread"].contains(k) {
+                        return Err(err(format!("ramp: unknown option '{}' (gen= or from=, steps=, hue=, sat=, spread=)", k)));
+                    }
+                }
+                let n = |k: &str, d: f64| kv.get(k).map_or(Ok(d), |v| v.parse::<f64>().map_err(|_| err(format!("ramp: {} is a number", k))));
+                let steps = n("steps", 7.0)?;
+                if !(2.0..=16.0).contains(&steps) || steps.fract() != 0.0 {
+                    return Err(err("ramp: steps is a whole number from 2 to 16".to_string()));
+                }
+                let tones = if let Some(b) = kv.get("gen") {
+                    let spread = kv.get("spread").map(|v| v.parse::<f64>()).transpose().map_err(|_| err("ramp: spread is a number".to_string()))?;
+                    super::ramp::generate(colour(b).map_err(err)?, steps as usize, n("hue", 20.0)?, n("sat", 0.45)?, spread)
+                } else {
+                    let stops = kv["from"].split(',').map(colour).collect::<Result<Vec<_>, _>>().map_err(err)?;
+                    if stops.len() < 2 {
+                        return Err(err("ramp: from= takes 2 or more colours, dark to light".to_string()));
+                    }
+                    super::ramp::between(&stops, steps as usize)
+                };
+                s.ramps.insert(arg(1)?.to_string(), tones);
+            }
             "ramp" => {
                 let tones = words[2..].iter().map(|w| colour(w)).collect::<Result<Vec<_>, _>>().map_err(err)?;
                 if tones.len() < 2 {
@@ -707,9 +732,9 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
     }
     if words[0] == "follow" {
         let (bare, kv) = split_words(&words[1..]);
-        let to = kv.get("to").ok_or("follow: to=GROUP or to=body is required")?.to_string();
-        if to != "body" && !s.groups.contains_key(&to) {
-            return Err(format!("follow: no group '{}' (define it above the clip, or use to=body)", to));
+        let to = kv.get("to").ok_or("follow: to=GROUP, to=BONE or to=body is required")?.to_string();
+        if to != "body" && !s.groups.contains_key(&to) && !s.bones.iter().any(|b| b.name == to) {
+            return Err(format!("follow: no group or bone '{}' (define it above the clip, or use to=body)", to));
         }
         let lag = kv.get("lag").map_or(Ok(1), |v| v.parse::<usize>().map_err(|_| "follow: lag is a whole number of frames"))?;
         let drag = kv.get("drag").map_or(Ok(0.0), |v| num(v))?;

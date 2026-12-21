@@ -1,0 +1,403 @@
+# The Castellan: an original character for Doug's artist examples (milestone 9). Ornate plate
+# armour, a crimson tabard with the gold lozenge of his order, a cloak and a plume, a halberd. Every
+# pixel's tone is placed (one region char per part, material and tone), not shaded by the style;
+# the style only draws the selective outline. Ramps are generated in Oklab with hue shifts.
+sprite castellan 54x74
+ink #120d16
+pass outline mode=selective soften=0.0 tones=1
+ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.68
+ramp crimson gen=#6a2230 steps=7 hue=26 sat=0.4 spread=0.5
+ramp gold gen=#a88438 steps=6 hue=18 sat=0.45 spread=0.5
+ramp wood gen=#5e4232 steps=5 hue=16 spread=0.36
+ramp leather gen=#4a3632 steps=5 hue=16 spread=0.36
+ramp cloak gen=#2e2a3a steps=5 hue=14 spread=0.3
+# cloak
+region a cloak tone=0
+region b cloak tone=1
+region c cloak tone=2
+region d cloak tone=3
+region e cloak tone=4
+# plume
+region f crimson tone=1
+region g crimson tone=3
+region h crimson tone=5
+# ffoot
+region i plate tone=4
+# fshin
+region j gold tone=2
+region k plate tone=0
+region l plate tone=1
+region m plate tone=3
+# fthigh
+region n plate tone=3
+region o plate tone=4
+# farm
+region p plate tone=1
+region q plate tone=3
+region r plate tone=4
+# ffore
+region s plate tone=1
+region t plate tone=4
+# body
+region u gold tone=3
+region v gold tone=4
+region w leather tone=1
+region x leather tone=2
+region y leather tone=3
+region z plate tone=0
+region A plate tone=1
+region B plate tone=2
+region C plate tone=3
+region D plate tone=4
+region E plate tone=5
+region F plate tone=6
+# tabard
+region G crimson tone=1
+region H crimson tone=2
+region I crimson tone=3
+region J crimson tone=4
+region K crimson tone=5
+region L gold tone=1
+region M gold tone=2
+region N gold tone=3
+region O gold tone=4
+region P gold tone=5
+# head
+region Q gold tone=1
+region R gold tone=3
+region S gold tone=4
+region T plate tone=0
+region U plate tone=1
+region V plate tone=2
+region W plate tone=3
+region X plate tone=4
+region Y plate tone=5
+region Z plate tone=6
+region 0 plate tone=7
+# thigh
+region 1 plate tone=0
+region 2 plate tone=1
+region 3 plate tone=2
+region 4 plate tone=3
+region 5 plate tone=4
+# shin
+region 6 gold tone=4
+region 7 plate tone=0
+region 8 plate tone=1
+region 9 plate tone=2
+region à plate tone=4
+region á plate tone=7
+# foot
+region â plate tone=6
+# arm
+region ã gold tone=1
+region ä gold tone=3
+region å plate tone=1
+region æ plate tone=2
+region ç plate tone=3
+region è plate tone=4
+region é plate tone=5
+region ê plate tone=6
+region ë plate tone=7
+# fore
+region ì plate tone=1
+region í plate tone=2
+region î plate tone=4
+region ï plate tone=6
+# halberd
+region ð plate tone=2
+region ñ plate tone=3
+region ò plate tone=4
+region ó plate tone=5
+region ô plate tone=6
+region õ plate tone=7
+region ö wood tone=1
+region ø wood tone=3
+# One group per part (the rig's bones and the clips' moves select them).
+group cloak chars=abcde
+group plume chars=fgh
+group ffoot chars=i
+group fshin chars=jklm
+group fthigh chars=no
+group farm chars=pqr
+group ffore chars=st
+group body chars=uvwxyzABCDEF
+group tabard chars=GHIJKLMNOP
+group head chars=QRSTUVWXYZ0
+group thigh chars=12345
+group shin chars=6789àá
+group foot chars=â
+group arm chars=ãäåæçèéêë
+group fore chars=ìíîï
+group halberd chars=ðñòóôõöø
+rows
+    ....................................ôñ................
+    ....................................ôñ................
+    ....................................ôñ................
+    ....................................øö................
+    ....................................øöóôôô............
+    .....................hh.............øöóôôôô...........
+    ...................hhgg.............øöóòòòòõ..........
+    ...................gg000YXX......ôôôøöóòòòòõ..........
+    .................hhgg000YXVV....ððððøöóòòòòó..........
+    .................ggg0000XXVVV......ðøöñòòòòó..........
+    ................ggg.SSSRRRRQQQ......øöñððððó..........
+    ...............fgg..ZZYXVVVUV.......øöñðððð...........
+    ..............fgf...ZZYXVTTSTTT.....øöñððð............
+    ..............gf....ZZYXVWVUVV......øö................
+    .............gf.....ZZYXVWVUUVV.....øö................
+    .............f.....EZZYXVWUUVV......øö................
+    ............h......EEEDDBBBB........óð................
+    ...........hf.....bAAAAAzzëëëêéçæ...óð................
+    ...........f...cEEECEEDDBëëëëêéçææ..óð................
+    ............cccEFFECCEBBBëëëëééæææ..óð................
+    ...........cccEEFFAAJOOOOéééééææåæ..óð................
+    ...........cccDDDAAAJOOOOäæææééååã..øö................
+    ..........cccccAAAAzJIIIIHäêêëéææ...øö................
+    ..........ccccrrAzzzNIIIPHHêëëèææã..øö................
+    ..........bcddrrpFFFNIIPOPHäêéèæå...øö................
+    ..........bcddrrpEEENIPOIONOêéèæåã..øö................
+    .........cbcddrqpEEENPOIGIMLäéèæå...øö................
+    .........cbcddrqpDDDNINOIMMLAéèæææ..øö................
+    .........cbcddtttDDDNIIMMMHLAéèæææ..øö................
+    .........cbcddtssCCCNIIIMHHLAèèïîæ..øö................
+    ........dcbcddssssBBNIIIIHHLAèíííí..øö................
+    ........dcbcddsssyyyyyyuvuxxxííííí..øö................
+    ........ccbcddcsswwwwwwvwvwwwwííííí.øö................
+    ........ccbcddcssFFNJIIIIHHHLBííííí.øö................
+    ........ccbcddcssFFNJIIIIHHHLBBíííííøö................
+    ........ccbcddcbsFFNJIIII4432BBííííïøö................
+    .......dccbcddcbzzzNIHIJ444323zzííïïøöí...............
+    .......dccbcdccbFFFNIHIJ444323BB.íîîøöí...............
+    .......dccccdccbEEFNIHIJ444333BB..ììøöí...............
+    .......dccccdccbabnNIHJJ444333.....ìøö................
+    .......dccccdcbbabnNIHJJ444332......øö................
+    .......dcccddcbbaboNIHJJ444332......øö................
+    .......dcccddcbbaboNIHJJ444332......øö................
+    .......dcccddcbbaboNIIJJ4543323.....øö................
+    ......edcccddcbbaboNIIJJ4543323.....øö................
+    ......edcccddcbbaboNIIJJ4543323.....øö................
+    ......edcccddcbbbboNIIJJH543323.....øö................
+    ......edcccddcbbbbNJIIJJH117711.....øö................
+    ......edcccddcbbbbKJIIJJH1áá881.....øö................
+    ......edcccddcbbbcKIjIJIHààà688.....òð................
+    ......edcccddcbbbcKIIIJIHGàà98......òð................
+    .......dcccddcbbbcKIIIJIHGàà98......òð................
+    .......dcccddcbbbcKIlIJIH.7777........................
+    .......dcccddcbbbcIIlIlIH.àà98........................
+    .......dcccddcbbbcmmlkl...àà98........................
+    .......dcccddcbbbcmmlk....àà98........................
+    .......dcccddcbbbcmmlk....àà98........................
+    ........cccddcbbbcmmlk....àà98........................
+    ........c.cddc.bbcmmlk....àà98........................
+    ........c.cd.c.bb.mmlk....àà98........................
+    ..................mmlk....àà98........................
+    ..................mmlk....àà98........................
+    ..................mmlk....àà98........................
+    .................iiiiii..âââââââ......................
+    .................iiiiiii.ââââââââ.....................
+    .................iiiiiiiiâââââââââ....................
+    .................iiiiiiiiâââââââââ....................
+    ......................................................
+    ......................................................
+    ......................................................
+    ......................................................
+    ......................................................
+    ......................................................
+    ......................................................
+end
+
+# The rig. Pivots are pixel corners; a bone is drawn over its parent. The hips carry the torso and
+# the head; the legs hang from them and IK keeps the feet on the floor. The halberd is a child of
+# the near forearm, `steady` (its angle is written as it shows: 0 up as drawn, 90 forward, 180
+# down, -90 back) and drawn from its angle sheet (`angles=32`): redrawn once per angle, never turned live.
+# Tabard, cloak and plume belong to no bone: they follow the hips a frame or two late.
+bone hips chars=uvwxyzABCDEFQRSTUVWXYZ0 pivot=24,33 fill=below
+bone farm farm pivot=17,22 parent=hips behind
+bone ffore ffore pivot=16,30 parent=farm tip=19,37 behind
+bone fthigh fthigh pivot=21.5,38 parent=hips behind
+bone fshin fshin pivot=20.4,49.5 parent=fthigh tip=20,63 behind
+bone ffoot ffoot pivot=20,63 parent=fshin steady behind
+bone thigh thigh pivot=27,38 parent=hips
+bone shin shin pivot=28,49.6 parent=thigh tip=28,63
+bone foot foot pivot=28,63 parent=shin steady
+bone arm arm pivot=30.5,21.5 parent=hips
+bone fore fore pivot=31.8,31.4 parent=arm tip=36.4,37.4
+bone halberd halberd pivot=37,37.5 parent=fore tip=37,0 steady visible=0.5 angles=32
+
+group hem chars=abcde rows=50-62
+# The swing's smear: pale steel, outlined like the body.
+region Z #8c91a2
+pass clean
+
+# Idle: a slow breath (the torso rises a pixel and settles), the tabard a frame behind, the cloak
+# and the plume two frames behind, the cloak's hem swaying; a 2.65 s loop that closes on itself.
+clip idle canvas=60x80 at=3,3 loop
+follow tabard to=hips lag=1 fill=below
+follow cloak to=hips lag=2 fill=below behind
+follow plume to=hips lag=2 behind
+frame 250
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  move hem by=-1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  move hem by=-2,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move hem by=-1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move plume by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move plume by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move hem by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+end
+
+# Attack: an overhead chop. Ready; the wind-up raises the halberd back over the helm and the body
+# leans back (anticipation, held a beat); two smear frames swing it over; the impact drives the
+# head down in front with the body dropping into the knees; a held follow-through; a four-frame
+# recovery to ready. The far hand stays on the shaft (IK onto the halberd's grip). 13 frames.
+clip attack canvas=112x112 at=14,36 room=14,36,44,2 loop
+follow tabard to=hips lag=1 fill=below behind
+follow cloak to=hips lag=2 fill=below behind
+follow plume to=hips lag=2 behind
+frame 300
+  reach fore to=36,36
+  pose halberd angle=8
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 110 tween=2 ease=out
+  pose hips by=-1,0
+  reach fore to=31,17 bend=-
+  pose halberd angle=-58
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 360
+  pose hips by=-2,1
+  reach fore to=30,15 bend=-
+  pose halberd angle=-68
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 50
+  pose hips by=0,0
+  reach fore to=37,15 bend=+
+  pose halberd angle=24 smear=Z depth=0.25
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 50
+  pose hips by=2,1
+  reach fore to=43,25
+  pose halberd angle=88 smear=Z depth=0.25
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 90
+  pose hips by=3,3
+  reach fore to=45,34
+  pose halberd angle=124
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=3,4
+  reach fore to=45,35
+  pose halberd angle=128
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 200
+  pose hips by=3,3
+  reach fore to=44,34
+  pose halberd angle=124
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 120 tween=4 ease=in-out
+  reach fore to=36,36
+  pose halberd angle=8
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+end
+
+# Walk: eight frames in place, 110 ms each. Each foot is on the ground five frames (sliding back
+# 3 to 4 pixels a frame: contact, down, passing, up, toe-off) and in the air three (lifted up to 4
+# pixels, 6% of his height); the whole figure is a pixel lower at contact and a pixel higher on
+# the passing (`shift`, the feet's targets moved against it so they stay on the floor). The far
+# arm hangs behind the cloak; the halberd arm barely moves (a loaded arm) and the halberd sways a
+# frame behind it; the plume trails.
+clip walk canvas=64x84 at=5,5 room=5,5,5,2 loop
+follow plume to=body lag=1 behind
+frame 110
+  shift 0,1
+  pose arm angle=3
+  pose halberd angle=-2
+  reach shin to=35,62 bend=+
+  reach fshin to=13,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=2
+  pose halberd angle=-3
+  reach shin to=31,62 bend=+
+  reach fshin to=17,60 bend=+
+frame 110
+  shift 0,-1
+  pose arm angle=0
+  pose halberd angle=-2
+  reach shin to=28,64 bend=+
+  reach fshin to=22,60 bend=+
+frame 110
+  pose arm angle=-2
+  pose halberd angle=0
+  reach shin to=24,63 bend=+
+  reach fshin to=26,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=-3
+  pose halberd angle=2
+  reach shin to=21,62 bend=+
+  reach fshin to=27,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=-2
+  pose halberd angle=3
+  reach shin to=25,60 bend=+
+  reach fshin to=23,62 bend=+
+frame 110
+  shift 0,-1
+  pose arm angle=0
+  pose halberd angle=2
+  reach shin to=30,60 bend=+
+  reach fshin to=20,64 bend=+
+frame 110
+  pose arm angle=2
+  pose halberd angle=0
+  reach shin to=34,62 bend=+
+  reach fshin to=16,63 bend=+
+end

@@ -46,6 +46,36 @@ highest between the ends. These are warnings: a ramp that breaks the hue rule on
 **Done when** `doug lint` exits 0 on the drawings, and for new art every clip frame too
 (`doug lint FILE.char --clips`).
 
+## Ramps
+
+Generate them, do not guess them: `ramp NAME gen=#base steps=6` makes even Oklab steps, darks
+cool and lights warm, saturation highest in the middle; `ramp NAME from=#dark,#mid,#light steps=7`
+fills even steps between key tones you chose. 5 to 8 steps a material at 64 px, 4 at 24 to 32 px.
+Keep shared darks near one near-black, and the lit side of each material at least two steps over
+its shadow side.
+
+```text
+ramp plate gen=#5a5f6e steps=8 hue=70 sat=0.35 spread=0.68
+ramp robe gen=#5e5248 steps=7 hue=24 sat=0.4 spread=0.52
+```
+
+## Motion numbers
+
+From pixelcore's references (timings at 60 fps, distances by the figure's height H):
+
+| What | Number |
+|---|---|
+| Strike | 33 ms wind-up tail, 67 ms active, about 167 ms recovery; a smear about 100 ms |
+| Holds | anticipation, impact and settle at least 2 frames each, even in a short clip |
+| Poses | 6 to 12 a cycle; extremes at least 3 px apart |
+| Idle | breath 2.4 to 4 s; nothing still longer than 333 ms; blink 100 ms every 3 to 6 s |
+| Hit flash | 2 + 2 frames, keeping the outline and the eye |
+| Landing | squash 2 px then 1 px |
+| Walk | half stride 0.17 to 0.2 H; foot on the ground 60 to 72% of the cycle; foot lift 5 to 7% H; arms ±0.3 to 0.45 rad, a loaded arm ±0.1 to 0.15 rad with the weapon a frame behind |
+| Run | half stride 0.3 H; on the ground 35 to 50%; foot lift 12 to 20% H |
+| Secondary | a spring, about 1.2 Hz with little damping: one overshoot, 80 to 120 ms late (a dangling tip faster) |
+| Faces at 24 to 32 px | eye 1x2 in the outline colour a little below the middle; hair 2+ steps darker than skin; a nose bump; hands 3 px at least |
+
 ## Held weapons: the angle sheet
 
 A weapon turned live every frame is never quite the same weapon: each angle resamples it, the
@@ -92,3 +122,8 @@ points too). It never touches an unturned drawing.
 4. `doug lint FILE.char --clips` and `doug check FILE.char`: fix what they list, by hand in the
    rows or with a frame's `set`, until both pass.
 5. Look again: tile every frame (`--columns 8 --bg #1c1a20 --scale 6`) and read it like an artist.
+
+`examples/artist/castellan.char` and `pilgrim.char` in the Doug repo are worked examples: one
+region char per part, material and tone (`region C plate tone=3`), the style only
+`pass outline mode=selective soften=0 tones=1`, ramps from `gen=`, the weapon a bone with
+`angles=32`, cloth and lantern as followers of the hips (`follow tabard to=hips lag=1`).

@@ -12,6 +12,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- Lint: `pillow` leaves out a selective outline drawn in the material's darkest step on the lit
+  side; `boil` only counts a pixel when nothing within 2 pixels of it changes (a turning limb is
+  motion, not boil); `pop` measures the trunk (the frame eroded 3 times, its largest piece), so a
+  weapon or an arm swinging out is not a pop. The Vults baseline numbers in sprites.md are
+  re-measured (no drawing fails).
+- Angle sheets: an item's head (consecutive wide slices, as an axe or halberd head) is sampled
+  back per pixel, so it stays whole at every angle; the blade's length is checked within 1 pixel
+  or 5% (a long shaft measured through its head). A held item drawn from a sheet stays in front of
+  cells a `move` or a follower puts over it.
+
 - `knight_motion.char`: the sword in `slash` and `run` comes from its angle sheet (16 angles,
   all faithful: the blade keeps its 13 by 2 and its tones, the guard its 6); the run's sword is a
   `held` item instead of a nearest-pixel `piece`; the slash's cape follows `behind` (only the cape
@@ -34,6 +44,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   and sword with the body. Its recorded frames and Aseprite export are re-recorded.
 
 ### Added
+
+- Generated ramps: `ramp NAME gen=#base [steps=] [hue=] [sat=] [spread=]` (even Oklab lightness,
+  darks turned cool and lights warm, chroma peaking in the middle) and `ramp NAME from=#a,#b,...
+  [steps=]` (key tones with even Oklab in-betweens).
+- `pass outline ... tones=1`: hand-toned (fixed-tone) regions soften the selective outline.
+- `follow ... to=BONE`: followers trail a bone's `pose BONE by=`.
+- `examples/artist/castellan.char` and `pilgrim.char`: two original 64-pixel characters, hand-toned
+  per pixel, with idle, a 13-frame attack and (the castellan) an 8-frame walk; recorded in
+  `tests/sprites/artist/`; `regress.sh` requires them to pass `doug lint --clips` and `doug check`.
 
 - Angle sheets: `bone ... angles=N` draws a held item once per angle and every frame takes the
   nearest entry (with hysteresis in clips), never a live turn. Straight items are redrawn from

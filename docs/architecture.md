@@ -28,6 +28,7 @@ module computes.
 | `sprite/sheet.rs` | Angle sheets: a held item measured at rest (straight: its segments), redrawn or turned once per angle, hysteresis, fidelity (`measure`) |
 | `sprite/clean.rs` | Clean-up of turned cells on the region grid (pixel-perfect corners, lone cells, bites) |
 | `sprite/bones.rs` | The rig: bones, forward kinematics, two-bone IK (`solve`), where a drawn point lands (`place`) |
+| `sprite/ramp.rs` | Generated ramps in Oklab: `gen=` (hue-shifted round a base), `from=` (through key tones) |
 | `sprite/lint.rs` | Artist quality rules on rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps, flat, tones, colours), clip rules (boil, pop, still, wrap), ramp checks in Oklab; their warn and fail levels |
 | `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
 | `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |

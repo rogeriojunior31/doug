@@ -298,7 +298,23 @@ fn pose_tracked(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result
     let tr = apply_bones(s, &mut g, &f.ops, &f.snap, (l, t), &mut turned);
     for op in &f.ops {
         match op {
-            Op::Move { sel, dx, dy, fill, behind } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), Some((*dx, *dy)), fill, *behind),
+            Op::Move { sel, dx, dy, fill, behind } => {
+                let before = g.cells.clone();
+                shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), Some((*dx, *dy)), fill, *behind);
+                // A held item drawn from its sheet stays in front of parts that move (a lantern
+                // swinging, a cape trailing): the cells a move put over it are its own again.
+                let w = g.w as i32;
+                for cells in &tr.drawn {
+                    for &(x, y, ch) in cells {
+                        if x >= 0 && y >= 0 && x < w && (y as usize) < g.h {
+                            let i = (y * w + x) as usize;
+                            if before[i] == ch && g.cells[i] != ch && !matches(s, sel, x - l, y - t, ch, 0) {
+                                g.cells[i] = ch;
+                            }
+                        }
+                    }
+                }
+            }
             Op::Cut { sel, fill } => shift_cells(&mut g, |x, y, ch| matches(s, sel, x - l, y - t, ch, 0), None, fill, false),
             Op::Set { sel, to } => {
                 let w = g.w as i32;
@@ -743,6 +759,8 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
                 } else {
                     f.ops.iter().fold((0.0, 0.0), |acc, op| match op {
                         Op::Move { sel, dx, dy, .. } if sel.group.as_deref() == Some(fo.to.as_str()) => (acc.0 + *dx as f64, acc.1 + *dy as f64),
+                        // A bone moved with `pose BONE by=`: its parts' followers trail it.
+                        Op::Pose { bone, by, .. } if rig.get(*bone).map_or(false, |b| b.name == fo.to) => (acc.0 + by.0 as f64, acc.1 + by.1 as f64),
                         _ => acc,
                     })
                 }

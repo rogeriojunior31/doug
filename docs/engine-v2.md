@@ -225,7 +225,12 @@ the only place colour is decided.
    redrawn per angle from their measured parts with their tones at rest, others turned once with
    cleanEdge; entries snapped with hysteresis, never turned live; approved `angle` blocks;
    fidelity in `doug check` (the knight's sword: 16 of 16 and 32 of 32 angles faithful, against 8
-   of 15 and 16 of 31 turned live). `pass clean` for parts turned live.
+   of 15 and 16 of 31 turned live). `pass clean` for parts turned live. Generated ramps
+   (`ramp NAME gen=#base` hue-shifted in Oklab, `from=` through key tones). Two original
+   characters at about 64 pixels (`examples/artist/`: the castellan, a knight with a halberd, and
+   the pilgrim, robed with a lantern and a staff), hand-toned per pixel, with idle, a 13-frame
+   attack and an 8-frame walk; every frame passes `doug lint` and `doug check`, gated in
+   `regress.sh`. Followers of bones (`follow ... to=BONE`). Still short of the bar: see roadmap.
 
 ## Open questions
 

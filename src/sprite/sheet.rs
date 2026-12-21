@@ -204,7 +204,41 @@ pub fn redraw(st: &Straight, pivot: (f64, f64), angle: f64) -> Vec<Px> {
     // One pixel along the minor axis of the blade, toward +v.
     let m: (i32, i32) = if u.0.abs() >= u.1.abs() - 1e-9 { (0, if v.1 >= 0.0 { 1 } else { -1 }) } else { (if v.0 >= 0.0 { 1 } else { -1 }, 0) };
     let mut out: HashMap<(i32, i32), Rgb> = HashMap::new();
+    // Runs of consecutive wide segments make one part (a head whose width changes slice by slice).
+    let mut parts: Vec<Segment> = Vec::new();
+    for s in st.segments.iter().filter(|s| !s.long()) {
+        match parts.last_mut() {
+            Some(p) if p.a1 + 1 == s.a0 => {
+                p.a1 = s.a1;
+                p.o0 = p.o0.min(s.o0);
+                p.o1 = p.o1.max(s.o1);
+            }
+            _ => parts.push(s.clone()),
+        }
+    }
+    // A head takes in a short end beyond it (a spike on an axe head), so the two stay joined.
+    let heads: Vec<Segment> = parts
+        .into_iter()
+        .filter(|p| p.len() >= 3)
+        .map(|mut p| {
+            if amax - p.a1 <= 4 {
+                p.a1 = amax;
+            }
+            if p.a0 - amin <= 4 {
+                p.a0 = amin;
+            }
+            for t in st.segments.iter().filter(|t| t.a0 >= p.a0 && t.a1 <= p.a1) {
+                p.o0 = p.o0.min(t.o0);
+                p.o1 = p.o1.max(t.o1);
+            }
+            p
+        })
+        .collect();
     for s in st.segments.iter().filter(|s| s.long()) {
+        // A long segment inside a head (a spike) is drawn with the head.
+        if heads.iter().any(|h| h.a0 <= s.a0 && s.a1 <= h.a1) {
+            continue;
+        }
         // The axis pixels of this segment (at least one: the one nearest its middle slice).
         let mut px: Vec<usize> = (0..axis.len()).filter(|&i| (s.a0..=s.a1).contains(&slice_of(i))).collect();
         if px.is_empty() {
@@ -224,7 +258,30 @@ pub fn redraw(st: &Straight, pivot: (f64, f64), angle: f64) -> Vec<Px> {
     // moved half the blade's lanes along the minor axis, then out along the across vector.
     let blade = st.segments.iter().filter(|s| s.long()).max_by_key(|s| s.len()).cloned().unwrap_or(Segment { a0: 0, a1: 0, o0: 0, o1: 0 });
     let bmid = (blade.o0 + blade.o1 + 1) as f64 / 2.0;
-    for s in st.segments.iter().filter(|s| !s.long()) {
+    for s in heads.iter().chain(st.segments.iter().filter(|s| !s.long() && !heads.iter().any(|h| h.a0 <= s.a0 && s.a1 <= h.a1))) {
+        if heads.iter().any(|h| h == s) {
+            // A head (an axe, a mace): sampled back, every pixel near it taking the colour of the
+            // slice and lane it falls on, the frame anchored on the axis pixel of its middle
+            // slice; nearest sampling leaves no hole, and the head stays on the shaft.
+            let am = (s.a0 + s.a1) / 2;
+            let base = axis[pixel_of(am).min(axis.len() - 1)];
+            let off = bmid - oref as f64 - 0.5;
+            let c0 = (base.0 as f64 + 0.5 + off * m.0 as f64, base.1 as f64 + 0.5 + off * m.1 as f64);
+            let r = (s.len() + s.width()) as i32 + 2;
+            for y in (c0.1 as i32 - r)..=(c0.1 as i32 + r) {
+                for x in (c0.0 as i32 - r)..=(c0.0 as i32 + r) {
+                    let d = (x as f64 + 0.5 - c0.0, y as f64 + 0.5 - c0.1);
+                    let a = (am as f64 + 0.5 + dot(d, u)).floor() as i32;
+                    let o = (bmid + dot(d, v)).floor() as i32;
+                    if (s.a0..=s.a1).contains(&a) {
+                        if let Some(&c) = st.colour.get(&(a, o)) {
+                            out.insert((x, y), c);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         for a in s.a0..=s.a1 {
             let base = axis[pixel_of(a).min(axis.len() - 1)];
             let off = bmid - oref as f64 - 0.5;
@@ -312,7 +369,10 @@ impl Fidelity {
     pub fn problems(&self, straight: bool) -> Vec<String> {
         let mut p = Vec::new();
         if straight {
-            if (self.length.0 - self.length.1).abs() > 1 {
+            // Within 1 pixel; a long shaft through a head is measured on a diagonal to about 5%
+            // (the shaft inside the head counts with it), so within that.
+            let tol = 1.max((self.length.0 as f64 * 0.05).round() as i32);
+            if (self.length.0 - self.length.1).abs() > tol {
                 p.push(format!("length {} (drawn {})", self.length.1, self.length.0));
             }
             if self.width.1 != self.width.0 || self.width.2 != self.width.0 {
@@ -409,7 +469,7 @@ pub fn measure(sh: &Sheet, entry: &[Px], angle: f64) -> Fidelity {
     };
     if let Some(blade) = st.segments.iter().filter(|s| s.long()).max_by_key(|s| s.len()) {
         // The blade's own cells, the tip past its end left out.
-        let mine: Vec<(f64, f64, i32, i32)> = of(blade, 1.0).into_iter().filter(|b| b.0 < blade.a1 as f64 + 1.4).collect();
+        let mine: Vec<(f64, f64, i32, i32)> = of(blade, 1.0).into_iter().filter(|b| b.0 < blade.a1 as f64 + 0.9).collect();
         if !mine.is_empty() {
             // Its length: the lines it spans along its major axis over that axis's share of it.
             let steep = u.1.abs() > u.0.abs() + 1e-9;
