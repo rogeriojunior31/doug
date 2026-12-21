@@ -1,0 +1,143 @@
+
+# Idle: a fighter's bounce, quick and light: the body dips a pixel on the beat and the baton tip
+# crackles (a spark on every other frame). A 0.8 s loop.
+clip idle canvas=44x42 at=4,1 loop
+follow scarf to=hips f=1.6 z=0.3 slack=2 behind
+frame 200
+  reach fore to=27,20
+  pose baton angle=0
+  fx dots #6fe8ff 33,30
+frame 200 from=previous
+  pose hips by=0,1
+frame 200 from=previous
+  pose hips by=0,1
+  fx dots #e8fdff 31,31 33,29
+frame 200 from=previous
+  pose hips by=0,0
+  pose baton angle=0
+end
+
+# Dash: a low crouch held a beat, then two frames covering 30 pixels with cyan afterimages, the
+# scarf streaming flat behind; a skid with dust and back to guard.
+clip dash canvas=84x42 at=4,1 room=4,2,40,2
+follow scarf to=hips f=1.8 z=0.35 slack=4 behind
+frame 150
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation 120 from=previous
+  pose hips by=-1,2
+  pose leg angle=-10
+  pose fleg angle=10
+frame stretch 40 from=previous
+  pose hips by=1,1
+  pose leg angle=-34
+  pose fleg angle=26
+  pose baton angle=-70
+  shift 14,0
+  afterimage 2 #2c6e88
+frame stretch 40 from=previous
+  shift 28,0
+  afterimage 3 #2c6e88
+frame contact 90 from=previous
+  pose hips by=-1,2
+  pose leg angle=-16
+  pose fleg angle=12
+  pose baton angle=-40
+  shift 32,0
+  fx puff 47,35 r=2 #4a4656 inner=#6e6a7c
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+  shift 33,0
+end
+
+# Slash: the baton cocked over the back shoulder (anticipation, held), then ONE frame of contact:
+# the arm thrown out, the baton already past forward, the whole arc it swept as a cyan smear, a
+# burst of charge at the tip and a hit-stop; a held follow-through, then back to guard.
+clip slash canvas=60x44 at=4,3 room=4,8,20,2 loop
+follow scarf to=hips f=1.8 z=0.35 slack=3 behind
+frame 250
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation tween=2 ease=out from=previous
+  pose hips by=-1,1
+  reach fore to=22,9
+  pose baton angle=-200
+frame anticipation 160 from=previous
+  pose hips by=-1,1
+frame contact 50 hitstop=80 shake=1 from=previous
+  pose hips by=2,1
+  pose leg angle=-20
+  pose fleg angle=10
+  reach fore to=32,18
+  pose baton angle=-60 smear=ẑ depth=0.2
+  fx burst 41,23 r=3 #6fe8ff tip=#2a8fb0 core=#e8fdff
+frame hold 220 from=previous
+  fx dots #6fe8ff 40,21 42,24
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+end
+
+# Roll: a dodge forward. The body tucks (knees up, head down), turns a full circle in three
+# quick quarter-turns about the tucked body's middle while it travels, each with a faint
+# afterimage, and comes up in a crouch; the scarf trails on its spring. Each turned frame writes
+# its pose in full: `from=previous` would add the turns up.
+lint allow motion roll because the roll turns the whole body, so the head and the trunk's box jump by design
+lint allow props roll because the baton turns with the tucked body, off its angle sheet
+clip roll canvas=84x44 at=4,2 room=12,12,12,4
+follow scarf to=hips f=1.8 z=0.25 slack=4 behind
+frame 120
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation 70
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=90
+  shift 8,0
+  afterimage 1 #2c6e88
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=180
+  shift 15,0
+  afterimage 1 #2c6e88
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=270
+  shift 22,0
+  afterimage 1 #2c6e88
+frame contact 90
+  pose hips by=-1,2
+  pose head angle=6
+  pose leg angle=0
+  pose fleg angle=16
+  reach fore to=27,20
+  pose baton angle=-45
+  shift 28,0
+  fx puff 39,37 r=2 #4a4656 inner=#6e6a7c
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+  shift 29,0
+end

@@ -1,0 +1,288 @@
+# The Night Courier: an original character for Doug's artist examples (milestone 13, the fast
+# action tier): about 36 px tall, a cropped charcoal bomber with an orange reflective band, a long
+# red scarf, olive cargo trousers, pale running shoes, ash hair tied back, and a short shock baton
+# whose tip glows cyan. Painted by tools/artist/courier.py; tones are placed by hand from simple
+# lit forms (top-left key), the style draws the selective outline.
+sprite courier 34x40
+ink #0e0c14
+pass rim side=right steps=2
+pass outline mode=selective soften=0.0 tones=1
+ramp jacket gen=#2e3240 steps=6 hue=30 sat=0.3 spread=0.5
+ramp band gen=#d0742a steps=4 hue=18 sat=0.55 spread=0.4
+ramp scarf gen=#a8322c steps=5 hue=26 sat=0.5 spread=0.5
+ramp pants gen=#40452e steps=5 hue=22 sat=0.3 spread=0.42
+ramp shoe gen=#b8b4ac steps=4 hue=14 spread=0.45
+ramp skin gen=#c08a6a steps=5 hue=22 sat=0.42 spread=0.42
+ramp hair gen=#7e7c8c steps=4 hue=20 spread=0.5
+ramp shirt gen=#9a9aa4 steps=4 hue=16 spread=0.5
+ramp baton gen=#4a4e5a steps=4 hue=40 sat=0.25 spread=0.45
+# scarf
+region a scarf tone=0
+region b scarf tone=1
+region c scarf tone=2
+region d scarf tone=3
+# fleg
+region e pants tone=0
+region f pants tone=1
+region g pants tone=2
+region h shoe tone=0
+region i shoe tone=1
+# farm
+region j jacket tone=0
+region k jacket tone=1
+region l skin tone=1
+# leg
+region m pants tone=0
+region n pants tone=1
+region o pants tone=2
+region p pants tone=3
+region q shoe tone=0
+region r shoe tone=2
+region s shoe tone=3
+# body
+region t jacket tone=0
+region u jacket tone=1
+region v jacket tone=2
+region w jacket tone=3
+region x pants tone=0
+region y scarf tone=2
+region z scarf tone=3
+region A scarf tone=4
+region B shirt tone=0
+region C shirt tone=1
+region D shirt tone=2
+# head
+region E hair tone=0
+region F hair tone=1
+region G hair tone=2
+region H skin tone=1
+region I skin tone=2
+region J skin tone=3
+# arm
+region K band tone=2
+region L band tone=3
+region M jacket tone=0
+region N jacket tone=2
+region O jacket tone=3
+# fore
+region P jacket tone=3
+region Q skin tone=3
+# baton
+region R band tone=2
+region S baton tone=1
+region T baton tone=2
+region U baton tone=3
+region V #6fe8ff
+# One group per part (the rig's bones and the clips' moves select them).
+group scarf chars=abcd
+group fleg chars=efghi
+group farm chars=jkl
+group leg chars=mnopqrs
+group body chars=tuvwxyzABCD
+group head chars=EFGHIJ
+group arm chars=KLMNO
+group fore chars=PQ
+group baton chars=RSTUV
+rows
+    ..................................
+    .....................GGG..........
+    ....................GGGGG.........
+    ..................FEFFIEE.........
+    .................FFEJJIIEHH.......
+    ................FF.EIIIHEHH.......
+    ................F..EIHHHH.........
+    ....................HHHHHH........
+    ...................zAAAzz.........
+    .................dzzAzzzyy........
+    ................dwwyyyOOyu........
+    ................dwwwvMOOND........
+    ...............ccwwwvMOONDC.......
+    ...............ccwwwvMOONDC.......
+    ..............ccbkwwvLLLLCC.......
+    ..............ccbkwwvKKKKCB.......
+    ..............cb.kwwvvMPPCB.......
+    .............ccb.kwwvvMPPPB.......
+    .............cc.kkjwvvvPPPPP......
+    .............a..kkjwvvvvPPPQS.....
+    ............aa...llutututPQQS.....
+    ..................gxxxxxxx..S.....
+    ..................gfe.poon.RRR....
+    ..................gfe.poon..U.....
+    ..................gfe.poon..U.....
+    ..................gfe.poon..T.....
+    ..................gfe.popp..T.....
+    ..................gfe..onn..T.....
+    ..................gfe..onmm.V.....
+    ..................gf...onmn.V.....
+    ..................gf...onmn.V.....
+    ..................gf...onmn.......
+    .................iiii..sssrr......
+    ................iiiiii.rrrrrrr....
+    ................hhhhhh.qqqqqqq....
+    ..................................
+    ..................................
+    ..................................
+    ..................................
+    ..................................
+end
+
+# The rig. The hips carry the torso, head and far arm; the legs hang from the hips and turn about
+# them. The scarf follows the hips on a spring, so it streams behind a dash and lags a roll. The
+# baton is a child of the near forearm, `steady` (its angle as it shows: 0 down as drawn, -90
+# straight forward, -180 straight up) and drawn from its angle sheet.
+bone hips chars=tuvwxyzABCDEFGHIJjkl pivot=21.5,21 fill=below
+bone head head pivot=22,9 parent=hips
+bone fleg fleg pivot=20,21 parent=hips tip=18.5,35 behind angles=32
+bone leg leg pivot=23.5,21 parent=hips tip=25,35 angles=32
+bone arm arm pivot=23,10.5 parent=hips tip=23.5,17 angles=32 light=key
+bone fore fore pivot=23.5,17 parent=arm tip=27.6,20.2
+bone baton baton pivot=28.5,19 parent=fore tip=28.5,31 steady visible=0.5 angles=32
+
+group all rows=-40-80
+# The swing's smear: the baton's charge, pale cyan.
+region ẑ #9fe9f5
+pass aa mix=0.5
+pass clean
+
+# Idle: a fighter's bounce, quick and light: the body dips a pixel on the beat and the baton tip
+# crackles (a spark on every other frame). A 0.8 s loop.
+clip idle canvas=44x42 at=4,1 loop
+follow scarf to=hips f=1.6 z=0.3 slack=2 behind
+frame 200
+  reach fore to=27,20
+  pose baton angle=0
+  fx dots #6fe8ff 33,30
+frame 200 from=previous
+  pose hips by=0,1
+frame 200 from=previous
+  pose hips by=0,1
+  fx dots #e8fdff 31,31 33,29
+frame 200 from=previous
+  pose hips by=0,0
+  pose baton angle=0
+end
+
+# Dash: a low crouch held a beat, then two frames covering 30 pixels with cyan afterimages, the
+# scarf streaming flat behind; a skid with dust and back to guard.
+clip dash canvas=84x42 at=4,1 room=4,2,40,2
+follow scarf to=hips f=1.8 z=0.35 slack=4 behind
+frame 150
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation 120 from=previous
+  pose hips by=-1,2
+  pose leg angle=-10
+  pose fleg angle=10
+frame stretch 40 from=previous
+  pose hips by=1,1
+  pose leg angle=-34
+  pose fleg angle=26
+  pose baton angle=-70
+  shift 14,0
+  afterimage 2 #2c6e88
+frame stretch 40 from=previous
+  shift 28,0
+  afterimage 3 #2c6e88
+frame contact 90 from=previous
+  pose hips by=-1,2
+  pose leg angle=-16
+  pose fleg angle=12
+  pose baton angle=-40
+  shift 32,0
+  fx puff 47,35 r=2 #4a4656 inner=#6e6a7c
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+  shift 33,0
+end
+
+# Slash: the baton cocked over the back shoulder (anticipation, held), then ONE frame of contact:
+# the arm thrown out, the baton already past forward, the whole arc it swept as a cyan smear, a
+# burst of charge at the tip and a hit-stop; a held follow-through, then back to guard.
+clip slash canvas=60x44 at=4,3 room=4,8,20,2 loop
+follow scarf to=hips f=1.8 z=0.35 slack=3 behind
+frame 250
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation tween=2 ease=out from=previous
+  pose hips by=-1,1
+  reach fore to=22,9
+  pose baton angle=-200
+frame anticipation 160 from=previous
+  pose hips by=-1,1
+frame contact 50 hitstop=80 shake=1 from=previous
+  pose hips by=2,1
+  pose leg angle=-20
+  pose fleg angle=10
+  reach fore to=32,18
+  pose baton angle=-60 smear=ẑ depth=0.2
+  fx burst 41,23 r=3 #6fe8ff tip=#2a8fb0 core=#e8fdff
+frame hold 220 from=previous
+  fx dots #6fe8ff 40,21 42,24
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+end
+
+# Roll: a dodge forward. The body tucks (knees up, head down), turns a full circle in three
+# quick quarter-turns about the tucked body's middle while it travels, each with a faint
+# afterimage, and comes up in a crouch; the scarf trails on its spring. Each turned frame writes
+# its pose in full: `from=previous` would add the turns up.
+lint allow motion roll because the roll turns the whole body, so the head and the trunk's box jump by design
+lint allow props roll because the baton turns with the tucked body, off its angle sheet
+clip roll canvas=84x44 at=4,2 room=12,12,12,4
+follow scarf to=hips f=1.8 z=0.25 slack=4 behind
+frame 120
+  reach fore to=27,20
+  pose baton angle=0
+frame anticipation 70
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=90
+  shift 8,0
+  afterimage 1 #2c6e88
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=180
+  shift 15,0
+  afterimage 1 #2c6e88
+frame 50
+  pose hips by=0,4
+  pose head angle=20
+  pose leg angle=-80
+  pose fleg angle=-60
+  reach fore to=26,16
+  pose baton angle=-150
+  turn all about=22,19 angle=270
+  shift 22,0
+  afterimage 1 #2c6e88
+frame contact 90
+  pose hips by=-1,2
+  pose head angle=6
+  pose leg angle=0
+  pose fleg angle=16
+  reach fore to=27,20
+  pose baton angle=-45
+  shift 28,0
+  fx puff 39,37 r=2 #4a4656 inner=#6e6a7c
+frame recovery tween=3 ease=out
+  reach fore to=27,20
+  pose baton angle=0
+  shift 29,0
+end

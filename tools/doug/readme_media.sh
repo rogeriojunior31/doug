@@ -13,10 +13,13 @@ for spec in castellan:attack castellan:walk castellan:idle hunter:thrust hunter:
   f=${spec%%:*}; c=${spec##*:}
   "$exe" sprite "examples/artist/$f.char" --clip "$c" -o "$tmp/${f}_$c.gif" --scale 4
 done
+for c in dash slash roll idle; do
+  "$exe" sprite examples/artist/courier.char --clip "$c" -o "$tmp/courier_$c.gif" --scale 7
+done
 for c in slash run idle; do
   "$exe" sprite examples/vults/knight_motion.char --clip "$c" -o "$tmp/knight_motion_$c.gif" --scale 5
 done
-for f in castellan hunter pilgrim friar; do
+for f in castellan hunter pilgrim friar courier; do
   "$exe" sprite "examples/artist/$f.char" -o "$tmp/$f.png" --scale 4
 done
 mkdir -p docs/media

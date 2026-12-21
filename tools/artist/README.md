@@ -9,6 +9,7 @@ Each character in `examples/artist/` is written by a script here. Edit the scrip
 | `hunter.py`, `hunter_rig.txt`, `hunter_clips.txt` | `examples/artist/hunter.char` |
 | `pilgrim.py`, `pilgrim_rig.txt`, `pilgrim_clips.txt` | `examples/artist/pilgrim.char` |
 | `friar.py`, `friar_rig.txt`, `friar_clips.txt` | `examples/artist/friar.char` |
+| `courier.py`, `courier_rig.txt`, `courier_clips.txt` | `examples/artist/courier.char` |
 | `paint.py` | The painter they share (plain Python 3, no packages) |
 
 ## How a script paints

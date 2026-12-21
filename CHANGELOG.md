@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (light, milestone 13)
 
+- The night courier (`examples/artist/courier.char`, painted by `tools/artist/courier.py`): 36 px,
+  a shock baton with a cyan tip, idle, dash, a one-frame slash and a roll.
+- `lint allow motion CLIP because ...` and `lint allow props CLIP because ...`: a clip that breaks
+  the motion or held-item checks on purpose (a roll turns the whole body) is reported and passes.
+
 - Normal maps per frame, worked out from the finished frame (silhouette and material domes):
   `doug sprite --normals`, and `doug export --format aseprite --normals` writes `OUT_n.png`.
 - `doug export --format aseprite --split-fx`: the body in `OUT.png`, smears, effects and

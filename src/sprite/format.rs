@@ -526,12 +526,12 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let why = words.iter().position(|w| *w == "because");
                 match (words.get(1).copied(), words.get(2), words.get(3), why) {
                     (Some("allow"), Some(rule), Some(target), Some(k)) if k == 4 && words.len() > 5 => {
-                        if *rule != "hue" {
-                            return Err(err(format!("lint allow: the rule that takes a reason is hue, got '{}'", rule)));
+                        if !["hue", "motion", "props"].contains(rule) {
+                            return Err(err(format!("lint allow: the rules that take a reason are hue (a ramp), motion and props (a clip), got '{}'", rule)));
                         }
                         s.lint_allow.push((rule.to_string(), target.to_string(), words[5..].join(" ")));
                     }
-                    _ => return Err(err("lint allow hue RAMP because REASON".to_string())),
+                    _ => return Err(err("lint allow hue RAMP because REASON, or lint allow motion|props CLIP because REASON".to_string())),
                 }
             }
             "rows" => block = Some(Block::Rows),

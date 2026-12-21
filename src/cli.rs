@@ -604,7 +604,13 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
             for f in &r.faults {
                 println!("{}: {}", n, f);
             }
-            bad += r.faults.len();
+            // A clip whose motion breaks the checks on purpose (a roll turns the whole body).
+            let allowed = s.lint_allow.iter().find(|(rule, clip, _)| rule == "motion" && clip == n);
+            if let Some((_, _, why)) = allowed {
+                println!("{}: {} faults allowed: {}", n, r.faults.len(), why);
+            } else {
+                bad += r.faults.len();
+            }
             println!(
                 "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}: {}",
                 n,
@@ -614,7 +620,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 r.still,
                 if r.cadence { "uneven" } else { "even" },
                 r.wrap,
-                if r.faults.is_empty() { "ok" } else { "FAIL" }
+                if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
         }
         println!("{}: {} clips checked for motion; {} faults", file, names.len(), bad);
@@ -623,15 +629,22 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     let watched: Vec<String> = s.bones.iter().filter(|b| b.visible.is_some()).map(|b| b.name.clone()).collect();
     let mut bad = 0;
     for n in &names {
+        // A clip that turns or hides its props on purpose (`lint allow props CLIP because ...`).
+        let allowed = s.lint_allow.iter().find(|(rule, clip, _)| rule == "props" && clip == n);
+        let mut here = 0;
         for (f, bone, share) in crate::sprite::anim::hidden(&s, n)? {
             let want = s.bones.iter().find(|b| b.name == bone).and_then(|b| b.visible).unwrap_or(0.0);
             println!("{} frame {}: {} shows {:.0}% of its cells (needs {:.0}%)", n, f, bone, share * 100.0, want * 100.0);
-            bad += 1;
+            here += 1;
         }
         // Held items drawn from a sheet show their entry cell for cell, but where covered.
         for (f, bone, cells) in crate::sprite::anim::rigid(&s, n)? {
             println!("{} frame {}: {} differs from its sheet entry in {} cells (cut or changed, not covered)", n, f, bone, cells);
-            bad += 1;
+            here += 1;
+        }
+        match allowed {
+            Some((_, _, why)) if here > 0 => println!("{}: {} frames allowed: {}", n, here, why),
+            _ => bad += here,
         }
     }
     // Fidelity of every angle sheet: each angle against the item at rest.

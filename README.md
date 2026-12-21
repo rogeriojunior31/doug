@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.png" alt="Four characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, and a bell-warden friar with a bronze bell on a chain" width="760">
+  <img src="docs/media/banner.png" alt="Five characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, a bell-warden friar with a bronze bell on a chain, and a small night courier with a shock baton" width="760">
 </p>
 
 <h1 align="center">Doug</h1>
@@ -52,6 +52,14 @@ touched up afterwards.
     <td align="center"><sub>kneeling idle</sub></td>
   </tr>
 </table>
+
+Fast action at 36 pixels: the night courier dashes, slashes in one frame, and rolls.
+
+<p align="center">
+  <img src="docs/media/courier_dash.gif" width="200" alt="The courier dashes forward leaving cyan afterimages">
+  <img src="docs/media/courier_slash.gif" width="200" alt="The courier slashes with a shock baton: one frame of contact, a cyan arc and a burst">
+  <img src="docs/media/courier_roll.gif" width="200" alt="The courier tucks and rolls forward">
+</p>
 
 The same engine drives a real game's roster. Here is one of the 30 warriors in `examples/vults/`:
 
@@ -174,7 +182,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 | Path | What |
 |------|------|
-| `examples/artist/` | The castellan, the hunter, the pilgrim and the bell-warden friar: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar and the night courier: original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
 | `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |

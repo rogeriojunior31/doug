@@ -104,6 +104,8 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
+| `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it |
+| `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a
 `rows` (or `view NAME`) block, one char per pixel, indented under an x ruler with a `# y=N`

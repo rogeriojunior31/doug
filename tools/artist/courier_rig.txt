@@ -1,0 +1,18 @@
+
+# The rig. The hips carry the torso, head and far arm; the legs hang from the hips and turn about
+# them. The scarf follows the hips on a spring, so it streams behind a dash and lags a roll. The
+# baton is a child of the near forearm, `steady` (its angle as it shows: 0 down as drawn, -90
+# straight forward, -180 straight up) and drawn from its angle sheet.
+bone hips chars=@body@head@farm pivot=21.5,21 fill=below
+bone head head pivot=22,9 parent=hips
+bone fleg fleg pivot=20,21 parent=hips tip=18.5,35 behind angles=32
+bone leg leg pivot=23.5,21 parent=hips tip=25,35 angles=32
+bone arm arm pivot=23,10.5 parent=hips tip=23.5,17 angles=32 light=key
+bone fore fore pivot=23.5,17 parent=arm tip=27.6,20.2
+bone baton baton pivot=28.5,19 parent=fore tip=28.5,31 steady visible=0.5 angles=32
+
+group all rows=-40-80
+# The swing's smear: the baton's charge, pale cyan.
+region ẑ #9fe9f5
+pass aa mix=0.5
+pass clean

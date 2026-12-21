@@ -36,8 +36,8 @@ def gif(name, H=420, pad=24):
     imgs[0].save(os.path.join(dst, name), save_all=True, append_images=imgs[1:], duration=[d for _, d in out], loop=0, optimize=True, disposal=1)
 for n in sorted(os.listdir(src)):
     if n.endswith('.gif'): gif(n)
-# The banner: the four artist characters in a row.
-stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar']]
+# The banner: the artist characters in a row, at one scale (the courier is half their height).
+stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar', 'courier']]
 stills = [s.crop(s.getbbox()) for s in stills]
 stills = [s.resize((s.width * 2, s.height * 2), Image.NEAREST) for s in stills]
 gap = 72; H = max(s.height for s in stills) + 120
