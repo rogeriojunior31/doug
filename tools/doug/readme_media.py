@@ -37,7 +37,7 @@ def gif(name, H=420, pad=24):
 for n in sorted(os.listdir(src)):
     if n.endswith('.gif'): gif(n)
 # The banner: the artist characters in a row, at one scale (the courier is half their height).
-stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar', 'monk', 'courier', 'rider']]
+stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar', 'monk', 'courier', 'rider', 'warden']]
 stills = [s.crop(s.getbbox()) for s in stills]
 stills = [s.resize((s.width * 2, s.height * 2), Image.NEAREST) for s in stills]
 gap = 72; H = max(s.height for s in stills) + 120
@@ -50,3 +50,11 @@ c.convert('RGB').save(os.path.join(dst, 'banner.png'), optimize=True)
 lit = Image.open(os.path.join(src, 'monk_light.png')).convert('RGBA')
 c = bg(lit.width + 48, lit.height + 48); c.alpha_composite(lit, (24, 24))
 c.convert('RGB').save(os.path.join(dst, 'monk_light.png'), optimize=True)
+# The warden's board: the four facings (front, mirrored, back, mirrored) of the four teams.
+cells = [[Image.open(os.path.join(src, 'wb_%s_%d.png' % (t, k))).convert('RGBA') for k in range(4)] for t in ['blue', 'red', 'green', 'gold']]
+cw, ch = cells[0][0].width, cells[0][0].height
+c = bg(cw * 4 + 48, ch * 4 + 48)
+for r, row in enumerate(cells):
+    for k, im in enumerate(row):
+        c.alpha_composite(im, (24 + k * cw, 24 + r * ch))
+c.convert('RGB').save(os.path.join(dst, 'warden_board.png'), optimize=True)

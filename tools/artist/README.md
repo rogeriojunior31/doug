@@ -10,6 +10,7 @@ Each character in `examples/artist/` is written by a script here. Edit the scrip
 | `pilgrim.py`, `pilgrim_rig.txt`, `pilgrim_clips.txt` | `examples/artist/pilgrim.char` |
 | `friar.py`, `friar_rig.txt`, `friar_clips.txt` | `examples/artist/friar.char` |
 | `courier.py`, `courier_rig.txt`, `courier_clips.txt` | `examples/artist/courier.char` |
+| `warden.py`, `warden_rig.txt`, `warden_clips.txt` | `examples/artist/warden.char` (two diagonal facings, a `steady` lantern, four team `palette` rows) |
 | `rider.py`, `rider_rig.txt`, `rider_clips.txt` | `examples/artist/rider.char` (a quadruped: four leg bones, a `despeckle` pass for its 24-px scale) |
 | `monk.py`, `monk_rig.txt`, `monk_clips.txt` | `examples/artist/monk.char` (three drawings: `write_char(..., views=)` writes the front and back as `view` blocks) |
 | `paint.py` | The painter they share (plain Python 3, no packages) |

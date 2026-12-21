@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.png" alt="Seven characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, a bell-warden friar with a bronze bell on a chain, and an ember monk with a quarterstaff, and a small night courier with a shock baton, and a hooded wayfarer on a stag" width="760">
+  <img src="docs/media/banner.png" alt="Eight characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, a hooded pilgrim with a staff and lantern, a bell-warden friar with a bronze bell on a chain, and an ember monk with a quarterstaff, and a small night courier with a shock baton, a hooded wayfarer on a stag, and a lantern warden" width="760">
 </p>
 
 <h1 align="center">Doug</h1>
@@ -71,6 +71,17 @@ cue a player times a press on), and is relit by the engine at day, dusk and nigh
 </p>
 <p align="center">
   <img src="docs/media/monk_light.png" width="560" alt="The monk as drawn, then relit at day, dusk and night">
+</p>
+
+A tactics unit at 32 pixels: the lantern warden, drawn in the two diagonal facings a battle map
+uses and mirrored to the other two, in four teams that are palette rows of one drawing; it walks,
+casts (the lantern's light flares) and takes a hit:
+
+<p align="center">
+  <img src="docs/media/warden_board.png" width="300" alt="The lantern warden in four facings and four team colours">
+  <img src="docs/media/warden_walk.gif" width="170" alt="The warden walking">
+  <img src="docs/media/warden_cast.gif" width="170" alt="The warden raising the lantern, its light flaring">
+  <img src="docs/media/warden_hit.gif" width="170" alt="The warden knocked back by a hit">
 </p>
 
 A rider at 26 pixels: the wayfarer gallops a stag over still water, its reflection rippling, by
@@ -238,7 +249,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 | Path | What |
 |------|------|
-| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk, the night courier and the wayfarer on a stag: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk, the night courier, the wayfarer on a stag and the lantern warden: original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
 | `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |

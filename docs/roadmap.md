@@ -268,7 +268,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
   `examples/artist/friar.char`, a 64-px bell-warden friar swinging a great bronze bell on a chain,
   20 frames, long anticipation, hit-stop, dust/spark/ring effects, and a kneeling idle.
 
-### M12: palettes (the Final Fantasy Tactics and Dead Cells approach)
+### M12: palettes (the Final Fantasy Tactics and Dead Cells approach), done
 
 - [x] **Palette rows**: team, element or cursed variants are rows, not new art (task 8: `palette
   NAME RAMP=...`, `--palette`). Not yet: a row as an indexed table of 16 colours or fewer.
@@ -277,6 +277,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
   `--mirror` flips the facing.
 - [x] Lint: `lint --palette all` checks every row (its colour budget, its ramps); a ramp's hue must
   turn one way; rows keep their layout (a row's step counts must match, checked at parse).
+- [x] **The lantern warden** (`examples/artist/warden.char`, tactics tier): 32 px, front and back
+  diagonal facings mirrored to four (`--mirror`), four team rows of the `tabard` ramp, walk, cast
+  and hit; the lantern `steady` and its pane `glow`. Lint (every team, every frame) leaves one
+  warning, the 5-px face under the hat's brim, the tactics tier's norm; check --motion passes.
 - Acceptance: a **Final Fantasy Tactics tier** 32-px lantern-warden unit, two facings mirrored to
   four, four team rows that all stay legible; walk, cast, hit.
 

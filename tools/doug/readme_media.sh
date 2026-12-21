@@ -23,10 +23,19 @@ done
 for l in day night; do
   "$exe" sprite examples/artist/rider.char --clip gallop --water --light "$l" -o "$tmp/rider_gallop_$l.gif" --scale 6
 done
+for c in walk cast hit; do
+  "$exe" sprite examples/artist/warden.char --clip "$c" -o "$tmp/warden_$c.gif" --scale 6
+done
+for t in blue red green gold; do
+  "$exe" sprite examples/artist/warden.char --palette "$t" -o "$tmp/wb_${t}_0.png" --scale 4
+  "$exe" sprite examples/artist/warden.char --palette "$t" --mirror -o "$tmp/wb_${t}_1.png" --scale 4
+  "$exe" sprite examples/artist/warden.char --palette "$t" --view back -o "$tmp/wb_${t}_2.png" --scale 4
+  "$exe" sprite examples/artist/warden.char --palette "$t" --view back --mirror -o "$tmp/wb_${t}_3.png" --scale 4
+done
 for c in slash run idle; do
   "$exe" sprite examples/vults/knight_motion.char --clip "$c" -o "$tmp/knight_motion_$c.gif" --scale 5
 done
-for f in castellan hunter pilgrim friar courier monk rider; do
+for f in castellan hunter pilgrim friar courier monk rider warden; do
   "$exe" sprite "examples/artist/$f.char" -o "$tmp/$f.png" --scale 4
 done
 mkdir -p docs/media

@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (palettes, milestone 12)
 
+- The lantern warden (`examples/artist/warden.char`, painted by `tools/artist/warden.py`): a
+  32-px tactics unit, two facings mirrored to four, four team rows; walk, cast and hit.
 - `--gradient #c0,#c1,...|gen=#base[:steps]` on `doug sprite`: a gradient map, each colour by
   its lightness through a ramp, the darkest on the first step and the lightest on the last.
 - `doug lint --palette all` lints every colourway; a ramp whose Oklab hue turns back is a warning.

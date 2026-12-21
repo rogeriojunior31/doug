@@ -1,0 +1,10 @@
+
+# The rig (on the front drawing). The coat carries the head, the hat and the far arm; the legs
+# stand apart from it so the body can bob over planted feet; the near arm swings the lantern,
+# which is `steady`: it hangs upright whatever the arm does.
+bone body chars=@body@tabard@belt@head@hat@farm pivot=16.5,24 fill=below
+bone head chars=@head@hat pivot=17,13 parent=body
+bone leg leg pivot=14.5,28
+bone fleg fleg pivot=19,28 behind
+bone arm arm pivot=11.5,15.5 parent=body tip=9.2,22.4
+bone lantern lantern pivot=8,23 parent=arm steady

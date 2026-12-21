@@ -1,0 +1,49 @@
+
+# Walk: four beats in place for the map to move, a tactics unit's even step. Contact, the near
+# foot lifts as the body rises a pixel, contact, the far foot lifts; the lantern swings a little
+# against the stride and hangs upright.
+clip walk canvas=36x40 at=2,1 loop
+frame 160
+frame 160
+  pose body by=0,-1
+  pose leg by=0,-2
+  pose arm angle=8
+frame 160
+frame 160
+  pose body by=0,-1
+  pose fleg by=0,-2
+  pose arm angle=-6
+end
+
+# Cast: the lantern lifted out to the side (anticipation, held), then high, its light flaring in
+# a ring and a burst; held, then lowered back.
+clip cast canvas=40x40 at=6,1
+frame 200
+frame anticipation tween=2 ease=out
+  pose arm angle=70
+  pose body by=0,1
+frame 240 from=previous
+  pose arm angle=120
+  pose body by=0,-1
+  pose head by=-1,0
+  fx ring 7,10 r=5 #ffd27a dotted
+  fx burst 7,10 r=3 #fff4c8 tip=#ffd27a
+frame hold 300 from=previous
+  fx ring 7,10 r=7 #ffd27a dotted
+frame recovery tween=3 ease=in
+end
+
+# Hit: struck from the front. A contact frame held by a hit-stop and a shake, the body knocked a
+# step back, the head thrown back; a held wince, then back to stand.
+clip hit canvas=36x40 at=4,1
+frame 120
+frame contact 60 hitstop=120 shake=2
+  pose body by=-2,0
+  pose head by=-1,0
+  pose arm angle=-20
+  fx burst 22,17 r=3 #fff4d8 tip=#e0a050
+frame hold 220 from=previous
+  pose body by=-2,1
+  pose head by=-1,0
+frame recovery tween=3 ease=out
+end
