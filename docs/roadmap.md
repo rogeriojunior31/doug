@@ -65,6 +65,8 @@ light and shadow, and a great bronze bell on a two-bone iron chain (`steady`, `a
 - [x] `doug check` and `doug check --motion` pass;
 - [x] the fixtures are in `tests/sprites/artist/`;
 - [x] the README shows it (`tools/doug/readme_media.sh`).
+- [x] Reviewed: the attack now leads with the body and keeps the face clear; yoke specular,
+  rivet, tonsure fringe, neck and chest emblem fixed.
 
 ### 3. `doug watch FILE.char [--clip NAME]` (medium)
 

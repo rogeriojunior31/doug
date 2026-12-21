@@ -64,11 +64,13 @@ def paint_head(cv, hx, hy, bowed=False):
     # Tonsure hair ring: wraps back of skull, temples and nape; crown top stays shaved skin.
     for (x, y) in head:
         dx, dy = x - cx, y - cy
-        in_back = (dx <= -1 and dy >= -2) or (dx == 0 and dy >= -1 and dy <= 2) or (dx == 1 and dy == -2)
-        if in_back:
-            t = 3 if (dx <= -2 and dy <= 0) else 2 if dx <= -1 else 1
-            if dy >= 2:
-                t = 1 if dx <= -2 else 0
+        # The tonsure's fringe seen from the side: a band three rows high round the back of the
+        # skull at the ear's height, lit along its top, darker toward the back edge.
+        in_band = (dx <= -1 and -1 <= dy <= 1) or (dx == 0 and 0 <= dy <= 1)
+        if in_band:
+            t = 4 if dy == -1 else 3 if dy == 0 else 2
+            if dx <= -4:
+                t -= 1
             cv.put(x, y, "head", "hair", t)
     fy = 1 if bowed else 0
     # Lit forehead, cheekbone, nose, and shadowed under-brow / jaw
@@ -104,7 +106,6 @@ def paint_head(cv, hx, hy, bowed=False):
     for (dx, dy, t) in [
         (-1, 3, 1), (0, 3, 2), (1, 3, 2), (2, 3 + fy, 2), (3, 3 + fy, 1), (4, 3 + fy, 1),
         (0, 4, 1), (1, 4, 2), (2, 4 + fy, 1), (3, 4 + fy, 0),
-        (1, 5, 1), (2, 5, 0),
     ]:
         if cy + dy <= cy + 5:
             cv.put(cx + dx, cy + dy, "head", "hair", t)
@@ -112,7 +113,7 @@ def paint_head(cv, hx, hy, bowed=False):
     for dy in range(4, 7):
         for dx in range(-2, 2):
             if cv.get(cx + dx, cy + dy) is None:
-                cv.put(cx + dx, cy + dy, "head", "skin", 2 if dx < 0 else 1)
+                cv.put(cx + dx, cy + dy, "head", "skin", 3 if dx < 0 else 2)
 
 
 def paint_chain_seg(cv, cx, y0, y1, part):
@@ -218,10 +219,15 @@ def paint_yoke(cv, pts, cx_ref, cy_ref, part="body"):
     # Tight curved specular highlight cluster on the top-left shoulder arch
     for (x, y) in yoke:
         xx, yy = x - OX, y - OY
-        dx_s = (xx - (cx_ref - 4.2)) / 2.6
+        dx_s = (xx - (cx_ref - 4.2)) / 4.8
         dy_s = (yy - (cy_ref - 3.8)) / 1.8
-        if dx_s * dx_s + dy_s * dy_s <= 1.0:
-            cv.put(x, y, part, "bronze", 7 if yy <= cy_ref - 3.5 else 6)
+        # The specular is a thin crescent on the arch's top edge (with one lit row under it), not
+        # a filled blob: polished metal shows a sharp line of light.
+        if dx_s * dx_s + dy_s * dy_s <= 1.6:
+            if (x, y - 1) not in ys:
+                cv.put(x, y, part, "bronze", 7)
+            elif (x, y - 2) not in ys:
+                cv.put(x, y, part, "bronze", 5)
         if (x, y + 1) not in ys:
             cv.put(x, y, part, "bronze", 1)
         elif (x, y + 2) not in ys and (x - OX) > cx_ref - 4:
@@ -284,9 +290,10 @@ def build_standing():
             c.put(x + OX, 54 + OY, "body", "bronze", 2)
     # Woven bronze bell emblem on the chest below the yoke
     for (dx, dy, t) in [
-        (0, 0, 5), (-1, 1, 5), (0, 1, 4), (1, 1, 2),
-        (-1, 2, 5), (0, 2, 4), (1, 2, 2),
-        (-2, 3, 5), (-1, 3, 4), (0, 3, 3), (1, 3, 2), (2, 3, 1),
+        (0, 0, 3), (-1, 1, 5), (0, 1, 4), (1, 1, 3),
+        (-1, 2, 5), (0, 2, 4), (1, 2, 3),
+        (-2, 3, 4), (-1, 3, 4), (0, 3, 4), (1, 3, 3), (2, 3, 2),
+        (0, 4, 1),
     ]:
         c.put(22 + dx + OX, 26 + dy + OY, "body", "bronze", t)
 
@@ -315,9 +322,8 @@ def build_standing():
         (28, 24.5), (22, 23.5), (16, 24.5), (12, 22),
     ], 22.0, 19.5, part="body")
     # Riveted iron chain-ring on the left shoulder plate
-    for dy in (0, 1):
-        for dx in (0, 1):
-            c.put(16 + dx + OX, 19 + dy + OY, "body", "iron", 4 if (dx == 0 and dy == 0) else 1)
+    c.put(16 + OX, 19 + OY, "body", "bronze", 7)
+    c.put(16 + OX, 20 + OY, "body", "bronze", 1)
 
     # ---- head (tonsured friar, face in light and shadow) ----
     paint_head(c, 22.0, 9.0, bowed=False)

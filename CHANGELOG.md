@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed (the friar, reviewed)
+
+- `friar.char`: the attack leads with the body (leaning back onto the heels in the anticipation,
+  the hips driving forward in the swing, dropping into the knees at the contact, the head a frame
+  behind) and the bell is hoisted over the shoulder, clear of the face. The yoke's highlight is a
+  sharp line on its top edge instead of a pale blob, its rivet one bronze pixel instead of a slate
+  square; the tonsure's fringe is a lit band, not a dark block; the neck reads apart from the
+  beard; the chest emblem is a bell.
+
 ### Fixed
 
 - The skill's `idle` recipe (`skills/doug-sprites/reference/motion.md`, `starter/goblin.char`,

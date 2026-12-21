@@ -49,54 +49,56 @@ frame 300
 # Frame 1: anticipation begins — arm lifts the heavy bell up in front, bell hangs low
 frame anticipation 110 from=previous
   pose hips by=-1,0
-  reach fore to=45,25
+  reach fore to=44,25
   pose chain1 angle=-25
   pose chain2 angle=-15
   pose bell angle=-10
 # Frame 2: lifting high in front/above shoulder — chain arcs out
 frame anticipation 110 from=previous
-  pose hips by=-2,0
+  pose hips by=-3,0
   pose head by=-1,0
-  reach fore to=40,16 bend=-
+  reach fore to=38,14 bend=-
   pose chain1 angle=-110
   pose chain2 angle=-90
   pose bell angle=-70
 # Frame 3: hoisting up over the head toward the back
 frame anticipation 120 from=previous
-  pose hips by=-2,1
+  pose hips by=-4,-1
   pose head by=-1,0
-  reach fore to=33,12 bend=-
+  reach fore to=33,6 bend=-
   pose chain1 angle=-165
   pose chain2 angle=-155
   pose bell angle=-145
 # Frame 4: settling into high back coil behind the head
 frame anticipation 150 from=previous
-  pose hips by=-2,1
+  pose hips by=-5,-1
   pose head by=-1,0
-  reach fore to=29,12 bend=-
+  reach fore to=31,4 bend=-
   pose chain1 angle=-210
   pose chain2 angle=-205
   pose bell angle=-200
-# Frame 5: peak anticipation hold — bell hoisted high behind his back
+# Frame 5: peak anticipation hold — leaning back on his heels, the bell hoisted high over the
+# shoulder (the fist above it, clear of the face)
 frame anticipation 240 from=previous
-  pose hips by=-2,2
+  pose hips by=-5,-2
   pose head by=-1,0
-  reach fore to=27,12 bend=-
+  reach fore to=30,3 bend=-
   pose chain1 angle=-220
   pose chain2 angle=-218
   pose bell angle=-216
 # Frame 6: body begins driving forward while the heavy bell lags high behind (whip)
 frame anticipation 110 from=previous
-  pose hips by=0,1
-  pose head by=0,0
-  reach fore to=33,12 bend=-
+  pose hips by=-2,-1
+  pose head by=-1,0
+  reach fore to=32,4 bend=-
   pose chain1 angle=-210
   pose chain2 angle=-214
   pose bell angle=-216
 # Frame 7: overhead arc — chain whips straight overhead, bell smears
 frame stretch 50 from=previous
-  pose hips by=1,1
-  reach fore to=39,14 bend=-
+  pose hips by=1,0
+  pose head by=-1,0
+  reach fore to=36,8 bend=-
   pose chain1 angle=-165
   pose chain2 angle=-170
   pose bell angle=-172 smear=ŝ depth=0.18
@@ -110,7 +112,7 @@ frame stretch 50 from=previous
   pose bell angle=-114 smear=ŝ depth=0.22
 # Frame 9: accelerating down toward impact
 frame stretch 50 from=previous
-  pose hips by=3,2
+  pose hips by=4,3
   pose head by=1,1
   reach fore to=48,30
   pose chain1 angle=-64
@@ -118,7 +120,7 @@ frame stretch 50 from=previous
   pose bell angle=-68 smear=ŝ depth=0.22
 # Frames 10-11: contact + hitstop (shaken 1 px, stone dust and bronze sparks at the floor)
 frame contact 80 hitstop=110 shake=1 from=previous
-  pose hips by=3,3
+  pose hips by=6,5
   pose head by=1,1
   reach fore to=48,39
   pose chain1 angle=-40
@@ -129,7 +131,7 @@ frame contact 80 hitstop=110 shake=1 from=previous
   fx dots #ffe8a8 60,58 72,56 74,63 58,64
 # Frame 12: resonant ring & expanding dust
 frame hold 130 from=previous
-  pose hips by=3,3
+  pose hips by=6,5
   pose head by=1,1
   reach fore to=48,39
   pose chain1 angle=-30
@@ -139,7 +141,7 @@ frame hold 130 from=previous
   fx ring 66,61 r=7 #d8b262 dotted
 # Frame 13: follow-through hold
 frame hold 200 from=previous
-  pose hips by=3,3
+  pose hips by=6,4
   pose head by=1,1
   reach fore to=48,39
   pose chain1 angle=-22
@@ -148,7 +150,7 @@ frame hold 200 from=previous
   fx puff 65,63 r=3 #554e5b inner=#7b7282
 # Frames 14-15: first beat of recovery (body starts rising, bell drags low)
 frame recovery 120 tween=2 ease=out from=previous
-  pose hips by=2,1
+  pose hips by=3,2
   pose head by=0,0
   reach fore to=47,37
   pose chain1 angle=-10
