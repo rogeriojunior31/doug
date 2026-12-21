@@ -66,15 +66,18 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 - [ ] **Material passes**: metal with sharp specular and a reflected dark band, cloth folds as
   shaped clusters (not stripes), skin, wood grain. (Done: **rim light**, `pass rim`; the pilgrim's
-  folds as shaped clusters. A top catch light on plate, `side=top ramps=plate`, still speckles the
-  castellan's posed frames.)
+  folds as shaped clusters; the castellan's plate on a wider ramp for a brighter specular. Not yet:
+  the reflected dark band on metal, wood grain; a top catch light on plate, `side=top
+  ramps=plate`, still speckles the castellan's posed frames.)
 - [x] **Selective anti-aliasing**: `pass aa`, one intermediate tone from the neighbours' ramps at
   each stair's elbow of the line (no new colour).
 - [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
-  than skin, nose bump for direction, hands 3 px at least; templates for them.
+  than skin, nose bump for direction, hands 3 px at least; templates for them. (Done by hand: the
+  hunter's face, the pilgrim's profile in the hood. Not yet: face templates.)
 - [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
   1x, palette budget.
-- Acceptance: the castellan and the pilgrim upgraded (folds, metal, a face for the pilgrim); a
+- Acceptance (first half done: the castellan and the pilgrim upgraded): the castellan and the
+  pilgrim upgraded (folds, metal, a face for the pilgrim); a
   **Blasphemous tier** subject: a 64-px bell-warden friar swinging a great bronze bell on a
   chain, about 20 frames, long anticipation, hit-stop, a dust and spark effect layer, a kneeling
   idle.
