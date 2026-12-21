@@ -1,10 +1,125 @@
-# Doug
+<p align="center">
+  <img src="docs/media/banner.png" alt="Three characters made with Doug: an armoured castellan with a halberd, a hunter in a green coat with a rapier, and a hooded pilgrim with a staff and lantern" width="720">
+</p>
 
-**Pixel-art characters and animations from plain text.** You (or your AI agent) write a character
-as a small text file: a drawing in region chars, its materials, a rig and its clips. Doug shades
-it through a style file (ramps, light, outline, glints), animates it (moves, pixel-art rotation,
-keyframes with easing, secondary motion, smears) and writes PNG, GIF, sprite sheets and
-Aseprite-style JSON. Stable Rust, no dependencies, native on Windows, Linux and macOS.
+<h1 align="center">Doug</h1>
+
+<p align="center">
+  <b>Pixel-art characters and animations from plain text.</b><br>
+  Write a character as a small text file. Doug shades it, rigs it, animates it and checks it like an artist would.
+</p>
+
+<p align="center">
+  Stable Rust · no dependencies · Windows, Linux, macOS · PNG, GIF, sprite sheets, Aseprite JSON
+</p>
+
+---
+
+## What it makes
+
+Every picture on this page comes out of `doug sprite` from a text file in this repo. Nothing was
+touched up afterwards.
+
+<table>
+  <tr>
+    <th>Castellan</th>
+    <th>Hunter</th>
+    <th>Pilgrim</th>
+  </tr>
+  <tr>
+    <td><img src="docs/media/castellan_attack.gif" width="260" alt="The castellan winds up and strikes with his halberd"></td>
+    <td><img src="docs/media/hunter_thrust.gif" width="260" alt="The hunter lunges with his rapier"></td>
+    <td><img src="docs/media/pilgrim_attack.gif" width="260" alt="The pilgrim swings his staff"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>attack: anticipation, hit-stop, cloak on a bone</sub></td>
+    <td align="center"><sub>thrust: key poses, coat tails on springs</sub></td>
+    <td align="center"><sub>attack: smear, two-beat recovery</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/castellan_walk.gif" width="260" alt="The castellan walks"></td>
+    <td><img src="docs/media/hunter_dash.gif" width="260" alt="The hunter dashes, leaving afterimages"></td>
+    <td><img src="docs/media/pilgrim_idle.gif" width="260" alt="The pilgrim breathes, his lantern swaying"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>walk</sub></td>
+    <td align="center"><sub>dash: afterimages</sub></td>
+    <td align="center"><sub>idle</sub></td>
+  </tr>
+</table>
+
+The same engine drives a real game's roster. Here is one of the 30 warriors in `examples/vults/`:
+
+<p align="center">
+  <img src="docs/media/knight_motion_idle.gif" width="200" alt="A knight standing guard">
+  <img src="docs/media/knight_motion_run.gif" width="200" alt="The knight running">
+  <img src="docs/media/knight_motion_slash.gif" width="200" alt="The knight slashing with his sword">
+</p>
+
+## How a character reads
+
+A drawing is a grid of region chars, one per pixel. Materials are ramps, and a rig of bones moves
+it. Clips are key poses:
+
+```text
+bone arm    arm    pivot=29,16.5 parent=hips tip=30.5,24.5 angles=32 light=key
+bone rapier rapier pivot=34,31 parent=fore tip=34,52 steady angles=32
+
+clip thrust canvas=96x62 at=5,3 loop
+follow tail to=hips f=1.2 z=0.3 slack=3 behind
+frame 300
+  reach fore to=33,30
+  pose rapier angle=-40
+frame anticipation 250 from=previous
+  pose hips by=-3,0
+  pose rapier angle=-110
+frame contact 67 hitstop=90 shake=1 from=previous
+  pose hips by=3,2
+  reach fore to=43,24
+  pose rapier angle=-90 smear=ŝ depth=0.12
+frame recovery tween=4 ease=out
+  pose rapier angle=-40
+```
+
+From that, Doug:
+
+- tweens the in-betweens with easing;
+- rotates limbs with pixel-art rotation (angle sheets, so a blade stays one clean line at every angle);
+- lags the coat tails on springs;
+- holds the hit and shakes the frame;
+- draws the smear.
+
+## Made the way artists make it
+
+Doug follows the craft of hand-made pixel art, not a filter over a render.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/media/rim_before_after.png" alt="Before and after a rim light on the three characters"></td>
+    <td width="33%"><img src="docs/media/aa_before_after.png" alt="Before and after selective anti-aliasing on hood, helm and collar"></td>
+    <td width="33%"><img src="docs/media/folds_before_after.png" alt="The pilgrim's robe before and after folds as shaped clusters"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Rim light</b>: the edge away from the key lights up, setting the figure off a dark ground</sub></td>
+    <td align="center"><sub><b>Selective anti-aliasing</b>: one in-between tone at a curve's stair, taken from the palette</sub></td>
+    <td align="center"><sub><b>Folds as clusters</b>: a lit ridge and its trough, widening to the hem</sub></td>
+  </tr>
+</table>
+
+- **Shading**:
+  - hue-shifted ramps generated in Oklab;
+  - selective outlines that take a light material's darkest step;
+  - clusters, not noise;
+  - lit sides mirrored to face the key light as a limb turns.
+- **Motion**:
+  - key-pose kinds with sensible timings (anticipation, contact, stretch, recovery);
+  - hit-stop and screen shake;
+  - two-bone IK;
+  - springs for cloth, hair and plumes;
+  - afterimages and smears.
+- **Checks that catch what an artist would**:
+  - `doug lint` flags orphan pixels, speckle, jaggies, banding, pillow shading and too many colours, in every frame of every clip;
+  - `doug check` flags a weapon hidden behind the body, a trunk that pops between frames, a head that jumps, and an idle that freezes.
 
 ## In five minutes
 
@@ -17,24 +132,37 @@ cp ../../examples/vults/vults.style .                          # the style it na
 doug sprite imp.char -o imp.png --scale 10                     # draw it
 doug sprite imp.char --grid -o imp.grid.txt                    # its rows, one char per pixel, to edit
 doug sprite imp.char --clip idle -o imp_idle --scale 6         # its idle clip: .png, .json, .gif, .txt
+doug sprite ../../examples/artist/hunter.char --every-clip -o clips   # every clip, as text
+doug lint ../../examples/artist/hunter.char --clips             # the artist's checks, every frame
+doug check ../../examples/artist/hunter.char --motion           # pops, jumps, frozen idles
 doug export imp.char --format aseprite -o imp_sheet.json       # a sheet for a game engine
 doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear -o hero.char
 ```
 
-- [Sprites](docs/sprites.md): the `.char`, `.style` and `.parts` files, clips and motion,
-  templates, export and import.
-- [Agent skill](skills/doug-sprites/SKILL.md): the same workflow for an AI agent, step by step,
-  with recipes (idle, attack, hurt, death, hop) and pitfalls.
-- `examples/vults/`: 30 hand-drawn warriors with all their clips, a humanoid template and a part
-  library.
+To draw with an AI agent, the [agent skill](skills/doug-sprites/SKILL.md) gives the same workflow
+step by step, with recipes for idle, attack, hurt, death and hop, and the common pitfalls.
+
+## What is in the repo
+
+| Path | What |
+|------|------|
+| `examples/artist/` | The castellan, the hunter and the pilgrim: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
+| `examples/rig/` | A small rigged figure to learn bones and IK on |
+| `skills/doug-sprites/` | The agent skill and a starter character |
+| `tests/sprites/` | Recorded drawings and clips: every frame is checked pixel for pixel |
 
 ## Documentation
 
 - [Sprites](docs/sprites.md): every file, line, operation and command
-- [Engine plan](docs/engine-v2.md): the design and its milestones, each with its check
+- [References](docs/references.md): the games and craft Doug learns from, and what it takes from each
+- [Roadmap](docs/roadmap.md): milestones, what is done and what is next
+- [Engine plan](docs/engine-v2.md): the design and its checks
 - [Architecture](docs/architecture.md): modules and how a frame is made
-- [Development](docs/development.md): build, tests, what the regression check guarantees
-- [Roadmap](docs/roadmap.md) and [CHANGELOG](CHANGELOG.md)
+- [Development](docs/development.md): build, tests, and what the regression check guarantees
+- [CHANGELOG](CHANGELOG.md)
+
+The pictures on this page are rebuilt with `bash tools/doug/readme_media.sh`.
 
 ## License
 

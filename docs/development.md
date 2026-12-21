@@ -66,6 +66,8 @@ CHANGELOG. Frames that come from the reference app are never re-recorded from Do
 ## Examples and images
 
 - Examples live in `examples/`; outputs (`out/`) stay out of git.
+- The README's pictures live in `docs/media` and are rebuilt with `bash tools/doug/readme_media.sh`
+  (needs Python with Pillow). Rebuild them when an example they show changes.
 - Check pixel art by eye: render with `--scale 8` and look at the PNG or GIF. Tests do not catch
   an ugly sprite.
 

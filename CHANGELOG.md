@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (milestone 11, first part)
 
+- A README with the artist characters' clips as GIFs on a dark ground, the craft before and after,
+  and a Vults warrior; `tools/doug/readme_media.sh` rebuilds its pictures into `docs/media`.
 - `pilgrim.char`: a face in profile in the hood's shadow (brow, the eye's glint, the nose catching
   the most light, lip and chin falling back into shade), where only the glint showed before
   (`out/v2/m11/pilgrim_face_before_after.png`).

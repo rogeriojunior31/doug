@@ -126,6 +126,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
   (the converted warriors) do not use sheets.
 - [ ] The skill was followed by the agent that wrote it, not by a fresh agent.
+- [ ] The skill's idle recipe (`reference/motion.md`, the starter goblin and the imp) holds a pose
+  for 700 ms, which `doug lint --clips` now fails as `still` (and a belly pixel boils as the chest
+  moves): the recipe wants beats of about 300 ms.
 - [ ] App sheet export does not make the app's `takeoff`/`land`, `small` sheet or `bird`.
 - [ ] `doug import` gives flat pictures per frame; recovering regions and a rig from a sheet is not
   done. Doug does not read Aseprite files.
