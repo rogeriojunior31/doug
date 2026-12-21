@@ -12,10 +12,11 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug diff A.json B.json [--clips A,B,...]
   doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
+  doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | new | export | import | diff | check | lint (each alone prints its usage)
+Commands: doug sprite | new | export | import | diff | check | lint | watch (each alone prints its usage)
 ";
 
 pub fn run() {
@@ -32,6 +33,7 @@ pub fn run() {
         Some("diff") => cmd_diff(&args[2..]),
         Some("check") => cmd_check(&args[2..]),
         Some("lint") => cmd_lint(&args[2..]),
+        Some("watch") => cmd_watch(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -767,4 +769,361 @@ fn cmd_diff(args: &[String]) -> Result<(), String> {
         if ta == tb { " (the files are byte-identical)" } else { "" }
     ));
     if cmp.differing + cmp.clips_differing > 0 { Err(String::new()) } else { Ok(()) }
+}
+
+/// One watched file's metadata stamp: modified time and byte length (both checked so two saves
+/// within one filesystem timestamp tick still trigger a re-render).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Stamp {
+    modified: Option<std::time::SystemTime>,
+    len: u64,
+}
+
+/// Normalises `.` and `..` path segments without touching the filesystem.
+fn norm_path(p: &std::path::Path) -> std::path::PathBuf {
+    let mut clean = std::path::PathBuf::new();
+    for c in p.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                if matches!(clean.components().next_back(), Some(std::path::Component::Normal(_))) {
+                    clean.pop();
+                } else {
+                    clean.push(c);
+                }
+            }
+            _ => clean.push(c),
+        }
+    }
+    if clean.as_os_str().is_empty() { std::path::PathBuf::from(".") } else { clean }
+}
+
+/// Scans `root` and any files it reads (`style`, `parts`, `extends`, `include`), recursively and
+/// cycle-safely, returning a sorted, deduplicated list of paths to poll.
+fn watch_paths(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut seen = std::collections::HashSet::new();
+    let mut queue = std::collections::VecDeque::new();
+    let mut out = Vec::new();
+    let start = norm_path(root);
+    seen.insert(start.clone());
+    queue.push_back(start);
+    while let Some(path) = queue.pop_front() {
+        out.push(path.clone());
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let dir = path.parent().unwrap_or_else(|| std::path::Path::new(""));
+        for raw in text.lines() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            let mut w = line.split_whitespace();
+            let Some(k) = w.next() else { continue };
+            if matches!(k, "style" | "parts" | "extends" | "include") {
+                if let Some(rel) = w.next() {
+                    if !rel.contains("${") {
+                        let next = norm_path(&dir.join(rel));
+                        if seen.insert(next.clone()) {
+                            queue.push_back(next);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Reads metadata stamps for every watched path (None when a path does not exist).
+fn snapshot(paths: &[std::path::PathBuf]) -> Vec<(std::path::PathBuf, Option<Stamp>)> {
+    paths
+        .iter()
+        .map(|p| {
+            let st = std::fs::metadata(p).ok().map(|m| Stamp { modified: m.modified().ok(), len: m.len() });
+            (p.clone(), st)
+        })
+        .collect()
+}
+
+/// Whether any watched file was added, removed, resized or saved since `prev`.
+fn has_changed(prev: &[(std::path::PathBuf, Option<Stamp>)], now: &[(std::path::PathBuf, Option<Stamp>)]) -> bool {
+    prev != now
+}
+
+/// One-line lint summary for `doug watch`: worst grade plus any non-ok rules (with their worst
+/// grade / count) and ramp warning count.
+fn lint_one_line(s: &crate::sprite::Sprite, view: Option<&str>, odd: bool, clip: Option<&str>) -> Result<String, String> {
+    use crate::sprite::lint::{self, Grade};
+    let cx = lint::Ctx::of(s);
+    let mut findings: Vec<lint::Finding> = Vec::new();
+    if let Some(name) = clip {
+        let frames = crate::sprite::anim::render_clip_untrailed(s, name)?;
+        let c = s.clips.iter().find(|c| c.name == name).ok_or_else(|| format!("no clip '{}'", name))?;
+        for (_, f) in &frames {
+            findings.extend(lint::frame(f, &cx));
+        }
+        findings.extend(lint::clip(&frames, c.looped, name.starts_with("idle"), &cx));
+    } else {
+        let f = s.render(view, odd)?;
+        findings.extend(lint::frame(&f, &cx));
+    }
+    let mut worst = Grade::Ok;
+    let mut by_rule: std::collections::BTreeMap<&'static str, (Grade, usize)> = std::collections::BTreeMap::new();
+    for f in &findings {
+        let g = f.grade();
+        worst = worst.max(g);
+        if g != Grade::Ok {
+            let e = by_rule.entry(f.rule).or_insert((Grade::Ok, 0));
+            e.0 = e.0.max(g);
+            e.1 += f.count.max(1);
+        }
+    }
+    let ramp_warns = lint::ramps(s).iter().filter(|r| !r.warn.is_empty()).count();
+    let mut parts: Vec<String> = by_rule
+        .into_iter()
+        .map(|(r, (g, n))| format!("{} {} ({})", r, g.word(), n))
+        .collect();
+    if ramp_warns > 0 {
+        parts.push(format!("{} ramp warn", ramp_warns));
+    }
+    if parts.is_empty() {
+        Ok(format!("lint: {}", worst.word()))
+    } else {
+        Ok(format!("lint: {} ({})", worst.word(), parts.join(", ")))
+    }
+}
+
+/// Options for one `doug watch` render cycle.
+struct WatchOpts {
+    file: String,
+    out: String,
+    clip: Option<String>,
+    view: Option<String>,
+    odd: bool,
+    bones: bool,
+    scale: usize,
+    sets: Vec<(String, String)>,
+}
+
+/// Parses, renders (PNG for a drawing, GIF for a clip), writes `opts.out`, and returns the
+/// one-line status plus every file read during parsing.
+fn watch_render_once(opts: &WatchOpts) -> Result<(String, Vec<std::path::PathBuf>), String> {
+    let dir = std::path::Path::new(&opts.file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let text = std::fs::read_to_string(&opts.file).map_err(|e| format!("{}: {}", opts.file, e))?;
+    let loaded = std::cell::RefCell::new(Vec::<std::path::PathBuf>::new());
+    let load = |name: &str| -> Result<String, String> {
+        let p = norm_path(&dir.join(name));
+        loaded.borrow_mut().push(p.clone());
+        std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e))
+    };
+    let s = crate::sprite::format::parse_with(&text, &load, &opts.sets).map_err(|e| format!("{}: {}", opts.file, e))?;
+    let summary = if let Some(name) = &opts.clip {
+        let frames = crate::sprite::anim::render_clip_with(&s, name, opts.bones)?;
+        let bytes = crate::io::gif(&frames, opts.scale);
+        std::fs::write(&opts.out, bytes).map_err(|e| format!("{}: {}", opts.out, e))?;
+        let total_ms: f64 = frames.iter().map(|(ms, _)| *ms).sum();
+        let lint = lint_one_line(&s, None, false, Some(name))?;
+        format!("{} ({} frames, {:.0} ms @{}x) | {}", opts.out, frames.len(), total_ms, opts.scale, lint)
+    } else {
+        let f = if opts.bones {
+            crate::sprite::anim::render_bones(&s, opts.view.as_deref())?
+        } else {
+            s.render(opts.view.as_deref(), opts.odd)?
+        };
+        let bytes = crate::io::frame_png(&f, opts.scale);
+        std::fs::write(&opts.out, bytes).map_err(|e| format!("{}: {}", opts.out, e))?;
+        let lint = lint_one_line(&s, opts.view.as_deref(), opts.odd, None)?;
+        format!("{} ({}x{} @{}x) | {}", opts.out, f.w, f.h, opts.scale, lint)
+    };
+    let mut paths = watch_paths(std::path::Path::new(&opts.file));
+    for p in loaded.into_inner() {
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
+    paths.sort();
+    paths.dedup();
+    Ok((summary, paths))
+}
+
+/// `doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--odd]
+/// [--bones] [--set SLOT=VALUE ...]`: polls FILE.char and the files it reads (`style`, `parts`,
+/// `extends`, `include`); on every save writes the PNG (or GIF with `--clip`), prints a one-line
+/// lint summary, and keeps running on parse errors.
+fn cmd_watch(args: &[String]) -> Result<(), String> {
+    let mut file = String::new();
+    let mut out = String::new();
+    let mut clip: Option<String> = None;
+    let mut view: Option<String> = None;
+    let mut odd = false;
+    let mut bones = false;
+    let mut scale = 6usize;
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--clip" => { clip = Some(val(i)?); i += 1; }
+            "--view" => { view = Some(val(i)?); i += 1; }
+            "--odd" => odd = true,
+            "--bones" => bones = true,
+            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--scale" => {
+                scale = val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--scale needs a whole number, at least 1")?;
+                i += 1;
+            }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("watch: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() {
+        return Err("usage: doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--odd] [--bones] [--set SLOT=VALUE ...]".to_string());
+    }
+    if out.is_empty() {
+        let stem = std::path::Path::new(&file).file_stem().and_then(|s| s.to_str()).unwrap_or("sprite");
+        out = match &clip {
+            Some(c) => format!("{}_{}.gif", stem, c),
+            None => format!("{}.png", stem),
+        };
+    }
+    let opts = WatchOpts { file, out, clip, view, odd, bones, scale, sets };
+    let root = std::path::PathBuf::from(&opts.file);
+    let mut paths = watch_paths(&root);
+    let mut prev = snapshot(&paths);
+    let extra = paths.len().saturating_sub(1);
+    if extra > 0 {
+        println!("watching {} (+ {} {}) -> {} (Ctrl-C to stop)", opts.file, extra, if extra == 1 { "file" } else { "files" }, opts.out);
+    } else {
+        println!("watching {} -> {} (Ctrl-C to stop)", opts.file, opts.out);
+    }
+    match watch_render_once(&opts) {
+        Ok((line, next_paths)) => {
+            println!("{}", line);
+            paths = next_paths;
+            prev = snapshot(&paths);
+        }
+        Err(e) => eprintln!("error: {}", e),
+    }
+    let tick = std::time::Duration::from_millis(150);
+    loop {
+        std::thread::sleep(tick);
+        // Re-scan root dependencies too so newly added `style`/`parts`/`extends` lines are picked up.
+        let mut current_paths = watch_paths(&root);
+        for p in &paths {
+            if !current_paths.contains(p) {
+                current_paths.push(p.clone());
+            }
+        }
+        current_paths.sort();
+        let now = snapshot(&current_paths);
+        if has_changed(&prev, &now) {
+            match watch_render_once(&opts) {
+                Ok((line, next_paths)) => {
+                    println!("{}", line);
+                    paths = next_paths;
+                    prev = snapshot(&paths);
+                }
+                Err(e) => {
+                    eprintln!("error: {}", e);
+                    paths = current_paths;
+                    prev = now;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("doug_watch_test_{}_{}_{}", tag, std::process::id(), n));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn watch_discovers_dependencies_and_detects_changes() {
+        let dir = temp_dir("deps");
+        let style = dir.join("s.style");
+        let parts = dir.join("p.parts");
+        let base = dir.join("base.char");
+        let child = dir.join("child.char");
+        std::fs::write(&style, "ink #15141a\npass outline\n").unwrap();
+        std::fs::write(&parts, "# empty parts\n").unwrap();
+        std::fs::write(&base, "sprite base 4x4\nstyle s.style\nparts p.parts\nregion a #808080\nrows\n....\n.2a.\n.2a.\n....\nend\n").unwrap();
+        std::fs::write(&child, "extends base.char\n").unwrap();
+
+        let paths = watch_paths(&child);
+        assert!(paths.contains(&child), "{:?}", paths);
+        assert!(paths.contains(&base), "{:?}", paths);
+        assert!(paths.contains(&style), "{:?}", paths);
+        assert!(paths.contains(&parts), "{:?}", paths);
+
+        let snap0 = snapshot(&paths);
+        assert!(!has_changed(&snap0, &snapshot(&paths)));
+
+        // Editing a referenced style file changes the snapshot even within the same clock tick.
+        std::fs::write(&style, "ink #15141a\npass outline mode=selective\n").unwrap();
+        let snap1 = snapshot(&paths);
+        assert!(has_changed(&snap0, &snap1));
+        assert!(!has_changed(&snap1, &snapshot(&paths)));
+
+        // Editing the .char file itself also triggers change detection.
+        std::fs::write(&child, "extends base.char\n# edited\n").unwrap();
+        let snap2 = snapshot(&paths);
+        assert!(has_changed(&snap1, &snap2));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn watch_renders_png_gif_and_recovers_from_parse_error() {
+        let dir = temp_dir("render");
+        let chr = dir.join("mini.char");
+        let png = dir.join("mini.png");
+        let gif = dir.join("mini_idle.gif");
+        let good = "sprite mini 6x6\nregion a #808080\ngroup g chars=a\nrows\n......\n.4a.\n.4a.\n.4a.\n.4a.\n......\nend\nclip idle canvas=6x6 at=0,0 loop\nframe 200\nframe 200\n  move g by=0,-1\nend\n";
+        std::fs::write(&chr, good).unwrap();
+
+        let png_opts = WatchOpts {
+            file: chr.to_string_lossy().into_owned(),
+            out: png.to_string_lossy().into_owned(),
+            clip: None,
+            view: None,
+            odd: false,
+            bones: false,
+            scale: 4,
+            sets: Vec::new(),
+        };
+        let (line, _) = watch_render_once(&png_opts).unwrap();
+        assert!(line.contains("lint:"), "{}", line);
+        let bytes = std::fs::read(&png).unwrap();
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+
+        let gif_opts = WatchOpts {
+            file: chr.to_string_lossy().into_owned(),
+            out: gif.to_string_lossy().into_owned(),
+            clip: Some("idle".into()),
+            view: None,
+            odd: false,
+            bones: false,
+            scale: 4,
+            sets: Vec::new(),
+        };
+        let (gline, _) = watch_render_once(&gif_opts).unwrap();
+        assert!(gline.contains("2 frames") && gline.contains("lint:"), "{}", gline);
+        let gbytes = std::fs::read(&gif).unwrap();
+        assert_eq!(&gbytes[..6], b"GIF89a");
+
+        // A parse error returns Err cleanly; fixing the file renders again.
+        std::fs::write(&chr, "sprite mini 6x6\nnot_a_valid_directive\n").unwrap();
+        assert!(watch_render_once(&png_opts).is_err());
+        std::fs::write(&chr, good).unwrap();
+        assert!(watch_render_once(&png_opts).is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

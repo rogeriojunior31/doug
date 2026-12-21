@@ -50,6 +50,7 @@ doug sprite examples/vults/knight_motion.char --angles sword --compare -o sword.
 doug check examples/vults/knight_motion.char                        # held items show in every frame
 doug check examples/artist/castellan.char --motion                  # pops, head jumps, stillness, cadence
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
+doug watch imp.char [--clip idle] [-o OUT] [--scale 6]              # re-render on save, one-line lint summary
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
     # every frame of a clip: out/slash.txt (pixel text), .png (sheet) + .json, .gif
 doug sprite examples/vults/knight.char --clip signature \

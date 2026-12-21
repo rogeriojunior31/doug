@@ -68,20 +68,16 @@ light and shadow, and a great bronze bell on a two-bone iron chain (`steady`, `a
 - [x] Reviewed: the attack now leads with the body and keeps the face clear; yoke specular,
   rivet, tonsure fringe, neck and chest emblem fixed.
 
-### 3. `doug watch FILE.char [--clip NAME]` (medium)
+### 3. `doug watch FILE.char [--clip NAME]` (medium, done)
 
-Re-render on every save, for fast iteration. Std only, no new dependencies: poll the file's
-modified time, and the files it reads (`style`, `parts`, `extends`).
+Re-renders on every save by polling the file's modified time and byte length, plus any files it
+reads (`style`, `parts`, `extends`, `include`), with std only (`src/cli.rs`). Writes the PNG (or
+GIF with `--clip NAME`, default `--scale 6`, configurable with `-o`, `--scale`, `--view`, `--odd`,
+`--bones`, `--set`), prints a one-line lint summary, and keeps running on parse errors. Documented
+in `docs/sprites.md` and `skills/doug-sprites/SKILL.md`.
 
-- On a change:
-  - write the PNG, or the GIF of the clip;
-  - print the lint summary in one line;
-  - keep running on a parse error and print it.
-- Code: `src/cli.rs`.
-- Docs: `docs/sprites.md` (commands) and the skill's workflow.
-- Done when:
-  - saving an edit re-renders within a second;
-  - a unit test covers the change detection.
+- [x] saving an edit re-renders within a second;
+- [x] a unit test covers the change detection.
 
 ### 4. Springs that follow bones and turns (medium, M10)
 
@@ -165,7 +161,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ### M14: scenes and speed of work
 
-- [ ] **`doug watch`**: re-render on save, live preview.
+- [x] **`doug watch`**: re-render on save, live preview.
 - [x] **Batch rendering**: `--every-clip`, used by `regress.sh` for the Vults clips.
 - [ ] **Reflection preview** (water mirror with ripple).
 - [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette).

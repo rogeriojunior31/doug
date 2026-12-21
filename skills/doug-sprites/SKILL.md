@@ -91,7 +91,10 @@ paste it over the file's block and edit pixels in place. Change the size on the 
 you change the rows' length or count. Add or change `ramp` and `region` lines for new materials,
 `glint X,Y` for highlights. Rules and recipes: [drawing.md](reference/drawing.md).
 
-Repeat step 2 after each edit.
+Repeat step 2 after each edit. For a live preview while editing by hand, run
+`doug watch imp.char` (or `doug watch imp.char --clip idle`): it polls the file and any `style`,
+`parts` or `extends` files it reads, re-renders the PNG or GIF on every save, prints a one-line
+lint summary, and keeps running across parse errors.
 
 `doug lint imp.char` lists what an artist would fix: lone pixels, jaggy curves, doubled outline
 corners, banding, pillow shading, flat parts, ramps that do not shift hue

@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- `doug watch FILE.char [--clip NAME] [-o OUT] [--scale N] [--view NAME] [--odd] [--bones]
+  [--set SLOT=VALUE ...]`: polls `FILE.char` and every file it reads (`style`, `parts`, `extends`,
+  `include`) every 150 ms using std only; on each save writes the PNG (or GIF with `--clip`),
+  prints a one-line lint summary, and keeps running on parse errors.
+
 ### Changed (the friar, reviewed)
 
 - `friar.char`: the attack leads with the body (leaning back onto the heels in the anticipation,
