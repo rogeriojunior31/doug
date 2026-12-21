@@ -34,7 +34,9 @@ templates are data files.
 
 ## Next tasks
 
-Each task is a self-contained brief for one agent. Read `CLAUDE.md` first. Work in small steps,
+Each task is a self-contained brief for one agent. Read `CLAUDE.md` first. Finish every task with
+`git commit` and `git push`, and show the before and after zoomed (`--scale 8`) side by side: the
+checks do not catch an ugly sprite. Work in small steps,
 each ending in a picture you have looked at. The task is done when its "Done when" holds and
 `bash tools/doug/regress.sh` ends with "all checks passed".
 
@@ -92,6 +94,84 @@ the frames were looked at.
 - [x] `follow ... f= z=` follows bone turns and `turn` operations;
 - [x] castellan's cloak and plume answer the chest's lean in `attack` with no tearing, lint passes,
   and frames were looked at.
+
+### 5. Metal and wood that read as materials (medium, M11)
+
+Today the plate is a wide ramp with a bright top. Polished metal also shows a **dark reflected
+band**: a narrow dark stripe just past the lit crest, then a lighter bounce at the far edge. Wood
+has **grain**: 1-pixel streaks one step darker, along the length, broken every few pixels.
+
+- Add both to `tools/artist/paint.py` as shading helpers (the friar's `shade_bronze` in
+  `tools/artist/friar.py` already has a reflected band: start from it, and generalise it).
+- Apply them to:
+  - the castellan's plate and halberd blade;
+  - the hafts of the castellan's halberd and the pilgrim's staff.
+- Watch the angle sheets: a straight haft must stay faithful at all 32 angles. `doug check`
+  prints the count, so keep the grain clusters 2 or more pixels long.
+- Done when:
+  - the before and after show the band and the grain;
+  - lint, `doug check` (32/32 on hafts) and `check --motion` pass;
+  - fixtures and README media are re-recorded.
+
+### 6. Face templates (medium, M11)
+
+The faces were placed by hand in each script. Make them reusable: `paint_face(cv, cx, cy,
+facing, size, mood)` in `tools/artist/paint.py`, for a head 7 to 12 px wide:
+
+- the eye 1x2 a little below the middle;
+- hair two steps darker than skin;
+- a nose bump that shows the facing;
+- a brow line;
+- the jaw in shadow.
+
+The moods are `calm`, `stern` and `pained` (brow and mouth change by a pixel or two).
+
+- Re-paint the hunter's and the friar's faces with it, so they look the same or better.
+- Done when:
+  - both characters use `paint_face`;
+  - a sheet of the three moods at two sizes is shown;
+  - `tools/artist/check.sh` and `regress.sh` pass.
+
+### 7. Lint for readability: head, silhouette, ground (medium, M11)
+
+Three new `doug lint` rules, in `src/sprite/lint.rs`, documented in `docs/sprites.md` (the
+rules table):
+
+- `head`: the head group's box is at least 7x7 pixels, when the sprite has a `head` group or bone.
+- `silhouette`: the frame filled black at 1x still reads. Its area against its convex hull and
+  its count of limbs (pieces of the outline that stick out) must not collapse between the clip's
+  key frames.
+- `ground`: contrast with a given background (`--ground #1b1a22`, the README's) is at least a
+  set Oklab lightness difference for the outline-facing pixels.
+
+Set the levels so that the four artist characters and the three checked Vults warriors pass:
+report their values before choosing.
+
+- Done when:
+  - the rules have unit tests;
+  - the artist characters pass;
+  - `regress.sh` passes.
+
+### 8. Palette rows: one drawing, many colourways (large, M12)
+
+A character renders against named rows of colours with the same index layout:
+
+```text
+palette team red=#8a2a2a,#c04a3a,... blue=#2a3a8a,...
+```
+
+A ramp names a row's slice. `doug sprite FILE --palette blue` renders the blue row, and every
+row is exported as its own sheet (`doug export --palette all`).
+
+- Parse in `src/sprite/format.rs`, render through the existing ramp lookup, and document it in
+  `docs/sprites.md`.
+- Example: four team rows for the hunter's coat (green, crimson, slate, ochre). All of them must
+  pass lint (`--palette` on `doug lint` too).
+- Done when:
+  - `--palette` works in `sprite`, `lint` and `export`;
+  - a sheet of the four rows is shown;
+  - unit tests cover the parser and a recolour;
+  - `regress.sh` passes.
 
 ## Milestones, in order
 
