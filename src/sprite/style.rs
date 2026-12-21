@@ -26,6 +26,11 @@ pub enum Pass {
     Glints { color: Rgb },
     /// The sprite's sparks, in `color`.
     Sparks { color: Rgb },
+    /// A rim of light: the edge of the silhouette on one side (`side`, a unit step: right for a
+    /// back light against a top-left key, top for the catch light on plate), `depth` pixels in,
+    /// climbs `steps` steps of its ramp (fixed-tone and shaded regions; flat colours keep theirs).
+    /// `ramps`, when not empty: only regions of those ramps (polished metal, not cloth).
+    Rim { steps: i32, side: (i32, i32), depth: i32, ramps: Vec<String> },
     /// One pixel of ink around the ink. Selective: under or left of a shaded material whose
     /// darkest step is at least `soften` luma, the line is that darkest step instead.
     /// `tones`: fixed-tone regions (hand-toned clusters) soften the line like shaded ones.
@@ -90,6 +95,7 @@ pub fn apply(s: &Sprite, g: &Grid, odd: bool) -> Frame {
             Pass::LiftDark { below } => lift_dark(&mut l, below),
             Pass::Glints { color } => glints(&mut l, color),
             Pass::Sparks { color } => sparks(&mut l, color, odd),
+            Pass::Rim { steps, side, depth, ref ramps } => rim(&mut l, steps, side, depth, ramps),
             Pass::Outline { selective, soften, tones } => outline(&mut l, s.style.ink, selective, soften, tones),
             Pass::Clean(_) => {}
         }
@@ -268,6 +274,48 @@ fn sparks(l: &mut Layers, color: Rgb, odd: bool) {
     for &(x, y) in &l.s.sparks[odd as usize] {
         if x >= 0 && y >= 0 && x < w && y < h {
             l.col[(y * w + x) as usize] = Some(color);
+        }
+    }
+}
+
+fn rim(l: &mut Layers, steps: i32, (dx, dy): (i32, i32), depth: i32, ramps: &[String]) {
+    let (w, h) = (l.g.w as i32, l.g.h as i32);
+    // The edge cells first, then only those in a run of two or more along the edge: a lone lit
+    // pixel on a stair of a diagonal edge is a speck, not a rim.
+    let mut lit: Vec<Option<Rgb>> = vec![None; l.col.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            let ch = l.g.cells[i];
+            if ch == EMPTY || l.col[i].is_none() {
+                continue;
+            }
+            if !(1..=depth).any(|k| l.g.at(x + dx * k, y + dy * k) == EMPTY) {
+                continue;
+            }
+            let (name, t) = match l.s.regions.get(&ch) {
+                Some(Region::Tone(n, t)) => (n, *t as i32),
+                Some(Region::Ramp(n)) if l.tone[i] >= 0 => (n, l.tone[i]),
+                _ => continue,
+            };
+            if !ramps.is_empty() && !ramps.iter().any(|r| r == name) {
+                continue;
+            }
+            lit[i] = l.step(ch, (t + steps).min(l.top(ch)));
+        }
+    }
+    // Along the edge: up and down for a side light, left and right for a top or bottom one.
+    let (ax, ay) = (dy.abs(), dx.abs());
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            if lit[i].is_none() {
+                continue;
+            }
+            let on = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && lit[(y * w + x) as usize].is_some();
+            if on(x + ax, y + ay) || on(x - ax, y - ay) {
+                l.col[i] = lit[i];
+            }
         }
     }
 }

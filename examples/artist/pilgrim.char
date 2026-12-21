@@ -4,6 +4,7 @@
 # selective outline. Ramps are generated in Oklab with hue shifts.
 sprite pilgrim 50x74
 ink #120d16
+pass rim side=right steps=2
 pass outline mode=selective soften=0.0 tones=1
 ramp robe gen=#5e5248 steps=7 hue=24 sat=0.4 spread=0.52
 ramp hood gen=#4a4250 steps=6 hue=18 sat=0.4 spread=0.42

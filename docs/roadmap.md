@@ -65,7 +65,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
 ### M11: material, detail and faces (the Blasphemous tier)
 
 - [ ] **Material passes**: metal with sharp specular and a reflected dark band, cloth folds as
-  shaped clusters (not stripes), skin, wood grain; **rim light** on the side away from the key.
+  shaped clusters (not stripes), skin, wood grain. (Done: **rim light**, `pass rim`; the pilgrim's
+  folds as shaped clusters. A top catch light on plate, `side=top ramps=plate`, still speckles the
+  castellan's posed frames.)
 - [ ] **Selective anti-aliasing** on chosen curves only (one intermediate tone, inside the shape,
   never on the outline's outer side).
 - [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker

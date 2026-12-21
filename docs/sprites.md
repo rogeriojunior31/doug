@@ -644,6 +644,7 @@ regions their ramp's step 1.
 | `lift-dark` | `below=0.13` | A shaded edge pixel darker than this luma climbs a step |
 | `glints` | `color=#f6f8fb` | The sprite's glints |
 | `sparks` | `color=#ffd25a` | The sprite's sparks |
+| `rim` | `side=right steps=2 depth=1 ramps=` | A rim of light: the silhouette's edge on `side` (right, left, top or bottom; right is the back light against a top-left key), `depth` pixels in, climbs `steps` steps of its ramp (shaded and fixed-tone regions; flat colours keep theirs). Only runs of two or more along the edge are lit, so a diagonal's stair gets no lone pixel. `ramps=plate,steel` limits it to those ramps. Put it before `outline` |
 | `outline` | `mode=selective soften=0.2 tones=0` | One pixel of ink around the ink; `selective` uses a light material's darkest step under or left of it; `full` is all ink; `tones=1`: fixed-tone regions (hand-toned clusters) soften it too |
 | `clean` | `perfect=1 orphans=1 notches=0` | Clean-up of the cells a free turn put on the grid (a `turn`, a bone turned live), run on the region grid when a frame is posed, before the other passes, wherever the line stands; an unturned drawing never changes. `perfect`: a cell making an L in a 1-pixel line of its char goes (the pixel-perfect rule); `orphans`: a turned cell with no 8-neighbour of its char takes its neighbours'; `notches`: an empty cell with 3 sides on one turned char is filled (off by default: it also fills a star's points) |
 

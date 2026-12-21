@@ -152,12 +152,29 @@ fn pass(words: &[&str]) -> Result<Pass, String> {
             };
             Pass::Outline { selective, soften: f("soften", 0.2)?, tones: f("tones", 0.0)? != 0.0 }
         }
+        "rim" => {
+            known(&["steps", "side", "depth", "ramps"])?;
+            let side = match kv.get("side").copied().unwrap_or("right") {
+                "right" => (1, 0),
+                "left" => (-1, 0),
+                "top" => (0, -1),
+                "bottom" => (0, 1),
+                v => return Err(format!("pass rim: side is right, left, top or bottom, got '{}'", v)),
+            };
+            let ramps: Vec<String> = kv.get("ramps").map_or(Vec::new(), |v| v.split(',').map(|r| r.to_string()).collect());
+            let steps = f("steps", 2.0)?;
+            let depth = f("depth", 1.0)?;
+            if steps < 1.0 || depth < 1.0 || depth > 3.0 {
+                return Err("pass rim: steps is 1 or more, depth 1 to 3 pixels".to_string());
+            }
+            Pass::Rim { steps: steps as i32, side, depth: depth as i32, ramps }
+        }
         "clean" => {
             known(&["notches", "perfect", "orphans"])?;
             let on = |k: &str, d: f64| f(k, d).map(|v| v != 0.0);
             Pass::Clean(super::clean::Opts { notches: on("notches", 0.0)?, perfect: on("perfect", 1.0)?, orphans: on("orphans", 1.0)? })
         }
-        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, outline, clean)", p)),
+        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, rim, outline, clean)", p)),
     })
 }
 

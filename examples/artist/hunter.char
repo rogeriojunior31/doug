@@ -5,6 +5,7 @@
 # hand from simple lit forms (top-left key); the style draws the selective outline.
 sprite hunter 46x56
 ink #120d16
+pass rim side=right steps=2
 pass outline mode=selective soften=0.0 tones=1
 ramp coat gen=#2f5248 steps=7 hue=34 sat=0.42 spread=0.55
 ramp lining gen=#7a2430 steps=5 hue=24 sat=0.45 spread=0.45
