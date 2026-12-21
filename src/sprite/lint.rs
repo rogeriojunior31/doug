@@ -132,6 +132,7 @@ impl Ctx {
             }
         }
         skip.extend(s.flicker.values().copied());
+        skip.extend(s.glow.iter().copied());
         // Ramps in a stable order: the ones regions use, by name.
         let mut names: Vec<&String> = s.ramps.keys().collect();
         names.sort();

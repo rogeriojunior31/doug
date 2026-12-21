@@ -86,6 +86,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `sprite NAME WxH` | Name and size in pixels |
 | `style FILE` / `include FILE` | Read another file's lines here (path relative to this file) |
 | `ramp NAME #c0 #c1 ...` | A material's tones, dark to light (2 or more; the shade pass is tuned for 4) |
+| `glow #c ...` | Colours that give light (a lit tip, an eye, a flame): `--light` leaves them as drawn, and lint does not count them as stray pixels |
 | `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |

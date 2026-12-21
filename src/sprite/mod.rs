@@ -118,6 +118,9 @@ pub struct Sprite {
     pub palettes: Vec<(String, Vec<(String, Vec<Rgb>)>)>,
     /// A generated ramp's settings (steps, hue, saturation, spread), for `palette ... RAMP=gen:#base`.
     pub ramp_gen: HashMap<String, (usize, f64, f64, Option<f64>)>,
+    /// Colours that give light (`glow #c ...`): a lit tip, an eye, a lamp's flame. The light
+    /// preview leaves them as drawn, and lint does not count them as stray pixels.
+    pub glow: Vec<Rgb>,
 }
 
 /// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with

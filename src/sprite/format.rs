@@ -444,6 +444,15 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 }
                 s.ramps.insert(arg(1)?.to_string(), tones);
             }
+            "glow" => {
+                // glow #c ...: colours that give light.
+                if words.len() < 2 {
+                    return Err(err("glow takes one or more colours, #rrggbb".to_string()));
+                }
+                for w in &words[1..] {
+                    s.glow.push(colour(w).map_err(err)?);
+                }
+            }
             "palette" => {
                 // palette NAME RAMP=#a,#b,... RAMP=gen:#base ...: a colourway, each ramp given in
                 // full (as many steps as it has) or regenerated around a new base with its settings.
@@ -1346,6 +1355,17 @@ mod tests {
         let t = pixel_text(&s.render(None, false).unwrap());
         assert!(t.starts_with("size 5x4\ncolor a #000000\n"), "{}", t);
         assert!(t.contains("rows\n.aaa.\n"), "{}", t);
+    }
+
+    #[test]
+    fn a_glow_colour_stays_lit_at_night() {
+        let text = "sprite g 2x1\nregion a #406080\nregion b #6fe8ff\nglow #6fe8ff\nrows\nab\nend\n";
+        let s = parse(text, &|_| Err("no files".to_string())).unwrap();
+        let f = s.render(None, false).unwrap();
+        let cx = super::super::lint::Ctx::of(&s);
+        let night = super::super::light::relight(&f, &cx, &super::super::light::Light::preset("night").unwrap());
+        assert_eq!(night.px[1], Some([0x6f, 0xe8, 0xff]));
+        assert_ne!(night.px[0], f.px[0]);
     }
 
     #[test]

@@ -288,8 +288,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
   on `sprite`, and on `export --format aseprite` as `OUT_n.png` (OpenGL convention, green up).
   Not yet: hand hints per region.
 - [x] **Light preview**: `--light day|dusk|night|all`, N.L in four bands, glints and sparks left
-  unlit. Not yet: a rim colour, a neon pass, and marking a flat colour as glowing (the Vults
-  knight's eye darkens at night).
+  unlit. Glowing colours: `glow #c ...` (the courier's tip). Not yet: a rim colour, a neon pass;
+  the converted Vults warriors carry no `glow` line, so the knight's eye still darkens at night.
 - [x] **The night courier** (`examples/artist/courier.char`, Katana ZERO tier): 36 px, a shock
   baton (32 of 32 angles faithful), idle, dash with afterimages, a slash with one frame of contact
   (smear, burst, hit-stop) and a roll (the body tucked and turned in quarter-turns; its motion and

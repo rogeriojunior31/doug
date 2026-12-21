@@ -163,7 +163,8 @@ sprite courier %dx%d
 ink #0e0c14
 pass rim side=right steps=2
 pass outline mode=selective soften=0.0 tones=1
-""" % (W, H)
+glow %s
+""" % (W, H, " ".join(FLATS["glow"]))
 path = sys.argv[1] if len(sys.argv) > 1 else "courier.char"
 cm = write_char(c, path, HEAD, RAMPS, ORDER, flats=FLATS)
 rig = open(os.path.join(HERE, "courier_rig.txt"), encoding="utf-8").read() + open(os.path.join(HERE, "courier_clips.txt"), encoding="utf-8").read()

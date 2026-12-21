@@ -7,6 +7,7 @@ sprite courier 34x40
 ink #0e0c14
 pass rim side=right steps=2
 pass outline mode=selective soften=0.0 tones=1
+glow #2a8fb0 #6fe8ff #e8fdff
 ramp jacket gen=#2e3240 steps=6 hue=30 sat=0.3 spread=0.5
 ramp band gen=#d0742a steps=4 hue=18 sat=0.55 spread=0.4
 ramp scarf gen=#a8322c steps=5 hue=26 sat=0.5 spread=0.5
