@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - `--gradient #c0,#c1,...|gen=#base[:steps]` on `doug sprite`: a gradient map, each colour by
   its lightness through a ramp, the darkest on the first step and the lightest on the last.
+- `doug lint --palette all` lints every colourway; a ramp whose Oklab hue turns back is a warning.
 - `--mirror` on `doug sprite`: the drawing facing the other way.
 
 ### Added (water, milestone 14)

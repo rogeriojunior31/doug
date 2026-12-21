@@ -924,6 +924,22 @@ pub fn warmth(c: Rgb) -> f64 {
     180.0 - d.min(360.0 - d)
 }
 
+/// The first step of a ramp whose Oklab hue turns more than 8 degrees against the ramp's overall
+/// turn, among steps with chroma 0.025 or more (below that the hue is noise).
+pub fn hue_turns_back(r: &[Rgb]) -> Option<usize> {
+    let hs: Vec<(usize, f64)> = r
+        .iter()
+        .enumerate()
+        .filter_map(|(k, c)| {
+            let (_, a, b) = oklab(*c);
+            ((a * a + b * b).sqrt() >= 0.025).then(|| (k, b.atan2(a).to_degrees()))
+        })
+        .collect();
+    let d: Vec<(usize, f64)> = hs.windows(2).map(|w| (w[1].0, (w[1].1 - w[0].1 + 540.0).rem_euclid(360.0) - 180.0)).collect();
+    let total: f64 = d.iter().map(|x| x.1).sum();
+    d.iter().find(|x| x.1 * total.signum() < -8.0).map(|x| x.0)
+}
+
 /// One ramp's report: steps, Oklab lightness steps, hue shift (warmth of the lightest step minus
 /// the darkest's, in degrees: positive when lights are warmer), whether it is neutral (grey, the
 /// hue rule does not apply), where its saturation peaks.
@@ -976,6 +992,11 @@ pub fn ramps(s: &Sprite) -> Vec<RampReport> {
                 if shift < 3.0 {
                     warn.push(format!("hue shift {:+.0} (lights should be warmer)", shift));
                 }
+                // The hue turns one way along the ramp (Oklab hue, steps with colour enough to
+                // have one): a step turning back against the rest reads as a stray material.
+                if let Some(k) = hue_turns_back(r) {
+                    warn.push(format!("hue turns back at step {}", k));
+                }
                 if r.len() >= 4 && (peak == 0 || peak == r.len() - 1) {
                     warn.push("saturation peaks at an end".to_string());
                 }
@@ -1000,6 +1021,15 @@ mod tests {
 
     fn ctx() -> Ctx {
         Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None }
+    }
+
+    #[test]
+    fn a_ramp_whose_hue_turns_back_is_caught() {
+        let even = crate::sprite::ramp::generate([0x5e, 0x22, 0x28], 6, 30.0, 0.5, Some(0.6));
+        assert_eq!(hue_turns_back(&even), None);
+        let mut bad = even.clone();
+        bad[3] = [0x30, 0x60, 0x40];
+        assert!(hue_turns_back(&bad).is_some());
     }
 
     #[test]

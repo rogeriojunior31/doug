@@ -826,8 +826,31 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
     let mut ramp_warns = 0usize;
     let mut ramp_total = 0usize;
     let mut js: Vec<String> = Vec::new();
+    // --palette all: every colourway of each file is linted as its own sprite, so each row keeps
+    // its colour budget and its ramps' rules.
+    let mut runs: Vec<(String, Option<String>)> = Vec::new();
     for file in &files {
-        let s = read_sprite(file)?;
+        if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
+            let (text, load) = file_and_loader(file)?;
+            let plain = crate::sprite::format::parse_with(&text, &load, &[]).map_err(|e| format!("{}: {}", file, e))?;
+            runs.push((file.clone(), None));
+            for (name, _) in &plain.palettes {
+                runs.push((file.clone(), Some(name.clone())));
+            }
+        } else {
+            runs.push((file.clone(), PALETTE.get().cloned().flatten()));
+        }
+    }
+    for (path, pal) in &runs {
+        let s = {
+            let (text, load) = file_and_loader(path)?;
+            crate::sprite::format::parse_in(&text, &load, &[], pal.as_deref()).map_err(|e| format!("{}: {}", path, e))?
+        };
+        let shown = match pal {
+            Some(p) => format!("{} [palette {}]", path, p),
+            None => path.clone(),
+        };
+        let file = &shown;
         let mut cx = lint::Ctx::of(&s);
         cx.ground = ground;
         let mut out: Vec<Linted> = Vec::new();

@@ -739,7 +739,10 @@ are judged without their `afterimage` trails or `dissolve` effects.
 Ramps (once per file, as warnings): 4 to 10 steps; Oklab lightness steps between 0.06 and 0.15;
 lights warmer than darks (warmth: closeness of the HSV hue to 60 degrees; at least 3 degrees warmer)
 unless the ramp is grey (mean HSV saturation 0.12 or less) or a `lint allow hue RAMP because ...`
-line gives the reason; saturation highest between the ends.
+line gives the reason; saturation highest between the ends; the Oklab hue turning one way along the
+ramp (a step turning more than 8 degrees back, among steps of chroma 0.025 or more, is a stray
+material). `doug lint FILE --palette all` lints every colourway as its own sprite, so each row
+keeps its colour budget (`colours`) and its ramps' rules.
 
 **The levels come from the hand-made baseline.** The 112 reference drawings (the 30 warriors' main
 drawings, views and odd frames; `doug lint ... --summary`) measured:

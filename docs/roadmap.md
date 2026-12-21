@@ -275,7 +275,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **Gradient maps**: `--gradient #c0,...|gen=#base[:steps]` recolours a sprite by its Oklab
   lightness through a ramp (a biome, a mood, a statue, a curse); ink and `glow` stay as drawn.
   `--mirror` flips the facing.
-- [ ] Lint: palette budget per row, each ramp's hue shift monotonic, rows keep their layout.
+- [x] Lint: `lint --palette all` checks every row (its colour budget, its ramps); a ramp's hue must
+  turn one way; rows keep their layout (a row's step counts must match, checked at parse).
 - Acceptance: a **Final Fantasy Tactics tier** 32-px lantern-warden unit, two facings mirrored to
   four, four team rows that all stay legible; walk, cast, hit.
 
