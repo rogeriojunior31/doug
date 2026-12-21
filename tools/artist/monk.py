@@ -67,6 +67,8 @@ class Painter:
             n = self.c.get(x + inward, y)
             if (x + inward, y) not in own and n and n[0] in ("body", "skirt") and self.c.get(x, y)[1] == ramp:
                 self.c.put(x, y, part, ramp, tone)
+                if n[1] == "robe":
+                    self.c.put(x + inward, y, n[0], "robe", 1)  # the shadow the arm casts on the robe
 
     def head(self, cx, cy, rx, ry, face=True, back=False, front=False):
         hc = (cx + OX, cy + OY)
