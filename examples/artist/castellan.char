@@ -233,6 +233,7 @@ bone halberd halberd pivot=37,37.5 parent=fore tip=37,0 steady visible=0.5 angle
 group hem chars=abcde rows=50-62
 # The swing's smear: pale steel, outlined like the body (a char of its own).
 region ŝ #8c91a2
+pass aa mix=0.5
 pass clean
 
 # Idle: a slow breath (the torso rises a pixel and settles), the tabard a frame behind, the cloak

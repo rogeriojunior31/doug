@@ -171,6 +171,7 @@ bone rapier rapier pivot=34,31 parent=fore tip=34,52 steady visible=0.5 angles=3
 
 # The thrust's smear: pale steel.
 region ŝ #c4ccd8
+pass aa mix=0.5
 pass clean
 
 # Idle: en garde, a slow breath (the shoulders rise a pixel and settle), the coat's tails swaying

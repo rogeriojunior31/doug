@@ -170,6 +170,7 @@ bone staff staff pivot=37,35.5 parent=fore tip=37,0 steady visible=0.5 angles=32
 
 # The swing's smear: pale wood, outlined like the body.
 region ŝ #9a8670
+pass aa mix=0.5
 pass clean
 
 # Idle: a slow breath (the shoulders rise a pixel and settle; the hand slides on the staff, which

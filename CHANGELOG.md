@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (milestone 11, first part)
 
+- `pass aa mix=`: selective anti-aliasing. A line pixel at a stair's elbow takes the nearest step of
+  its neighbours' ramps toward them, so hoods, helms and shoulders read round; no new colour. The
+  three artist characters take it (`out/v2/m11/aa_before_after.png`).
 - `pass rim side= steps= depth= ramps=`: a rim of light on one side of the silhouette, lit only
   in runs of two or more. The castellan, the hunter and the pilgrim take `side=right steps=2`, a
   back light that sets them off a dark ground (`out/v2/m11/rim_before_after.png`).

@@ -35,6 +35,12 @@ pub enum Pass {
     /// darkest step is at least `soften` luma, the line is that darkest step instead.
     /// `tones`: fixed-tone regions (hand-toned clusters) soften the line like shaded ones.
     Outline { selective: bool, soften: f64, tones: bool },
+    /// Selective anti-aliasing: an outline pixel at the elbow of a stair in the silhouette (the
+    /// drawing on two sides at a right angle, line or nothing on the other two, both legs two or
+    /// more long) takes the step of the
+    /// neighbours' ramps nearest its colour mixed `mix` toward the drawing beside it (no new colour), so curves read round and not stepped. Run after
+    /// `outline`.
+    Aa { mix: f64 },
     /// Clean-up of the cells a free turn put on the grid (`clean`): runs on the region grid when
     /// a frame is posed, before the other passes, wherever the line stands.
     Clean(super::clean::Opts),
@@ -97,6 +103,7 @@ pub fn apply(s: &Sprite, g: &Grid, odd: bool) -> Frame {
             Pass::Sparks { color } => sparks(&mut l, color, odd),
             Pass::Rim { steps, side, depth, ref ramps } => rim(&mut l, steps, side, depth, ramps),
             Pass::Outline { selective, soften, tones } => outline(&mut l, s.style.ink, selective, soften, tones),
+            Pass::Aa { mix } => aa(&mut l, mix),
             Pass::Clean(_) => {}
         }
     }
@@ -315,6 +322,43 @@ fn rim(l: &mut Layers, steps: i32, (dx, dy): (i32, i32), depth: i32, ramps: &[St
             let on = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && lit[(y * w + x) as usize].is_some();
             if on(x + ax, y + ay) || on(x - ax, y - ay) {
                 l.col[i] = lit[i];
+            }
+        }
+    }
+}
+
+fn aa(l: &mut Layers, m: f64) {
+    let (w, h) = (l.g.w as i32, l.g.h as i32);
+    let col = l.col.clone();
+    let body = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h && l.g.cells[(y * w + x) as usize] != EMPTY && col[(y * w + x) as usize].is_some();
+    let bare = |x: i32, y: i32| !body(x, y);
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            if l.g.cells[i] != EMPTY || col[i].is_none() {
+                continue;
+            }
+            for (dx, dy) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                // Both legs of the stair two or more long: a one-pixel step is a jag, not a curve.
+                if body(x + dx, y) && body(x, y + dy) && bare(x - dx, y) && bare(x, y - dy)
+                    && body(x + 2 * dx, y) && body(x, y + 2 * dy) && bare(x + dx, y - dy)
+                {
+                    let (ja, jb) = ((y * w + x + dx) as usize, ((y + dy) * w + x) as usize);
+                    let want = mix(col[i].unwrap(), mix(col[ja].unwrap(), col[jb].unwrap(), 0.5), m);
+                    // The nearest colour the sprite already has beside it: a step of either
+                    // neighbour's ramp, so the pass adds no colour to the palette.
+                    let mut options: Vec<Rgb> = Vec::new();
+                    for j in [ja, jb] {
+                        match l.ramp(l.g.cells[j]) {
+                            Some(r) => options.extend(r.iter().copied()),
+                            None => options.push(col[j].unwrap()),
+                        }
+                    }
+                    let d = |c: Rgb| (0..3).map(|k| (c[k] as f64 - want[k] as f64).powi(2)).sum::<f64>();
+                    let best = options.into_iter().min_by(|p, q| d(*p).partial_cmp(&d(*q)).unwrap());
+                    l.col[i] = best.or(Some(want));
+                    break;
+                }
             }
         }
     }

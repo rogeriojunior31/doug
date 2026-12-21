@@ -169,12 +169,20 @@ fn pass(words: &[&str]) -> Result<Pass, String> {
             }
             Pass::Rim { steps: steps as i32, side, depth: depth as i32, ramps }
         }
+        "aa" => {
+            known(&["mix"])?;
+            let m = f("mix", 0.5)?;
+            if !(0.0..=1.0).contains(&m) {
+                return Err("pass aa: mix is 0 to 1".to_string());
+            }
+            Pass::Aa { mix: m }
+        }
         "clean" => {
             known(&["notches", "perfect", "orphans"])?;
             let on = |k: &str, d: f64| f(k, d).map(|v| v != 0.0);
             Pass::Clean(super::clean::Opts { notches: on("notches", 0.0)?, perfect: on("perfect", 1.0)?, orphans: on("orphans", 1.0)? })
         }
-        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, rim, outline, clean)", p)),
+        p => return Err(format!("unknown pass '{}' (shade, despeckle, lamp, lift-dark, glints, sparks, rim, outline, aa, clean)", p)),
     })
 }
 
@@ -1246,6 +1254,18 @@ mod tests {
         let t = pixel_text(&s.render(None, false).unwrap());
         assert!(t.starts_with("size 5x4\ncolor a #000000\n"), "{}", t);
         assert!(t.contains("rows\n.aaa.\n"), "{}", t);
+    }
+
+    #[test]
+    fn aa_softens_a_stair_elbow_with_a_ramp_step() {
+        let text = "sprite st 6x5\nink #000000\nregion a #000000\nramp r #202020 #606060 #a0a0a0\nregion b r tone=2\n\
+            pass outline mode=full\npass aa mix=0.5\nrows\n.\n3. 2b\n. 4b\n. 4b\n.\nend\n";
+        let s = parse(text, &|_| Err("no files".to_string())).unwrap();
+        let f = s.render(None, false).unwrap();
+        // (2,1) is the stair's elbow: the drawing right of it and under it, nothing left or above.
+        assert_eq!(f.px[1 * f.w + 2], Some([0x60, 0x60, 0x60]));
+        // A straight run of the line stays ink.
+        assert_eq!(f.px[0 * f.w + 3], Some([0, 0, 0]));
     }
 
     #[test]

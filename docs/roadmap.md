@@ -68,8 +68,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
   shaped clusters (not stripes), skin, wood grain. (Done: **rim light**, `pass rim`; the pilgrim's
   folds as shaped clusters. A top catch light on plate, `side=top ramps=plate`, still speckles the
   castellan's posed frames.)
-- [ ] **Selective anti-aliasing** on chosen curves only (one intermediate tone, inside the shape,
-  never on the outline's outer side).
+- [x] **Selective anti-aliasing**: `pass aa`, one intermediate tone from the neighbours' ramps at
+  each stair's elbow of the line (no new colour).
 - [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
   than skin, nose bump for direction, hands 3 px at least; templates for them.
 - [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
