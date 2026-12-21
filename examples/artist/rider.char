@@ -102,7 +102,7 @@ end
 
 # The rig. The stag's body carries the head, the blanket and the rider; the four legs hang from
 # the shoulders and hips and swing about them (0 straight down, negative forward); the head and the
-# rider move by whole pixels against the body's bob, and the cloak follows the rider on a spring.
+# rider move by whole pixels against the body's bounce, and the cloak follows the rider on a spring.
 bone stag chars=ijklmnopqrszABCDEFG pivot=19,19 fill=below
 bone head head pivot=24,17 parent=stag
 bone rider chars=BCDEFGzA pivot=18,15 parent=stag
@@ -126,7 +126,7 @@ end
 # Gallop: six beats of a stag's bounding gallop, in place for a game to move. Gathered (the hind
 # legs under the body), the hind legs drive, flight (all four legs flung out, the body high),
 # the front legs land, they fold under, and gather again. The body rises and falls a pixel, the
-# head and the rider bob against it, the cloak streams behind.
+# head and the rider bounce against it, the cloak streams behind.
 clip gallop canvas=44x34 at=3,2 loop
 follow cloak to=rider f=2 z=0.35 slack=3 behind
 frame 80
