@@ -1,0 +1,17 @@
+
+# The rig. The hips carry the torso, head and arms; the legs hang from the hips and turn about
+# them (a lunge swings the near leg forward); the coat's two tails follow the hips on springs. The
+# rapier is a child of the near forearm, `steady` (its angle as it shows: 0 down as drawn, -90
+# straight forward) and drawn from its angle sheet. The near arm is on a relit sheet too.
+bone hips chars=@body@head@farm rows=0-31 pivot=24,31 fill=below
+bone head head pivot=24,13 parent=hips
+bone fleg fleg pivot=18,32 parent=hips tip=18,51 behind angles=32
+bone leg leg pivot=24,32 parent=hips tip=24,51 angles=32
+bone arm arm pivot=29,16.5 parent=hips tip=30.5,24.5 angles=32 light=key
+bone fore fore pivot=30.5,24.5 parent=arm tip=33.5,31
+bone rapier rapier pivot=34,31 parent=fore tip=34,52 steady visible=0.5 angles=32
+
+# The thrust's smear: pale steel.
+region ŝ #c4ccd8
+pass aa mix=0.5
+pass clean

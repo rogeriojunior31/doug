@@ -1,0 +1,162 @@
+clip idle canvas=60x80 at=3,3 loop
+follow tabard to=hips lag=1 fill=below
+follow cloak to=hips lag=2 fill=below behind
+follow plume to=hips lag=2 behind
+frame 250
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  move hem by=-1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  pose hips by=0,-1
+  move hem by=-2,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move hem by=-1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move plume by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move plume by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+frame 300
+  move hem by=1,0
+  reach shin to=28,63
+  reach fshin to=20,63
+end
+
+# Attack: an overhead chop, the body leading. Ready; the anticipation sinks the hips back and
+# raises the halberd over the helm, held; then the hips drive forward first, the shoulders follow
+# a frame later and the halberd comes over last, two fast frames with a thin smear; the contact
+# drops the body into the knees with a hit-stop (the frame frozen 100 ms, shaken a pixel) and dust
+# where the blade bites; a held follow-through, then an eased recovery to ready. The far hand
+# stays on the shaft (IK onto the halberd's grip); tabard, cloak and plume answer on springs.
+clip attack canvas=112x112 at=14,36 room=14,36,44,2 loop
+follow tabard to=hips f=2.6 z=0.4 slack=2 fill=below behind
+follow plume to=chest f=2.2 z=0.25 slack=3 behind
+frame 300
+  reach fore to=36,36
+  pose halberd angle=8
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame anticipation tween=2
+  pose hips by=-1,1
+  pose chest by=-1,0
+  reach fore to=31,17 bend=-
+  pose halberd angle=-58
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+frame anticipation 300 from=previous
+  pose cape angle=-3
+  pose hips by=-3,1
+  pose chest by=-3,0
+  reach fore to=30,15 bend=-
+  pose halberd angle=-68
+frame stretch 50 from=previous
+  pose cape angle=4
+  pose hips by=1,1
+  pose chest by=0,0
+  reach fore to=37,15 bend=+
+  pose halberd angle=24 smear=ŝ depth=0.15
+frame stretch 50 from=previous
+  pose cape angle=5
+  pose hips by=3,2
+  pose chest by=3,1
+  reach fore to=41,26
+  pose halberd angle=88 smear=ŝ depth=0.15
+frame contact 90 hitstop=100 shake=1 from=previous
+  pose cape angle=10
+  pose hips by=5,3
+  pose chest by=5,2
+  reach fore to=45,34
+  pose halberd angle=124
+  fx puff 63,62 r=3 #6c6672 inner=#9a94a0
+frame hold 300 from=previous
+  pose cape angle=0
+  pose hips by=5,4
+  pose chest by=5,3
+  reach fore to=45,35
+  pose halberd angle=128
+  fx puff 63,61 r=4 #6c6672 inner=#9a94a0
+frame recovery tween=6 ease=out
+  reach fore to=36,36
+  pose halberd angle=8
+  reach ffore to=halberd
+  reach shin to=28,63
+  reach fshin to=20,63
+end
+
+# Walk: eight frames in place, 110 ms each. Each foot is on the ground five frames (sliding back
+# 3 to 4 pixels a frame: contact, down, passing, up, toe-off) and in the air three (lifted up to 4
+# pixels, 6% of his height); the whole figure is a pixel lower at contact and a pixel higher on
+# the passing (`shift`, the feet's targets moved against it so they stay on the floor). The far
+# arm hangs behind the cloak; the halberd arm barely moves (a loaded arm) and the halberd sways a
+# frame behind it; cloak, tabard and plume follow one or two frames behind the body's rise and fall, swinging
+# past it.
+clip walk canvas=64x84 at=5,5 room=5,5,5,2 loop
+follow plume to=body lag=1 behind
+frame 110
+  shift 0,1
+  pose arm angle=3
+  pose halberd angle=-2
+  reach shin to=35,62 bend=+
+  reach fshin to=13,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=2
+  pose halberd angle=-3
+  reach shin to=31,62 bend=+
+  reach fshin to=17,60 bend=+
+frame 110
+  shift 0,-1
+  pose arm angle=0
+  pose halberd angle=-2
+  reach shin to=28,64 bend=+
+  reach fshin to=22,60 bend=+
+frame 110
+  pose arm angle=-2
+  pose halberd angle=0
+  reach shin to=24,63 bend=+
+  reach fshin to=26,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=-3
+  pose halberd angle=2
+  reach shin to=21,62 bend=+
+  reach fshin to=27,62 bend=+
+frame 110
+  shift 0,1
+  pose arm angle=-2
+  pose halberd angle=3
+  reach shin to=25,60 bend=+
+  reach fshin to=23,62 bend=+
+frame 110
+  shift 0,-1
+  pose arm angle=0
+  pose halberd angle=2
+  reach shin to=30,60 bend=+
+  reach fshin to=20,64 bend=+
+frame 110
+  pose arm angle=2
+  pose halberd angle=0
+  reach shin to=34,62 bend=+
+  reach fshin to=16,63 bend=+
+end

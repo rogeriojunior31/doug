@@ -44,6 +44,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 
+- The scripts that paint the artist characters are in the repo (`tools/artist/`); `check.sh`, run
+  by `regress.sh`, fails when a `.char` no longer matches its script. `CLAUDE.md` states the
+  quality bar and how to work; `docs/roadmap.md` opens with briefs for the next tasks.
+
 - `regress.sh` checks three Vults warriors by default (knight, necromancer, wing: about 20 s);
   `DOUG_FULL=1` checks all 30 as before.
 

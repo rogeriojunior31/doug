@@ -1,0 +1,91 @@
+
+# Idle: en garde, a slow breath (the shoulders rise a pixel and settle), the coat's tails swaying
+# on springs a beat behind; the rapier held low and dipping a step. A 1.2 s loop that never holds
+# one picture longer than 300 ms.
+clip idle canvas=56x62 at=5,3 loop
+follow ftail to=hips f=1.6 z=0.35 slack=2 behind
+follow tail to=hips f=1.2 z=0.3 slack=2 behind
+frame 300
+  reach fore to=33,30
+  pose rapier angle=-34
+frame 300 from=previous
+  pose hips by=0,-1
+frame 300 from=previous
+  pose rapier angle=-56
+frame 300 from=previous
+  pose hips by=0,0
+end
+
+# Dash: a crouch (anticipation, held), then three fast frames gliding forward with afterimages,
+# the legs split and the tails streaming behind; a skid to a stop and back to guard.
+clip dash canvas=110x62 at=5,3 room=5,3,55,2
+follow ftail to=hips f=1.6 z=0.35 slack=3 behind
+follow tail to=hips f=1.2 z=0.3 slack=4 behind
+frame 200
+  reach fore to=33,30
+  pose rapier angle=-40
+frame anticipation from=previous
+  pose hips by=-1,2
+  pose leg angle=8
+  pose fleg angle=-6
+frame stretch 50 from=previous
+  pose hips by=1,1
+  pose leg angle=-28
+  pose fleg angle=22
+  pose rapier angle=-70
+  shift 10,0
+  afterimage 2 #5c9a88
+frame stretch 50 from=previous
+  shift 22,0
+  afterimage 3 #5c9a88
+frame stretch 50 from=previous
+  shift 34,0
+  afterimage 3 #5c9a88
+frame contact 90 from=previous
+  pose hips by=-1,2
+  pose leg angle=-14
+  pose fleg angle=10
+  pose rapier angle=-50
+  shift 40,0
+  fx puff 52,57 r=2 #5a5560 inner=#857f8a
+frame recovery tween=3 ease=out
+  reach fore to=33,30
+  pose rapier angle=-40
+  shift 42,0
+end
+
+# Thrust: from guard, the arm draws back with the blade raised (anticipation, held), then the
+# lunge: the near leg swings forward, the body drops and drives in, the arm extends and the
+# rapier goes straight out with a short smear; a hit-stop on contact, a held extension, and
+# recovery back to guard.
+clip thrust canvas=96x62 at=5,3 room=5,3,40,2 loop
+follow ftail to=hips f=1.6 z=0.35 slack=3 behind
+follow tail to=hips f=1.2 z=0.3 slack=3 behind
+frame 300
+  reach fore to=33,30
+  pose rapier angle=-40
+frame anticipation tween=2 ease=out from=previous
+  pose hips by=-2,0
+  reach fore to=28,26
+  pose rapier angle=-120
+frame anticipation 250 from=previous
+  pose hips by=-3,0
+  reach fore to=27,25
+  pose rapier angle=-110
+frame stretch 50 from=previous
+  pose hips by=0,1
+  pose leg angle=-10
+  reach fore to=36,24
+  pose rapier angle=-95
+frame contact 67 hitstop=90 shake=1 from=previous
+  pose hips by=3,2
+  pose leg angle=-30
+  pose fleg angle=12
+  reach fore to=43,24
+  pose rapier angle=-90 smear=ŝ depth=0.12
+frame hold 300 from=previous
+  pose rapier angle=-90
+frame recovery tween=4 ease=out
+  reach fore to=33,30
+  pose rapier angle=-40
+end

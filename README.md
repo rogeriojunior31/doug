@@ -148,6 +148,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 |------|------|
 | `examples/artist/` | The castellan, the hunter and the pilgrim: original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
+| `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |
 | `skills/doug-sprites/` | The agent skill and a starter character |
 | `tests/sprites/` | Recorded drawings and clips: every frame is checked pixel for pixel |
@@ -156,7 +157,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 - [Sprites](docs/sprites.md): every file, line, operation and command
 - [References](docs/references.md): the games and craft Doug learns from, and what it takes from each
-- [Roadmap](docs/roadmap.md): milestones, what is done and what is next
+- [Roadmap](docs/roadmap.md): the next tasks as briefs, milestones, what is done
 - [Engine plan](docs/engine-v2.md): the design and its checks
 - [Architecture](docs/architecture.md): modules and how a frame is made
 - [Development](docs/development.md): build, tests, and what the regression check guarantees

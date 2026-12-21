@@ -32,7 +32,76 @@ templates are data files.
   generated Oklab ramps (`gen=`, `from=`); the castellan and the pilgrim (about 64 px) in
   `examples/artist/`, gated in `regress.sh`.
 
-## Next, in order
+## Next tasks
+
+Each task is a self-contained brief for one agent. Read `CLAUDE.md` first. Work in small steps,
+each ending in a picture you have looked at. The task is done when its "Done when" holds and
+`bash tools/doug/regress.sh` ends with "all checks passed".
+
+### 1. The skill's idle recipe passes Doug's own checks (small)
+
+The idle recipe holds a pose for 700 ms, so `doug lint --clips` fails it as `still`, and a belly
+pixel boils as the chest moves. Files: `skills/doug-sprites/reference/motion.md` (the recipe),
+`skills/doug-sprites/starter/goblin.char`, `skills/doug-sprites/examples/imp.char` (every
+`motion.md` clip block is in this file as written), and `tools/doug/skill_check.sh`.
+
+- Rewrite the idle as beats of about 300 ms, a 1-pixel breath and a blink, eased.
+- Find the boiling pixel with `doug lint FILE --clips --json`, which gives the cells.
+- Done when:
+  - `doug lint --clips` shows no `fail` for the goblin and the imp;
+  - `doug check --motion` shows 0 faults;
+  - the recipe text and both files agree;
+  - the README quick start can lint `imp.char` again, so point it back there.
+
+### 2. The bell-warden friar: M11's acceptance (large)
+
+An original 64-px friar who swings a great bronze bell on a chain.
+
+- Clips:
+  - a kneeling idle;
+  - an attack of about 20 frames: long anticipation, the bell's arc, a contact with `hitstop=` and
+    `shake=`, a held follow-through and an eased recovery.
+- Paint it like the others:
+  - files `tools/artist/friar.py`, `friar_rig.txt` and `friar_clips.txt`, built on `paint.py`;
+  - add `friar` to the list in `tools/artist/check.sh`.
+- Materials:
+  - robe folds as clusters (see `pilgrim.py`);
+  - bronze on a wide ramp with a sharp specular (see the castellan's plate);
+  - a face in light and shadow;
+  - `pass rim`, then `pass outline`, then `pass aa`.
+- Rig: the chain is a chain of bones or a spring follower. The bell is `steady` and on an angle
+  sheet (`angles=32`).
+- Done when:
+  - lint passes on every clip frame;
+  - `doug check` and `doug check --motion` pass;
+  - the fixtures are in `tests/sprites/artist/`;
+  - the README shows it (`tools/doug/readme_media.sh`).
+
+### 3. `doug watch FILE.char [--clip NAME]` (medium)
+
+Re-render on every save, for fast iteration. Std only, no new dependencies: poll the file's
+modified time, and the files it reads (`style`, `parts`, `extends`).
+
+- On a change:
+  - write the PNG, or the GIF of the clip;
+  - print the lint summary in one line;
+  - keep running on a parse error and print it.
+- Code: `src/cli.rs`.
+- Docs: `docs/sprites.md` (commands) and the skill's workflow.
+- Done when:
+  - saving an edit re-renders within a second;
+  - a unit test covers the change detection.
+
+### 4. Springs that follow bones and turns (medium, M10)
+
+Today `follow ... f= z=` springs follow a group's offset only. When the parent bone turns, a cape
+or a plume should swing with the turn.
+
+- Code: `Follow` and `follow_offsets` in `src/sprite/anim.rs`.
+- Done when the castellan's cloak and plume answer the chest's lean in the attack with no tearing:
+  lint passes and frames are looked at.
+
+## Milestones, in order
 
 ### M10: animate like an animator (key poses, then in-betweens)
 

@@ -1,0 +1,15 @@
+
+# The rig. The hips carry everything above the rope belt (hood, mantle, the robe's top); the
+# skirt below stays on the ground. The staff is a child of the near forearm, `steady` (its angle
+# as it shows: 0 up as drawn, 90 forward, 180 down) and drawn from its angle sheet. The lantern
+# and the belt's cords belong to no bone: they follow the hips late, and swing.
+bone hips chars=@body@head rows=0-35 pivot=24,35 fill=below
+bone farm farm pivot=17,21 parent=hips behind
+bone arm chars=@arm rows=0-29 pivot=29.5,21 parent=hips
+bone fore chars=@arm rows=30-40 pivot=31.5,30 parent=arm tip=35,35.5
+bone staff staff pivot=37,35.5 parent=fore tip=37,0 steady visible=0.5 angles=32
+
+# The swing's smear: pale wood, outlined like the body.
+region ŝ #9a8670
+pass aa mix=0.5
+pass clean

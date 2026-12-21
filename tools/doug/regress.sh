@@ -148,6 +148,7 @@ for f in examples/artist/*.char; do
   done
 done
 echo "ok: examples/artist pass lint (every clip frame) and check; $ok clips as recorded"
+bash tools/artist/check.sh
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

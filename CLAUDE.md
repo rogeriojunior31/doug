@@ -18,6 +18,22 @@ A change is done when all of these hold:
 - `docs/roadmap.md` has the item checked, or a newly found limitation added.
 - A new module or hook is in `docs/architecture.md`.
 
+## The quality bar and how to work
+
+- The bar is hand-made pixel art at the level of the references in `docs/references.md`
+  (Blasphemous, Symphony of the Night, Dead Cells, Katana ZERO, Final Fantasy Tactics, the
+  Kingdom series, Sea of Stars). Learn their technique; every character, palette and name in Doug
+  is original.
+- Doug stands alone: no names, code or terms from other projects go into it. Vults is its first
+  style and template set (`examples/vults/`, `tools/vults/`), never built into `src/sprite/`.
+- Work in small steps, each ending in a picture or GIF you have looked at. Compare before and
+  after side by side.
+- Run the full regression (`DOUG_FULL=1`) only when a change touches rendering every warrior
+  shares.
+- The artist characters are written by scripts: edit `tools/artist/`, never `examples/artist/*.char`
+  alone (`tools/artist/README.md`).
+- The next tasks, with what done means for each: `docs/roadmap.md`, "Next tasks".
+
 ## Where code goes
 
 The sprite core (`src/sprite/`) knows no app: anything one app needs is data (`examples/`), an
