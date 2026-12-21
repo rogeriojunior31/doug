@@ -100,7 +100,13 @@ colourway. Each one is regenerated with the same steps and hue shift, so every t
   <img src="docs/media/light.png" width="620" alt="The castellan as drawn, then relit at day, dusk and night, and its normal map">
 </p>
 
-`doug sprite castellan.char --light all` previews the light; `--normals` gives the normal map that
+`doug sprite castellan.char --light all` previews the light, and `--water` stands it at a pond's edge:
+
+<p align="center">
+  <img src="docs/media/water.png" width="420" alt="The castellan at a pond's edge, its reflection rippling, by day and by night">
+</p>
+
+`--light all` previews the light; `--normals` gives the normal map that
 engines with 2D lights read, frame for frame in `doug export --normals`.
 
 ## How a character reads

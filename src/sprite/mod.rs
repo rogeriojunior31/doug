@@ -22,6 +22,7 @@ pub mod rotate;
 pub mod sheet;
 pub mod style;
 pub mod template;
+pub mod water;
 
 use std::collections::HashMap;
 

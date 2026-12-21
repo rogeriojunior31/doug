@@ -66,6 +66,8 @@ doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --sc
 doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
 doug sprite examples/artist/castellan.char --normals -o castellan_n.png      # its normal map
 doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night
+doug sprite examples/artist/castellan.char --water --light night -o pond.png --scale 5  # at a water's edge, its reflection rippling
+doug sprite examples/artist/monk.char --clip idle --water '#2a4a5a' -o monk_pond.gif --scale 5  # the ripple moves frame to frame
 doug export examples/artist/castellan.char --format aseprite --normals -o c.json  # + c_n.png, frame for frame
 doug export examples/artist/castellan.char --format aseprite --split-fx -o c.json # body in c.png, smears, dust and afterimages in c_fx.png
 doug import knight.json -o knight_sheet.char                             # a sheet as an editable .char

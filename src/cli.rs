@@ -81,6 +81,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut normals = false;
     let mut light: Option<String> = None;
+    let mut water: Option<crate::sprite::Rgb> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -89,6 +90,16 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--normals" => normals = true,
+            "--water" => {
+                // An optional colour after it; the default is a dusk-blue pond.
+                match args.get(i + 1).filter(|v| v.starts_with('#')) {
+                    Some(v) => {
+                        water = Some(crate::sprite::hex(v).ok_or("--water takes a colour #rrggbb")?);
+                        i += 1;
+                    }
+                    None => water = Some([0x24, 0x3a, 0x5c]),
+                }
+            }
             "--light" => {
                 let v = val(i)?;
                 if v != "all" && crate::sprite::light::Light::preset(&v).is_none() {
@@ -120,7 +131,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     if file.is_empty() || out.is_empty() {
         return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       doug sprite FILE.char --every-clip -o DIR   (pixel text of every clip, DIR/NAME.CLIP.txt, in one run)
        --bones draws each bone over the drawing or every frame: its line, tip and pivot
-       --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip".to_string());
+       --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip
+       --water [#rrggbb] shows it at a water's edge with its rippling reflection".to_string());
     }
     if normals && light.is_some() {
         return Err("--normals and --light: pick one".to_string());
@@ -174,6 +186,11 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     if let Some(name) = clip {
         let mut frames = crate::sprite::anim::render_clip_with(&s, &name, bones)?;
         frames = frames.into_iter().map(|(ms, f)| (ms, look(f))).collect();
+        if let Some(wc) = water {
+            let low = crate::sprite::water::lowest(&frames.iter().map(|(_, f)| f).collect::<Vec<_>>());
+            let depth = (low * 3 / 4).max(6);
+            frames = frames.into_iter().enumerate().map(|(k, (ms, f))| (ms, crate::sprite::water::reflect(&f, wc, depth, k, low))).collect();
+        }
         // Another clip to its right on one timeline, to compare two takes of a motion.
         if let Some(other) = beside_of {
             let (f2, c2) = other.rsplit_once(':').filter(|(f, _)| !f.is_empty()).ok_or("--beside is FILE.char:CLIP")?;
@@ -215,7 +232,11 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         }
         return Ok(());
     }
-    let f = look(if bones { crate::sprite::anim::render_bones(&s, view.as_deref())? } else { s.render(view.as_deref(), odd)? });
+    let mut f = look(if bones { crate::sprite::anim::render_bones(&s, view.as_deref())? } else { s.render(view.as_deref(), odd)? });
+    if let Some(wc) = water {
+        let low = crate::sprite::water::lowest(&[&f]);
+        f = crate::sprite::water::reflect(&f, wc, (low * 3 / 4).max(6), 0, low);
+    }
     let bytes = if out.ends_with(".txt") {
         crate::sprite::format::pixel_text(&f).into_bytes()
     } else {

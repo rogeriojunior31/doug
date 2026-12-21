@@ -285,7 +285,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 - [x] **`doug watch`**: re-render on save, live preview.
 - [x] **Batch rendering**: `--every-clip`, used by `regress.sh` for the Vults clips.
-- [ ] **Reflection preview** (water mirror with ripple).
+- [x] **Reflection preview** (`src/sprite/water.rs`): `doug sprite --water [#rrggbb]` mirrors the
+  drawing or every clip frame about its feet into a strip of water, the rows shifted by a long
+  ripple that moves frame to frame, fading toward the water, with dashed glint lines. A clip keeps
+  one waterline. Goes with `--light`.
 - [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette).
 - Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle
   and a 6-frame gallop, shown over water with its reflection at day, dusk and night; speck and

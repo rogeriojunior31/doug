@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (water, milestone 14)
+
+- `doug sprite --water [#rrggbb]`: the drawing or clip at a water's edge with its rippling
+  reflection; with `--light night` for a night pond.
+
 ### Added (light, milestone 13)
 
 - The ember monk (`examples/artist/monk.char`, painted by `tools/artist/monk.py`): 40 px, a
