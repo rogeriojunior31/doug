@@ -1,0 +1,17 @@
+
+# The rig (on the side drawing). The hips carry the robe, the head and the far arm; the legs hang
+# from the hips below the skirt; the sash's tails follow the hips on a spring. The staff is a child
+# of the near forearm, `steady` (its angle as it shows: 0 upright as drawn, 90 level forward, -90
+# level back) and drawn from its angle sheet.
+bone hips chars=@body@skirt@head@farm pivot=25,33 fill=below
+bone head head pivot=25,13 parent=hips
+bone fleg fleg pivot=22.5,33 parent=hips tip=22.5,42 behind angles=32
+bone leg leg pivot=27,33 parent=hips tip=27.5,42 angles=32
+bone arm arm pivot=27,15 parent=hips tip=28.5,20 angles=32 light=key
+bone fore fore pivot=28.5,20 parent=arm tip=33,23.4
+bone staff staff pivot=35,23.5 parent=fore tip=35,2 steady visible=0.5 angles=32
+
+# The swing's smear: warm, the staff's wood caught in motion.
+region ŝ #e0b070
+pass aa mix=0.5
+pass clean

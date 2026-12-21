@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (light, milestone 13)
 
+- The ember monk (`examples/artist/monk.char`, painted by `tools/artist/monk.py`): 40 px, a
+  quarterstaff, side, front and back drawings with a turnaround, combat idle, hurt and an attack.
+  `write_char` in `tools/artist/paint.py` writes views.
 - The night courier (`examples/artist/courier.char`, painted by `tools/artist/courier.py`): 36 px,
   a shock baton with a cyan tip, idle, dash, a one-frame slash and a roll.
 - `lint allow motion CLIP because ...` and `lint allow props CLIP because ...`: a clip that breaks

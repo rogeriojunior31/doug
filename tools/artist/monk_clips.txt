@@ -1,0 +1,93 @@
+
+# Turnaround: front, side, back, side, half a second each (the views the battle and the field use).
+clip turn loop
+frame 500
+  view front
+frame 500
+frame 500
+  view back
+frame 500
+end
+
+# Combat idle: feet planted, the staff angled forward in guard, a slow bounce: the body sinks a
+# pixel, then the staff sways back a step, then the body rises, then the staff comes forward, so
+# every frame differs from the last by one small change and the loop never snaps. The sash's
+# tails swing a beat behind. A 1 s loop.
+clip idle canvas=60x52 at=8,2 room=6,2,16,2 loop
+follow tails to=hips f=1.4 z=0.3 slack=2 behind
+frame 250
+  reach fore to=34,22
+  pose staff angle=22.5
+frame 250 from=previous
+  pose hips by=0,1
+frame 250 from=previous
+  pose staff angle=11.25
+frame 250 from=previous
+  pose hips by=0,0
+end
+
+# Hurt: struck from the front. One white-hot frame of contact held by a hit-stop and a shake, the
+# head thrown back and the body knocked a step, a held wince, then back to guard.
+clip hurt canvas=60x52 at=8,2 room=6,2,16,2
+follow tails to=hips f=1.4 z=0.3 slack=3 behind
+frame 150
+  reach fore to=34,22
+  pose staff angle=22.5
+frame contact 60 hitstop=120 shake=2 from=previous
+  pose hips by=-2,0
+  pose head angle=-14
+  reach fore to=32,21
+  pose staff angle=11.25
+  fx burst 31,11 r=3 #fff4d8 tip=#e0a050 core=#ffffff
+frame hold 220 from=previous
+  pose hips by=-3,1
+  pose head angle=-8
+frame recovery tween=4 ease=out
+  reach fore to=34,22
+  pose staff angle=22.5
+end
+
+# Attack: the staff raised behind the head (anticipation, held), one frame of the swing, then the
+# contact: the staff level forward, the whole arc a warm smear, a ring and a burst at the tip and a
+# long hit-stop: the timing cue a player presses on. A held follow-through and back to guard.
+clip attack canvas=84x52 at=8,2 room=10,6,34,2 loop
+follow tails to=hips f=1.4 z=0.3 slack=3 behind
+frame 250
+  reach fore to=34,22
+  pose staff angle=22.5
+frame anticipation tween=2 ease=out from=previous
+  pose hips by=-2,1
+  pose head angle=-6
+  reach fore to=28,11
+  pose staff angle=-56.25
+frame anticipation 200 from=previous
+  pose hips by=-2,1
+frame stretch 50 from=previous
+  pose hips by=0,1
+  pose head angle=0
+  reach fore to=33,13
+  pose staff angle=22.5 smear=ŝ depth=0.2
+frame contact 60 hitstop=140 shake=1 from=previous
+  pose hips by=2,1
+  pose leg angle=-22
+  pose fleg angle=10
+  reach fore to=38,22
+  pose staff angle=90 smear=ŝ depth=0.2
+  fx burst 60,26 r=3 #ffd27a tip=#c07030 core=#ffffff
+frame hold 260
+  pose hips by=2,1
+  pose leg angle=-22
+  pose fleg angle=10
+  reach fore to=38,22
+  pose staff angle=90
+  fx ring 60,26 r=6 #fff0c8 dotted
+frame recovery 90
+  pose hips by=1,1
+  pose leg angle=-10
+  pose fleg angle=5
+  reach fore to=36,22
+  pose staff angle=33.75
+frame recovery tween=2 ease=out
+  reach fore to=34,22
+  pose staff angle=22.5
+end

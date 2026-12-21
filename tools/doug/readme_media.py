@@ -37,7 +37,7 @@ def gif(name, H=420, pad=24):
 for n in sorted(os.listdir(src)):
     if n.endswith('.gif'): gif(n)
 # The banner: the artist characters in a row, at one scale (the courier is half their height).
-stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar', 'courier']]
+stills = [Image.open(os.path.join(src, n + '.png')).convert('RGBA') for n in ['castellan', 'hunter', 'pilgrim', 'friar', 'monk', 'courier']]
 stills = [s.crop(s.getbbox()) for s in stills]
 stills = [s.resize((s.width * 2, s.height * 2), Image.NEAREST) for s in stills]
 gap = 72; H = max(s.height for s in stills) + 120
@@ -46,3 +46,7 @@ c = bg(W, H); x = gap
 for s in stills:
     c.alpha_composite(s, (x, H - 60 - s.height)); x += s.width + gap
 c.convert('RGB').save(os.path.join(dst, 'banner.png'), optimize=True)
+# The monk relit (as drawn, day, dusk, night) on the dark ground.
+lit = Image.open(os.path.join(src, 'monk_light.png')).convert('RGBA')
+c = bg(lit.width + 48, lit.height + 48); c.alpha_composite(lit, (24, 24))
+c.convert('RGB').save(os.path.join(dst, 'monk_light.png'), optimize=True)

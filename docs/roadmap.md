@@ -272,6 +272,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
   baton (32 of 32 angles faithful), idle, dash with afterimages, a slash with one frame of contact
   (smear, burst, hit-stop) and a roll (the body tucked and turned in quarter-turns; its motion and
   props faults allowed with a reason). Lint and check pass.
+- [x] **The ember monk** (`examples/artist/monk.char`, Sea of Stars tier): 40 px, a quarterstaff
+  (32 of 32 angles faithful), three drawings (side, front, back) and a turnaround clip, a combat
+  idle, hurt, and an attack whose contact frame flashes with a burst and a ring; relit at day,
+  dusk and night (`docs/media/monk_light.png`). Lint and check pass.
 - Acceptance: a **Katana ZERO tier** 36-px courier with an electric baton (dash, one-frame slash
   arc, roll; readable at quarter speed); a **Sea of Stars tier** 40-px monk with a quarterstaff
   (idle turnaround front / side / back first, combat idle, hurt, an attack whose contact frame is

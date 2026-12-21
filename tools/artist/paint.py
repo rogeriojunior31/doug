@@ -251,10 +251,15 @@ CHARS = (
 )
 
 
-def write_char(canvas, path, header, ramps, part_order, extra_regions="", tail="", flats=None):
-    """Writes the .char: ramps, one region char per (part, ramp, tone), literal rows."""
+def write_char(canvas, path, header, ramps, part_order, extra_regions="", tail="", flats=None, views=None):
+    """Writes the .char: ramps, one region char per (part, ramp, tone), literal rows. `views`:
+    other drawings of the character by name (canvases of the same size), as `view NAME` blocks."""
     flats = flats or {}
-    keys = sorted(set(canvas.cell.values()), key=lambda k: (part_order.index(k[0]), k[1], k[2]))
+    views = views or {}
+    every = set(canvas.cell.values())
+    for v in views.values():
+        every |= set(v.cell.values())
+    keys = sorted(every, key=lambda k: (part_order.index(k[0]), k[1], k[2]))
     chars = iter(c for c in CHARS)
     cmap = {}
     lines = [header.rstrip("\n")]
@@ -284,6 +289,11 @@ def write_char(canvas, path, header, ramps, part_order, extra_regions="", tail="
         row = "".join(cmap[canvas.cell[(x, y)]] if (x, y) in canvas.cell else "." for x in range(canvas.w))
         lines.append("    " + row)
     lines.append("end")
+    for name, v in views.items():
+        lines.append("view %s" % name)
+        for y in range(v.h):
+            lines.append("    " + "".join(cmap[v.cell[(x, y)]] if (x, y) in v.cell else "." for x in range(v.w)))
+        lines.append("end")
     if tail:
         lines.append(tail.rstrip("\n"))
     open(path, "w", encoding="utf-8", newline="\n").write("\n".join(l for l in lines if l is not None) + "\n")
