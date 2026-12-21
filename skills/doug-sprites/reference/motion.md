@@ -28,7 +28,8 @@ end
 - `room=L,T,R,B`: cells round the drawing for parts turned or moved out past it.
 - `tween=N`: this frame is a key reached over N frames from the frame before; `move`, `turn`,
   `pose`, `reach` and `shift` amounts ease, everything else holds.
-- Timing: 80 to 150 ms for motion frames, 300 to 900 ms for held poses, 40 to 60 ms for a fast swing.
+- Timing: 80 to 150 ms for motion frames, 300 to 900 ms for held poses (about 300 ms at most in a
+  looping idle, so it never reads as frozen), 40 to 60 ms for a fast swing.
 
 **See what a group selects** with a probe clip: an unknown char renders magenta.
 
@@ -46,23 +47,28 @@ end
 ```char
 group chest rows=10-16 cols=0-11
 clip idle canvas=25x26 at=2,3 floor loop
-follow head to=chest lag=1 fill=below
 follow weapon to=chest lag=0
-frame 700
-frame 120 tween=2 ease=in-out
+frame 300
+frame 150
   move chest by=0,-1 fill=below
-frame 600
+frame 300
+  move head by=0,-1
   move chest by=0,-1 fill=below
-frame 120 tween=2 ease=in-out
-frame 400
+frame 150
+  move head by=0,-1 fill=h
+frame 300
 frame 100
   set eyes to=h
-frame 500
 end
 ```
 
-`fill=below` closes the hole a lifted part leaves with the cell under it. The eye blink paints the
-eyes with the skin char.
+Hold the rest and peak poses for about 300 ms (never longer than 333 ms in a looping idle) with
+shorter 150 ms beats between them so the 1-pixel breath eases into and out of its extremes, the
+head a beat behind the chest. Move `head` before `chest` when both rise so the neck lifts out of
+the way instead of being overwritten by the tunic (which would stretch the chest and make its
+shading boil); on the falling beat where only the head is still up, `fill=h` fills the neck with
+skin. `fill=below` closes the hole the lifted chest leaves with the cell under it. The eye blink
+paints the eyes with the skin char.
 
 ## Attack: anticipation, swing with a smear, impact, return
 
@@ -141,9 +147,9 @@ frame 300
 frame 90 tween=2 ease=out
   shift 0,2
 frame 80 tween=3 ease=out
-  shift 0,-6
+  shift 0,-4
 frame 160
-  shift 0,-7
+  shift 0,-5
 frame 80 tween=3 ease=in
   shift 0,0
 frame 90

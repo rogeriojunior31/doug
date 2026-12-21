@@ -52,18 +52,18 @@ group weapon chars=af cols=12-20
 
 group chest rows=10-16 cols=0-11
 clip idle canvas=25x26 at=2,3 floor loop
-follow head to=chest lag=1 fill=below
 follow weapon to=chest lag=0
-frame 700
-frame 120 tween=2 ease=in-out
+frame 300
+frame 150
   move chest by=0,-1 fill=below
-frame 600
+frame 300
+  move head by=0,-1
   move chest by=0,-1 fill=below
-frame 120 tween=2 ease=in-out
-frame 400
+frame 150
+  move head by=0,-1 fill=h
+frame 300
 frame 100
   set eyes to=h
-frame 500
 end
 
 ramp smear #8e98aa #bcc6d2 #dfe6ee #f6f8fb
@@ -122,9 +122,9 @@ frame 300
 frame 90 tween=2 ease=out
   shift 0,2
 frame 80 tween=3 ease=out
-  shift 0,-6
+  shift 0,-4
 frame 160
-  shift 0,-7
+  shift 0,-5
 frame 80 tween=3 ease=in
   shift 0,0
 frame 90

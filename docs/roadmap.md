@@ -38,20 +38,18 @@ Each task is a self-contained brief for one agent. Read `CLAUDE.md` first. Work 
 each ending in a picture you have looked at. The task is done when its "Done when" holds and
 `bash tools/doug/regress.sh` ends with "all checks passed".
 
-### 1. The skill's idle recipe passes Doug's own checks (small)
+### 1. The skill's idle recipe passes Doug's own checks (small, done)
 
-The idle recipe holds a pose for 700 ms, so `doug lint --clips` fails it as `still`, and a belly
-pixel boils as the chest moves. Files: `skills/doug-sprites/reference/motion.md` (the recipe),
-`skills/doug-sprites/starter/goblin.char`, `skills/doug-sprites/examples/imp.char` (every
-`motion.md` clip block is in this file as written), and `tools/doug/skill_check.sh`.
+The idle recipe held a pose for 700 ms (`still` fail), and moving `chest` before `head` stretched
+the tunic into the neck and boiled a belly pixel. Fixed in `skills/doug-sprites/reference/motion.md`,
+`skills/doug-sprites/starter/goblin.char`, `skills/doug-sprites/examples/imp.char`, `README.md`, and
+gated in `tools/doug/skill_check.sh` (with `hop` kept within 3 px per step and `doug lint --clips`
+judging clip frames without `dissolve` effects).
 
-- Rewrite the idle as beats of about 300 ms, a 1-pixel breath and a blink, eased.
-- Find the boiling pixel with `doug lint FILE --clips --json`, which gives the cells.
-- Done when:
-  - `doug lint --clips` shows no `fail` for the goblin and the imp;
-  - `doug check --motion` shows 0 faults;
-  - the recipe text and both files agree;
-  - the README quick start can lint `imp.char` again, so point it back there.
+- [x] `doug lint --clips` shows no `fail` for the goblin and the imp;
+- [x] `doug check --motion` shows 0 faults;
+- [x] the recipe text and both files agree;
+- [x] the README quick start points `doug lint --clips` and `doug check --motion` back at `imp.char`.
 
 ### 2. The bell-warden friar: M11's acceptance (large)
 
@@ -198,9 +196,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
   (the converted warriors) do not use sheets.
 - [ ] The skill was followed by the agent that wrote it, not by a fresh agent.
-- [ ] The skill's idle recipe (`reference/motion.md`, the starter goblin and the imp) holds a pose
+- [x] The skill's idle recipe (`reference/motion.md`, the starter goblin and the imp) holds a pose
   for 700 ms, which `doug lint --clips` now fails as `still` (and a belly pixel boils as the chest
-  moves): the recipe wants beats of about 300 ms.
+  moves): rewritten as 300 ms / 150 ms beats with `head` lifted before `chest`, gated in
+  `tools/doug/skill_check.sh`.
 - [ ] App sheet export does not make the app's `takeoff`/`land`, `small` sheet or `bird`.
 - [ ] `doug import` gives flat pictures per frame; recovering regions and a rig from a sheet is not
   done. Doug does not read Aseprite files.

@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- The skill's `idle` recipe (`skills/doug-sprites/reference/motion.md`, `starter/goblin.char`,
+  `examples/imp.char`) now breathes in 300 ms holds and 150 ms transition beats with `head` lifted
+  before `chest` (no `still` failure, no boiling belly pixel, and the neck stays intact), and `hop`
+  steps within 3 px per frame (no `pop`). `doug lint --clips` judges clip frames without `dissolve`
+  effects (as it already does for `afterimage` trails). `tools/doug/skill_check.sh` gates both
+  `starter/goblin.char` and `examples/imp.char` with `doug lint --clips` and `doug check --motion`,
+  and the `README.md` quick start runs both on `imp.char`.
+
 ### Added (milestone 11, first part)
 
 - A README with the artist characters' clips as GIFs on a dark ground, the craft before and after,

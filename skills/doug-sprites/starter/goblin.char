@@ -49,17 +49,17 @@ group head rows=0-9
 group eyes chars=e
 group chest rows=10-16
 
-# Idle: the chest rises and falls, the head follows a frame late, a blink.
+# Idle: a 1-pixel breath in 300 ms beats, the head a beat behind the chest, and a blink.
 clip idle canvas=22x26 at=2,3 floor loop
-follow head to=chest lag=1 fill=below
-frame 700
-frame 120 tween=2 ease=in-out
+frame 300
+frame 150
   move chest by=0,-1 fill=below
-frame 600
+frame 300
+  move head by=0,-1
   move chest by=0,-1 fill=below
-frame 120 tween=2 ease=in-out
-frame 400
+frame 150
+  move head by=0,-1 fill=h
+frame 300
 frame 100
   set eyes to=h
-frame 500
 end

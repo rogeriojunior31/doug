@@ -707,7 +707,8 @@ of each rule over every frame linted. The rules, what they find and why, with th
 
 A material is the set of colours of one ramp (as the sprite's regions use them); the ink, flat
 colours and the colours the style places on purpose (glints, sparks, flicker) are never orphans,
-specks, speckle or boil. The light's side for `gaps` and `pillow` is the `shade` pass's.
+specks, speckle or boil. The light's side for `gaps` and `pillow` is the `shade` pass's. Clip frames
+are judged without their `afterimage` trails or `dissolve` effects.
 
 Ramps (once per file, as warnings): 4 to 10 steps; Oklab lightness steps between 0.06 and 0.15;
 lights warmer than darks (warmth: closeness of the HSV hue to 60 degrees; at least 3 degrees warmer)

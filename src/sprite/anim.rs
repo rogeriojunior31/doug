@@ -1300,10 +1300,16 @@ pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64,
     render_clip_full(s, name, bones, true)
 }
 
-/// Every frame of a clip without its afterimages (lint judges the body's pixels; a trail is a
-/// translucent effect with no outline of its own).
+/// Every frame of a clip without its afterimages or dissolve (lint judges the body's pixels; a
+/// trail has no outline of its own, and dissolve shatters the body into noise pixels on purpose).
 pub fn render_clip_untrailed(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
-    render_clip_full(s, name, false, false)
+    let mut b = s.clone();
+    for c in b.clips.iter_mut().filter(|c| c.name == name) {
+        for f in c.frames.iter_mut() {
+            f.dissolve = None;
+        }
+    }
+    render_clip_full(&b, name, false, false)
 }
 
 /// Every frame of a clip without its afterimages, smears and effects (the motion checks measure
@@ -1751,5 +1757,16 @@ mod tests {
         // lasts as long as the longer clip.
         assert_eq!(f[2].1.px[0], Some([2, 2, 2]));
         assert_eq!(ms.iter().sum::<f64>(), 200.0);
+    }
+
+    #[test]
+    fn render_clip_untrailed_omits_dissolve() {
+        let text = "sprite a 6x6\nregion b #808080\nrows\n......\n.4b.\n.4b.\n.4b.\n.4b.\n......\nend\n\
+clip die canvas=6x6 at=0,0\nframe 100\nframe 100\n  dissolve 0.5 edge=#ffffff\nend\n";
+        let s = super::super::format::parse(text, &|_| Err(String::new())).unwrap();
+        let full = render_clip(&s, "die").unwrap();
+        let untrailed = render_clip_untrailed(&s, "die").unwrap();
+        assert_ne!(full[0].1, full[1].1);
+        assert_eq!(untrailed[0].1, untrailed[1].1);
     }
 }

@@ -67,3 +67,15 @@ awk '/^```text$/ { inside = 1; buf = ""; next } /^```$/ { if (inside && buf ~ /^
 "$exe" sprite "$work/probe.char" --clip probe -o "$work/probe.txt"
 grep -qi "#ff00ff" "$work/probe.txt" || { echo "FAIL: the group probe shows no magenta"; exit 1; }
 echo "ok: $k motion recipes are clips of examples/imp.char; its $(echo $clips | wc -w) clips render, no magenta; the probe shows its group"
+
+# Both the starter goblin (copied to $work/w/imp.char) and examples/imp.char pass lint --clips and check --motion.
+for pair in "starter/goblin.char:$work/w/imp.char" "examples/imp.char:$imp"; do
+  label=${pair%%:*}; f=${pair#*:}
+  if ! "$exe" lint "$f" --clips > "$work/lint.txt"; then
+    echo "FAIL: $label fails doug lint --clips"; grep -B2 "fail" "$work/lint.txt" | head -20; exit 1
+  fi
+  if ! "$exe" check "$f" --motion > "$work/motion.txt"; then
+    echo "FAIL: $label fails doug check --motion"; cat "$work/motion.txt"; exit 1
+  fi
+done
+echo "ok: starter/goblin.char and examples/imp.char pass doug lint --clips and doug check --motion"

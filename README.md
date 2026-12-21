@@ -133,8 +133,8 @@ doug sprite imp.char -o imp.png --scale 10                     # draw it
 doug sprite imp.char --grid -o imp.grid.txt                    # its rows, one char per pixel, to edit
 doug sprite imp.char --clip idle -o imp_idle --scale 6         # its idle clip: .png, .json, .gif, .txt
 doug sprite ../../examples/artist/hunter.char --every-clip -o clips   # every clip, as text
-doug lint ../../examples/artist/hunter.char --clips             # the artist's checks, every frame
-doug check ../../examples/artist/hunter.char --motion           # pops, jumps, frozen idles
+doug lint imp.char --clips                                     # the artist's checks, every frame
+doug check imp.char --motion                                   # pops, jumps, frozen idles
 doug export imp.char --format aseprite -o imp_sheet.json       # a sheet for a game engine
 doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear -o hero.char
 ```
