@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (milestone 11, first part)
 
+- `pilgrim.char`: a face in profile in the hood's shadow (brow, the eye's glint, the nose catching
+  the most light, lip and chin falling back into shade), where only the glint showed before
+  (`out/v2/m11/pilgrim_face_before_after.png`).
 - `pass aa mix=`: selective anti-aliasing. A line pixel at a stair's elbow takes the nearest step of
   its neighbours' ramps toward them, so hoods, helms and shoulders read round; no new colour. The
   three artist characters take it (`out/v2/m11/aa_before_after.png`).
