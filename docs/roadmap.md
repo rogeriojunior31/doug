@@ -195,7 +195,7 @@ row is exported as its own sheet (`doug export --palette all`).
   - unit tests cover the parser and a recolour;
   - `regress.sh` passes.
 
-### 9. MMPX 2x upscaling for export (medium, M14)
+### 9. MMPX 2x upscaling for export (medium, M14, done)
 
 `doug export ... --upscale 2` (and `doug sprite ... --upscale 2`) doubles every frame with MMPX, the
 pixel-art-aware 2x scaler (Morgan McGuire and Mara Gagiu, 2021, MIT): each pixel becomes 2x2, and
@@ -311,7 +311,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
   drawing or every clip frame about its feet into a strip of water, the rows shifted by a long
   ripple that moves frame to frame, fading toward the water, with dashed glint lines. A clip keeps
   one waterline. Goes with `--light`.
-- [ ] **MMPX 2x upscaling** for export (pixel-art aware, keeps the palette): task 9.
+- [x] **MMPX 2x upscaling** (`src/sprite/upscale.rs`): `--upscale 2` on `sprite` and `export
+  --format aseprite` (normals and the effects sheet too); diagonals move a pixel a row instead of
+  in 2x2 stairs, no colour added (task 9).
 - Acceptance: a **Kingdom tier** 24-px rider on an original mount (a stag), a 2 to 3 frame idle
   and a 6-frame gallop, shown over water with its reflection at day, dusk and night; speck and
   speckle at zero.

@@ -105,6 +105,14 @@ engines with 2D lights read, frame for frame in `doug export --normals`, and `do
 --split-fx` puts smears, sparks and dust in a sheet of their own, so the engine can light or tint
 them apart.
 
+`--upscale 2` doubles a sprite or a whole sheet with MMPX, a pixel-art-aware scaler: diagonals and
+curves come out smooth instead of in 2x2 stairs, and no colour is added (nearest on the left, MMPX
+on the right):
+
+<p align="center">
+  <img src="docs/media/mmpx.png" width="620" alt="The castellan's helm and plume at 2x: nearest pixel on the left, MMPX on the right">
+</p>
+
 `--water` stands a drawing or a clip at a pond's edge, its reflection rippling frame to frame:
 
 <p align="center">

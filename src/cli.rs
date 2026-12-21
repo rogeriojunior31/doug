@@ -82,6 +82,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut normals = false;
     let mut light: Option<String> = None;
     let mut water: Option<crate::sprite::Rgb> = None;
+    let mut up2 = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -90,6 +91,13 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--normals" => normals = true,
+            "--upscale" => {
+                if val(i)? != "2" {
+                    return Err("--upscale takes 2 (MMPX)".to_string());
+                }
+                up2 = true;
+                i += 1;
+            }
             "--water" => {
                 // An optional colour after it; the default is a dusk-blue pond.
                 match args.get(i + 1).filter(|v| v.starts_with('#')) {
@@ -132,7 +140,8 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
         return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       doug sprite FILE.char --every-clip -o DIR   (pixel text of every clip, DIR/NAME.CLIP.txt, in one run)
        --bones draws each bone over the drawing or every frame: its line, tip and pivot
        --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip
-       --water [#rrggbb] shows it at a water's edge with its rippling reflection".to_string());
+       --water [#rrggbb] shows it at a water's edge with its rippling reflection
+       --upscale 2 doubles it with MMPX (pixel-art aware, no new colour) before --scale".to_string());
     }
     if normals && light.is_some() {
         return Err("--normals and --light: pick one".to_string());
@@ -191,6 +200,9 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             let depth = (low * 3 / 4).max(6);
             frames = frames.into_iter().enumerate().map(|(k, (ms, f))| (ms, crate::sprite::water::reflect(&f, wc, depth, k, low))).collect();
         }
+        if up2 {
+            frames = frames.into_iter().map(|(ms, f)| (ms, crate::sprite::upscale::mmpx(&f))).collect();
+        }
         // Another clip to its right on one timeline, to compare two takes of a motion.
         if let Some(other) = beside_of {
             let (f2, c2) = other.rsplit_once(':').filter(|(f, _)| !f.is_empty()).ok_or("--beside is FILE.char:CLIP")?;
@@ -236,6 +248,9 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     if let Some(wc) = water {
         let low = crate::sprite::water::lowest(&[&f]);
         f = crate::sprite::water::reflect(&f, wc, (low * 3 / 4).max(6), 0, low);
+    }
+    if up2 {
+        f = crate::sprite::upscale::mmpx(&f);
     }
     let bytes = if out.ends_with(".txt") {
         crate::sprite::format::pixel_text(&f).into_bytes()
@@ -447,6 +462,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut sets: Vec<(String, String)> = Vec::new();
     let mut normals = false;
     let mut split = false;
+    let mut up2 = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -454,6 +470,13 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         match a {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--split-fx" => split = true,
+            "--upscale" => {
+                if val(i)? != "2" {
+                    return Err("--upscale takes 2 (MMPX)".to_string());
+                }
+                up2 = true;
+                i += 1;
+            }
             "--format" => { format = val(i)?; i += 1; }
             "--clips" => { only = Some(val(i)?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()); i += 1; }
             "--normals" => normals = true,
@@ -465,7 +488,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2]".to_string());
     }
     // `--palette all`: one export per colourway, OUT.NAME.json beside OUT.json.
     if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
@@ -477,16 +500,16 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         let stem = out.strip_suffix(".json").unwrap_or(&out).to_string();
         for (name, _) in &plain.palettes {
             let s = crate::sprite::format::parse_in(&text, &load, &sets, Some(name)).map_err(|e| format!("{}: {}", file, e))?;
-            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals, split)?;
+            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals, split, up2)?;
         }
         return Ok(());
     }
     let s = read_sprite_with(&file, &sets)?;
-    export_one(&s, &file, &out, &format, only, fit_top, normals, split)
+    export_one(&s, &file, &out, &format, only, fit_top, normals, split, up2)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool) -> Result<(), String> {
     let s = s.clone();
     let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
     if names.is_empty() {
@@ -521,6 +544,9 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames });
     }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    if format == "app" && up2 {
+        return Err("--upscale goes with --format aseprite".to_string());
+    }
     if format == "app" && normals {
         return Err("--normals goes with --format aseprite".to_string());
     }
@@ -535,10 +561,21 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             }
         }
     }
+    // MMPX 2x: every frame doubled, each canvas's origin with it (the sheet's cell is the
+    // drawing's size doubled).
+    let (sw, sh) = if up2 { (s.w * 2, s.h * 2) } else { (s.w, s.h) };
+    if up2 {
+        for c in clips.iter_mut().chain(fx.iter_mut()) {
+            c.origin = (c.origin.0 * 2, c.origin.1 * 2);
+            for (_, f) in c.frames.iter_mut() {
+                *f = crate::sprite::upscale::mmpx(f);
+            }
+        }
+    }
     let base = out.strip_suffix(".json").unwrap_or(out).to_string();
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
-    let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
+    let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
     write(&png, crate::io::png(w, h, &px))?;
     if split {
         if fit_top.is_some() {
@@ -548,7 +585,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 }
             }
         }
-        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &fx, &image, VERSION);
+        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &fx, &image, VERSION);
         write(&format!("{}_fx.png", base), crate::io::png(w, h, &px))?;
     }
     // The normal map sheet, frame for frame in the same places (OUT_n.png).
@@ -559,7 +596,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 *f = crate::sprite::light::normal_map(f, &cx);
             }
         }
-        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);
+        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
         write(&format!("{}_n.png", base), crate::io::png(w, h, &px))?;
     }
     write(&format!("{}.json", base), text.into_bytes())

@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (water, milestone 14)
 
+- `--upscale 2` on `doug sprite` and `doug export --format aseprite`: MMPX, the pixel-art-aware
+  2x scaler (McGuire and Gagiu, 2021); diagonals smoothed, no colour added.
 - `doug sprite --water [#rrggbb]`: the drawing or clip at a water's edge with its rippling
   reflection; with `--light night` for a night pond.
 
