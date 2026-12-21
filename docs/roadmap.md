@@ -118,7 +118,12 @@ has **grain**: 1-pixel streaks one step darker, along the length, broken every f
   - lint, `doug check` (32/32 on hafts) and `check --motion` pass;
   - fixtures and README media are re-recorded.
 
-### 6. Face templates (medium, M11)
+### 6. Face templates (medium, M11, done)
+
+Done: `paint_face` in `tools/artist/paint.py`; the hunter's face is drawn by it byte for byte, the
+friar's takes its eye, brow, nose and mouth from it (stern standing, eyes lowered kneeling); the
+sheet of moods is `docs/media/faces.png` (`tools/artist/faces_sheet.py`).
+
 
 The faces were placed by hand in each script. Make them reusable: `paint_face(cv, cx, cy,
 facing, size, mood)` in `tools/artist/paint.py`, for a head 7 to 12 px wide:
@@ -220,8 +225,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **Selective anti-aliasing**: `pass aa`, one intermediate tone from the neighbours' ramps at
   each stair's elbow of the line (no new colour).
 - [ ] **Faces at 24 to 32 px and up**: eye 1x2 a little below the middle, hair two steps darker
-  than skin, nose bump for direction, hands 3 px at least; templates for them. (Done by hand: the
-  hunter's face, the pilgrim's profile in the hood. Not yet: face templates.)
+  than skin, nose bump for direction, hands 3 px at least; templates for them. (Done: `paint_face`,
+  used by the hunter and the friar; the pilgrim's profile in the hood stays by hand.)
 - [ ] Lint: head size (7x7 at least), contrast with a given background, black-fill silhouette at
   1x, palette budget.
 - Acceptance (done: the castellan and the pilgrim upgraded; `friar.char`): the castellan and the

@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (faces)
+
+- `paint_face` (`tools/artist/paint.py`): a face's features placed from the head's centre and
+  radius, in three moods (calm, stern, pained) and two looks; the hunter and the friar use it (the
+  friar now stern, his eyes lowered when kneeling). Sheet: `docs/media/faces.png`.
+
 ### Changed (materials)
 
 - Wood reads as wood: `wood_haft` (`tools/artist/paint.py`) grains the castellan's halberd and the

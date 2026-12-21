@@ -91,14 +91,10 @@ def paint_head(cv, hx, hy, bowed=False):
     for (dx, dy, t) in face_px:
         cv.put(cx + dx, cy + dy, "head", "skin", t)
     # Eye: 1x2 dark in a shadowed socket (standing: solemn gaze; bowed: lowered in prayer)
-    if bowed:
-        cv.put(cx + 3, cy + 0, "head", "hair", 0)
-        cv.put(cx + 3, cy + 1, "head", "hair", 0)
-        cv.put(cx + 2, cy - 1, "head", "skin", 2)
-        cv.put(cx + 3, cy - 1, "head", "skin", 1)
-    else:
-        cv.put(cx + 3, cy - 1, "head", "hair", 0)
-        cv.put(cx + 3, cy + 0, "head", "hair", 0)
+    # Eye, brow, nose and mouth from the shared face template (the beard below covers the mouth;
+    # the ear is placed by hand at the fringe's front edge).
+    paint_face(cv, cx, cy, 4.6, mood="stern" if not bowed else "calm", look="down" if bowed else "ahead",
+               ear=False, jaw=False)
     # Ear nestled at the edge of the hair ring
     cv.put(cx + 0, cy + 0, "head", "skin", 3)
     cv.put(cx + 0, cy + 1, "head", "skin", 2)

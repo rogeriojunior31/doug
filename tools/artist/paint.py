@@ -148,6 +148,59 @@ def shade(canvas, normals, part, ramp, steps, lo=0, hi=None, metal=False, amb=0.
         canvas.put(x, y, part, ramp, tone)
 
 
+# Faces. The features of a head facing right (three-quarter or profile), placed from the head's
+# centre and radius so one rule serves heads 7 to 12 px wide: the eye 1x2 a little above the
+# middle and toward the front, the brow over it, the nose a bump past the outline, the mouth under
+# the eye, the ear behind the middle, the jaw's bottom row a step darker. Call it after the head
+# is shaded and its hair placed. `mood`: calm, stern (a heavier, lower brow, a set mouth) or
+# pained (the brow raised at its inner end, the mouth open). `look="down"` lowers the eye a pixel.
+def paint_face(cv, cx, cy, r, part="head", skin="skin", hair="hair", mood="calm", look="ahead",
+               ear=True, ear_dx=None, jaw=True):
+    ex = int(round(cx + 0.55 * r))
+    ey = int(round(cy - 0.3 * r)) + (1 if look == "down" else 0)
+    if jaw:
+        bottom = {}
+        for (x, y), c in list(cv.cell.items()):
+            if c[0] == part and c[1] == skin and x > cx:
+                bottom[x] = max(bottom.get(x, y), y)
+        for x, y in bottom.items():
+            t = cv.get(x, y)[2]
+            cv.put(x, y, part, skin, max(0, t - 1))
+    # Nose: a bump past the face's front edge, lit on top.
+    nx, ny = int(round(cx + r)), int(round(cy - 0.1 * r))
+    cv.put(nx, ny, part, skin, 3)
+    cv.put(nx, ny + 1, part, skin, 2)
+    # Eye, 1x2, in the hair ramp's darkest step.
+    cv.put(ex, ey, part, hair, 0)
+    cv.put(ex, ey + 1, part, hair, 0)
+    if look == "down":
+        cv.put(ex, ey - 1, part, skin, 1)  # the lid
+    # Brow.
+    if mood == "stern":
+        cv.put(ex - 1, ey - 1, part, hair, 0)
+        cv.put(ex, ey - 1, part, hair, 0)
+    elif mood == "pained":
+        cv.put(ex - 1, ey - 2, part, hair, 1)
+        cv.put(ex, ey - 1, part, hair, 1)
+    else:
+        cv.put(ex - 1, ey - 1, part, hair, 1)
+    # Mouth.
+    my = int(round(cy + 0.6 * r))
+    if mood == "stern":
+        cv.put(ex, my, part, skin, 1)
+        cv.put(ex + 1, my, part, skin, 1)
+    elif mood == "pained":
+        cv.put(ex, my, part, hair, 0)
+        cv.put(ex, my + 1, part, skin, 1)
+    else:
+        cv.put(ex, my, part, skin, 1)
+    if ear:
+        ax = int(round(cx - 0.45 * r)) if ear_dx is None else cx + ear_dx
+        ay = int(round(cy + 0.1 * r))
+        cv.put(ax, ay, part, skin, 2)
+        cv.put(ax, ay + 1, part, skin, 1)
+
+
 # Wood grain along a haft: the lit column carries streaks one step darker, two or three pixels
 # long at uneven spacing (clusters, so an angle sheet keeps them), the shadow column a rare
 # lighter fleck where a streak's far edge catches light.

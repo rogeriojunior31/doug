@@ -23,10 +23,14 @@ Each character in `examples/artist/` is written by a script here. Edit the scrip
 5. `wood_haft` paints a 2-pixel haft with grain: streaks one step darker, 2 or 3 pixels long at
    uneven spacing, so an angle sheet keeps them. `shade(..., metal=True)` gives polished metal its
    dark reflected band and specular.
-6. `clean_lone` removes lone tones.
-7. `write_char` turns every (part, material, tone) into a region char (`region C ramp tone=T`)
+6. `paint_face(cv, cx, cy, r, mood=, look=)` places a face's features from the head's centre and
+   radius (heads 7 to 12 px wide): the eye 1x2, the brow, a nose bump past the outline, the mouth,
+   the ear and the jaw's shadow. Moods: `calm`, `stern`, `pained`; `look="down"` lowers the eye.
+   `faces_sheet.py` draws the three moods at two sizes (`docs/media/faces.png`).
+7. `clean_lone` removes lone tones.
+8. `write_char` turns every (part, material, tone) into a region char (`region C ramp tone=T`)
    and writes the header, the ramps and the rows.
-8. The script appends `NAME_rig.txt` and `NAME_clips.txt`. In them, `chars=@part@part` names
+9. The script appends `NAME_rig.txt` and `NAME_clips.txt`. In them, `chars=@part@part` names
    parts; the script replaces it with those parts' chars, which change whenever the drawing does.
 
 ## The loop for a change

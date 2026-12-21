@@ -138,14 +138,7 @@ for (x, y) in head:
         if yy >= 9:
             t = 2 if xx < 24 else 1
         c.put(x, y, "head", "skin", t)
-c.put(26 + OX, 6 + OY, "head", "skin", 3)  # nose bump
-c.put(26 + OX, 7 + OY, "head", "skin", 2)
-c.put(24 + OX, 5 + OY, "head", "hair", 0)  # the eye, 1x2, in the outline colour's ramp
-c.put(24 + OX, 6 + OY, "head", "hair", 0)
-c.put(23 + OX, 4 + OY, "head", "hair", 1)  # brow
-c.put(24 + OX, 9 + OY, "head", "skin", 1)  # mouth shadow
-c.put(20 + OX, 7 + OY, "head", "skin", 2)  # ear
-c.put(20 + OX, 8 + OY, "head", "skin", 1)
+paint_face(c, 21.8 + OX, 6.6 + OY, 3.9, jaw=False)
 
 # ---- near arm: sleeve to a gloved hand ----
 ua = capsule_cells((25 + OX, 16 + OY), (26.5 + OX, 22.5 + OY), 2.2)
