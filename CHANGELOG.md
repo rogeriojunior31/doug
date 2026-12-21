@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 
+- Spring followers (`follow SEL to=PARENT f= z= [slack=]`) now follow bones and turns
+  (`src/sprite/anim.rs`, `src/sprite/format.rs`): when `SEL` names a bone, second-order dynamics
+  run on its tip in world space and swing its angle about its pinned pivot (zero tearing); when
+  `SEL` is a group, it tracks its attachment point through parent moves, turning bones and `turn`
+  operations. `castellan.char`'s `attack` now leans `chest` (`-4` to `+7` degrees) with `cape` and
+  `crest` (plume) swinging on springs instead of manual `pose cape` frames (`castellan.idle.txt`,
+  `castellan.attack.txt` and `docs/media/castellan_attack.gif` updated).
 - `doug watch FILE.char [--clip NAME] [-o OUT] [--scale N] [--view NAME] [--odd] [--bones]
   [--set SLOT=VALUE ...]`: polls `FILE.char` and every file it reads (`style`, `parts`, `extends`,
   `include`) every 150 ms using std only; on each save writes the PNG (or GIF with `--clip`),

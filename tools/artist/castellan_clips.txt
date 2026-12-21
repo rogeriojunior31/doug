@@ -1,7 +1,6 @@
 clip idle canvas=60x80 at=3,3 loop
 follow tabard to=hips lag=1 fill=below
 follow cloak to=hips lag=2 fill=below behind
-follow plume to=hips lag=2 behind
 frame 250
   reach shin to=28,63
   reach fshin to=20,63
@@ -49,7 +48,8 @@ end
 # stays on the shaft (IK onto the halberd's grip); tabard, cloak and plume answer on springs.
 clip attack canvas=112x112 at=14,36 room=14,36,44,2 loop
 follow tabard to=hips f=2.6 z=0.4 slack=2 fill=below behind
-follow plume to=chest f=2.2 z=0.25 slack=3 behind
+follow cape to=chest f=1.6 z=0.4 slack=7 behind
+follow crest to=chest f=2.2 z=0.3 slack=5 behind
 frame 300
   reach fore to=36,36
   pose halberd angle=8
@@ -58,41 +58,36 @@ frame 300
   reach fshin to=20,63
 frame anticipation tween=2
   pose hips by=-1,1
-  pose chest by=-1,0
+  pose chest angle=-2 by=0,0
   reach fore to=31,17 bend=-
   pose halberd angle=-58
   reach ffore to=halberd
   reach shin to=28,63
   reach fshin to=20,63
 frame anticipation 300 from=previous
-  pose cape angle=-3
-  pose hips by=-3,1
-  pose chest by=-3,0
+  pose hips by=-2,1
+  pose chest angle=-4 by=0,0
   reach fore to=30,15 bend=-
   pose halberd angle=-68
 frame stretch 50 from=previous
-  pose cape angle=4
-  pose hips by=1,1
-  pose chest by=0,0
+  pose hips by=0,1
+  pose chest angle=0 by=0,0
   reach fore to=37,15 bend=+
   pose halberd angle=24 smear=ŝ depth=0.15
 frame stretch 50 from=previous
-  pose cape angle=5
-  pose hips by=3,2
-  pose chest by=3,1
+  pose hips by=2,2
+  pose chest angle=3 by=0,0
   reach fore to=41,26
   pose halberd angle=88 smear=ŝ depth=0.15
 frame contact 90 hitstop=100 shake=1 from=previous
-  pose cape angle=10
-  pose hips by=5,3
-  pose chest by=5,2
+  pose hips by=4,3
+  pose chest angle=6 by=0,0
   reach fore to=45,34
   pose halberd angle=124
   fx puff 63,62 r=3 #6c6672 inner=#9a94a0
 frame hold 300 from=previous
-  pose cape angle=0
-  pose hips by=5,4
-  pose chest by=5,3
+  pose hips by=4,4
+  pose chest angle=7 by=0,0
   reach fore to=45,35
   pose halberd angle=128
   fx puff 63,61 r=4 #6c6672 inner=#9a94a0

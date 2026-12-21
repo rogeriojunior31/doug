@@ -4,11 +4,12 @@
 # the hips. The legs hang from the hips and IK keeps the feet on the floor. The halberd is a child
 # of the near forearm, `steady` (its angle is written as it shows: 0 up as drawn, 90 forward, 180
 # down, -90 back) and drawn from its angle sheet (`angles=32`, `light=key`: redrawn once per
-# angle with its lit edge kept toward the light, never turned live). Tabard, cloak and plume
-# belong to no bone: they follow the body on springs.
+# angle with its lit edge kept toward the light, never turned live). Tabard and plume follow the
+# body on springs; the cape bone hangs from the chest and swings on a spring with the chest's lean.
 bone hips chars=@body@head pivot=24,33 fill=below
 bone chest chars=@body@head rows=0-30 pivot=24,31 parent=hips fill=below
 bone cape chars=@cloak pivot=21,20 parent=chest behind
+bone crest chars=@plume pivot=22,6.5 parent=chest behind
 bone farm farm pivot=17,22 parent=chest behind
 bone ffore ffore pivot=16,30 parent=farm tip=19,37 behind
 bone fthigh fthigh pivot=21.5,38 parent=hips behind

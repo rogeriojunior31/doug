@@ -79,14 +79,19 @@ in `docs/sprites.md` and `skills/doug-sprites/SKILL.md`.
 - [x] saving an edit re-renders within a second;
 - [x] a unit test covers the change detection.
 
-### 4. Springs that follow bones and turns (medium, M10)
+### 4. Springs that follow bones and turns (medium, M10, done)
 
-Today `follow ... f= z=` springs follow a group's offset only. When the parent bone turns, a cape
-or a plume should swing with the turn.
+`Follow` and `finish` (`spring_float`) in `src/sprite/anim.rs` and `follow_anchor` in
+`src/sprite/format.rs` now follow bones and turns: a spring naming a bone swings that bone's angle
+about its pinned pivot by running second-order dynamics on its tip in world space (zero tearing); a
+group follower tracks its attachment point through parent moves, turning bones and `turn`
+operations. In `castellan.char`'s `attack`, `chest` leans (`-4` to `+7` degrees) and `cape` and
+`crest` (plume) answer on springs with no manual `pose cape` lines and no tearing; lint passes and
+the frames were looked at.
 
-- Code: `Follow` and `follow_offsets` in `src/sprite/anim.rs`.
-- Done when the castellan's cloak and plume answer the chest's lean in the attack with no tearing:
-  lint passes and frames are looked at.
+- [x] `follow ... f= z=` follows bone turns and `turn` operations;
+- [x] castellan's cloak and plume answer the chest's lean in `attack` with no tearing, lint passes,
+  and frames were looked at.
 
 ## Milestones, in order
 
@@ -105,8 +110,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **`hitstop=MS`** on a contact frame, and **`afterimage`** (earlier frames as fading copies)
   as an alternative to `smear`.
 - [ ] **Ease next to the keys** as the default in-between spacing; `ease=spline tension=`.
-- [ ] (springs built: `f= z= slack=`; following bones and turns not yet) **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
-  80 to 120 ms lag), following bones and turns. Replaces frame lag; fixes tearing on hops.
+- [x] **Spring followers** in milliseconds: `follow cape to=body f=1.2 z=0.25` (one overshoot,
+  80 to 120 ms lag), following bones and turns (bone spring followers swing their angle about their
+  pinned pivot; group spring followers track their attachment point through bone turns and `turn`).
+  Replaces frame lag; fixes tearing on hops.
 - [x] **Frames edited from the previous frame**: a `frame ... from=previous` that changes only the
   named parts, so clusters stay put (no boil).
 - [x] **`doug check --motion`** (a report; not yet a gate): no-pop (trunk box width change 4 px, height 3 px at most per

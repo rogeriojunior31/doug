@@ -389,7 +389,12 @@ sheet stays in front of cells a `move` (or a follower) puts over it.
 **Springs.** `follow SEL to=PARENT f=HZ z=DAMPING [r=R] [slack=PX]` makes the follower a spring
 in milliseconds instead of a frame lag: `f` its frequency (about 1.2 to 3 Hz for cloth, lower is
 heavier), `z` its damping (0.25 to 0.4 gives one overshoot; 1 or more none), `slack` the most it may
-trail, in pixels (default 3). A spring has no `lag=` or `drag=`. A follower moves its cells whole, so a long cloak that follows the chest slides behind the body and seems to vanish, and one that follows nothing comes away from the shoulders. Hang a long cloak as a bone instead (`bone cape chars=... pivot=SHOULDER parent=chest behind`): it stays on the shoulders, and `pose cape angle=A` swings its hem back on a lunge (the castellan's attack: 5 on the way in, 10 at contact, 0 on the held frame).
+trail, in pixels (default 3). A spring has no `lag=` or `drag=`. When `SEL` names a **bone** (such
+as `bone cape chars=... pivot=SHOULDER parent=chest behind` or a helm plume bone), the spring runs
+on the bone's tip in world space and swings its angle about its pinned pivot — so a long cloak or
+plume answers both the parent bone's motion and its turn with no tearing (as in the castellan's
+attack: `follow cape to=chest f=1.6 z=0.4 slack=7 behind`). When `SEL` is a group, the spring
+tracks its attachment point through parent moves, bones and `turn` operations.
 
 ### Motion check
 

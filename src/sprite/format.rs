@@ -682,6 +682,53 @@ fn fxy(s: &str) -> Result<(f64, f64), String> {
     Ok((num(a)?, num(b)?))
 }
 
+/// Where a group follower attaches on the main drawing: the follower cell nearest to its parent's
+/// cells (or nearest to the parent bone's pivot when the parent has no matched cells, else the
+/// follower's centroid). Lets a group follower track a turning parent bone or `turn` operation.
+fn follow_anchor(s: &Sprite, sel: &Sel, to: &str) -> Option<(f64, f64)> {
+    if to == "body" {
+        return None;
+    }
+    let g = s.grid(None).ok()?;
+    let mut f_pts = Vec::new();
+    for (i, &ch) in g.cells.iter().enumerate() {
+        let (x, y) = ((i % g.w) as i32, (i / g.w) as i32);
+        if ch != super::grid::EMPTY && anim::matches(s, sel, x, y, ch, 0) {
+            f_pts.push((x as f64 + 0.5, y as f64 + 0.5));
+        }
+    }
+    if f_pts.is_empty() {
+        return None;
+    }
+    let p_sel = s.bones.iter().find(|b| b.name == to).map(|b| b.sel.clone()).or_else(|| s.groups.get(to).cloned());
+    let mut p_pts = Vec::new();
+    if let Some(ps) = p_sel {
+        for (i, &ch) in g.cells.iter().enumerate() {
+            let (x, y) = ((i % g.w) as i32, (i / g.w) as i32);
+            if ch != super::grid::EMPTY && anim::matches(s, &ps, x, y, ch, 0) {
+                p_pts.push((x as f64 + 0.5, y as f64 + 0.5));
+            }
+        }
+    }
+    if !p_pts.is_empty() {
+        return f_pts
+            .into_iter()
+            .min_by(|a, b| {
+                let da = p_pts.iter().map(|p| (a.0 - p.0).powi(2) + (a.1 - p.1).powi(2)).fold(f64::INFINITY, f64::min);
+                let db = p_pts.iter().map(|p| (b.0 - p.0).powi(2) + (b.1 - p.1).powi(2)).fold(f64::INFINITY, f64::min);
+                da.total_cmp(&db)
+            });
+    }
+    if let Some(b) = s.bones.iter().find(|b| b.name == to) {
+        return f_pts
+            .into_iter()
+            .min_by(|a, c| ((a.0 - b.pivot.0).powi(2) + (a.1 - b.pivot.1).powi(2)).total_cmp(&((c.0 - b.pivot.0).powi(2) + (c.1 - b.pivot.1).powi(2))));
+    }
+    let n = f_pts.len() as f64;
+    let sum = f_pts.into_iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+    Some((sum.0 / n, sum.1 / n))
+}
+
 fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
     for k in kv.keys() {
         if !["chars", "rows", "cols", "pivot", "angle", "fill"].contains(k) {
@@ -914,7 +961,9 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         let slack = kv.get("slack").map_or(Ok(3.0), |v| num(v).ok().filter(|v| *v >= 0.0).ok_or("follow: slack is pixels, 0 or more"))?;
         let behind = bare.contains(&"behind");
         let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind").collect();
-        c.follows.push(Follow { sel: sel(&bare, &kv, &["to", "lag", "drag", "fill", "f", "z", "r", "slack"])?, to, lag, drag, fill: fill(kv.get("fill"))?, behind, spring, slack });
+        let f_sel = sel(&bare, &kv, &["to", "lag", "drag", "fill", "f", "z", "r", "slack"])?;
+        let anchor = follow_anchor(s, &f_sel, &to);
+        c.follows.push(Follow { sel: f_sel, to, lag, drag, fill: fill(kv.get("fill"))?, behind, spring, slack, anchor });
         return Ok(());
     }
     let f = c.frames.last_mut().ok_or_else(|| format!("'{}' before the clip's first `frame MS`", words[0]))?;

@@ -201,9 +201,12 @@ impl Ease {
     }
 }
 
-/// Secondary motion: the cells of `sel` move as the parent `to` (a group whose `move`s count, or
-/// `body`, the whole-body shift) moved `lag` frames earlier, smoothed by `drag` (0 none, toward 1
-/// slower), filling what they leave with `fill`.
+/// Secondary motion: the cells of `sel` move as the parent `to` (a group whose `move`s or `turn`s
+/// count, a bone, or `body`, the whole-body shift) moved `lag` frames earlier, smoothed by `drag`
+/// (0 none, toward 1 slower), filling what they leave with `fill`. When `spring` is set, the
+/// follower uses second-order dynamics in milliseconds: a bone follower swings its angle about its
+/// pinned pivot (so it never tears off a turning parent); a group follower tracks its attachment
+/// point `anchor` through parent moves, bones and turns.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Follow {
     pub sel: Sel,
@@ -218,6 +221,9 @@ pub struct Follow {
     /// A spring follower stays within this many pixels of its parent on each axis (`slack=`), so a
     /// cloak does not tear off a body that hops.
     pub slack: f64,
+    /// Where a group follower attaches on the main drawing, so a turning parent bone or `turn`
+    /// moves it with the point it hangs from (None: falls back to the parent's pivot).
+    pub anchor: Option<(f64, f64)>,
 }
 
 /// One frame of a clip.
@@ -980,7 +986,50 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
         }
     }
     // Followers: each frame, the parent's offset some frames back, smoothed; or on a spring.
+    // A spring follower naming a bone swings that bone's angle around its pinned pivot by running
+    // the spring on its tip in world space; a group follower tracks its anchor point through
+    // parent moves, turns and bones.
     for fo in clip.follows.clone() {
+        let fbone = (fo.sel.chars.is_none() && fo.sel.not.is_none() && fo.sel.rows.is_none() && fo.sel.cols.is_none())
+            .then(|| fo.sel.group.as_deref().and_then(|n| rig.iter().position(|b| b.name == n)))
+            .flatten();
+        if let (Some(fb), Some(sp)) = (fbone, fo.spring) {
+            let solved: Vec<Vec<bones::Posed>> = clip.frames.iter().map(|f| bones::solve(rig, &asks(&f.ops))).collect();
+            let piv: Vec<(f64, f64)> = clip.frames.iter().zip(&solved).map(|(f, p)| (p[fb].at.0 + f.shift.0 as f64, p[fb].at.1 + f.shift.1 as f64)).collect();
+            let rest_tip: Vec<(f64, f64)> = clip
+                .frames
+                .iter()
+                .zip(&solved)
+                .map(|(f, p)| {
+                    let t = bones::place(rig, p, fb, rig[fb].tip);
+                    (t.0 + f.shift.0 as f64, t.1 + f.shift.1 as f64)
+                })
+                .collect();
+            let ms: Vec<f64> = clip.frames.iter().map(|f| f.ms).collect();
+            let swung = spring_float(&rest_tip, &ms, sp, fo.slack, clip.looped);
+            let v0 = (rig[fb].tip.0 - rig[fb].pivot.0, rig[fb].tip.1 - rig[fb].pivot.1);
+            let a0 = v0.1.atan2(v0.0).to_degrees();
+            if v0.0.hypot(v0.1) > 1e-6 {
+                for (i, f) in clip.frames.iter_mut().enumerate() {
+                    let d = (swung[i].0 - piv[i].0, swung[i].1 - piv[i].1);
+                    if d.0.hypot(d.1) <= 1e-6 {
+                        continue;
+                    }
+                    let world = bones::norm(d.1.atan2(d.0).to_degrees() - a0);
+                    let pw = if rig[fb].steady { 0.0 } else { rig[fb].parent.map_or(0.0, |pk| solved[i][pk].world) };
+                    let local = bones::norm(world - pw);
+                    if local.abs() < 0.25 {
+                        continue;
+                    }
+                    if let Some(Op::Pose { angle, .. }) = f.ops.iter_mut().find(|o| matches!(o, Op::Pose { bone, .. } if *bone == fb)) {
+                        *angle = local;
+                    } else {
+                        f.ops.push(Op::Pose { bone: fb, angle: local, by: (0, 0), smear: None, behind: fo.behind || rig[fb].behind });
+                    }
+                }
+            }
+            continue;
+        }
         let bone = rig.iter().position(|b| b.name == fo.to);
         let parent: Vec<(f64, f64)> = clip
             .frames
@@ -988,18 +1037,41 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             .map(|f| {
                 if fo.to == "body" {
                     (f.shift.0 as f64, f.shift.1 as f64)
-                } else if let (Some(k), Some(_)) = (bone, fo.spring) {
-                    // On a spring, a bone is followed where it is: its pivot as solved, so a
-                    // follower of a bone turned by its parents follows the turn.
-                    let p = bones::solve(rig, &asks(&f.ops));
-                    (p[k].at.0 - rig[k].pivot.0, p[k].at.1 - rig[k].pivot.1)
                 } else {
-                    f.ops.iter().fold((0.0, 0.0), |acc, op| match op {
-                        Op::Move { sel, dx, dy, .. } if sel.group.as_deref() == Some(fo.to.as_str()) => (acc.0 + *dx as f64, acc.1 + *dy as f64),
-                        // A bone moved with `pose BONE by=`: its parts' followers trail it.
-                        Op::Pose { bone, by, .. } if rig.get(*bone).map_or(false, |b| b.name == fo.to) => (acc.0 + by.0 as f64, acc.1 + by.1 as f64),
-                        _ => acc,
-                    })
+                    let mut acc = (0.0, 0.0);
+                    if let (Some(k), Some(_)) = (bone, fo.spring) {
+                        // On a spring, follow the bone at the follower's attachment point (or the
+                        // bone's pivot when no anchor is known), so turning the bone moves it too.
+                        let p = bones::solve(rig, &asks(&f.ops));
+                        let a = fo.anchor.unwrap_or(rig[k].pivot);
+                        let q = bones::place(rig, &p, k, a);
+                        acc.0 += q.0 - a.0;
+                        acc.1 += q.1 - a.1;
+                    }
+                    for op in &f.ops {
+                        match op {
+                            Op::Move { sel, dx, dy, .. } if sel.group.as_deref() == Some(fo.to.as_str()) => {
+                                acc.0 += *dx as f64;
+                                acc.1 += *dy as f64;
+                            }
+                            Op::Turn { sel, about, angle, .. } if sel.group.as_deref() == Some(fo.to.as_str()) => {
+                                if let Some(a) = fo.anchor {
+                                    let t = angle.to_radians();
+                                    let (rx, ry) = (a.0 - about.0, a.1 - about.1);
+                                    let (nx, ny) = (rx * t.cos() - ry * t.sin(), rx * t.sin() + ry * t.cos());
+                                    acc.0 += nx - rx;
+                                    acc.1 += ny - ry;
+                                }
+                            }
+                            // A non-spring follower of a bone moved with `pose BONE by=`: keep its offset.
+                            Op::Pose { bone: bk, by, .. } if fo.spring.is_none() && rig.get(*bk).map_or(false, |b| b.name == fo.to) => {
+                                acc.0 += by.0 as f64;
+                                acc.1 += by.1 as f64;
+                            }
+                            _ => {}
+                        }
+                    }
+                    acc
                 }
             })
             .collect();
@@ -1071,11 +1143,11 @@ pub fn snap(clip: &mut Clip, s: &Sprite) -> Result<(), String> {
     Ok(())
 }
 
-/// A spring follower's whole-pixel offset each frame: second-order dynamics (as in t3ssel8r's
-/// procedural animation) toward the parent's offset, stepped each millisecond through the frames'
-/// durations and read at the middle of each frame, kept within `slack` pixels of the parent. A
-/// loop runs until it repeats (three times round), so its end leads into its start.
-pub fn spring_offsets(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64, looped: bool) -> Vec<(i32, i32)> {
+/// A spring follower's position each frame (before rounding): second-order dynamics (as in
+/// t3ssel8r's procedural animation) toward the parent's path, stepped each millisecond through the
+/// frames' durations and read at the middle of each frame, kept within `slack` pixels of the
+/// parent. A loop runs until it repeats (three times round), so its end leads into its start.
+pub fn spring_float(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64, looped: bool) -> Vec<(f64, f64)> {
     let n = parent.len();
     if n == 0 {
         return Vec::new();
@@ -1087,7 +1159,7 @@ pub fn spring_offsets(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64,
     let mut y = parent[0];
     let mut v = (0.0, 0.0);
     let mut prev = parent[if looped { n - 1 } else { 0 }];
-    let mut out = vec![(0, 0); n];
+    let mut out = vec![(0.0, 0.0); n];
     for _ in 0..if looped { 3 } else { 1 } {
         for i in 0..n {
             let x = parent[i];
@@ -1101,13 +1173,20 @@ pub fn spring_offsets(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64,
                 let a = ((x.0 + k3 * xd.0 - y.0 - k1 * v.0) / k2, (x.1 + k3 * xd.1 - y.1 - k1 * v.1) / k2);
                 v = (v.0 + h * a.0, v.1 + h * a.1);
                 if st + 1 == (steps + 1) / 2 {
-                    let c = (y.0.clamp(x.0 - slack, x.0 + slack), y.1.clamp(x.1 - slack, x.1 + slack));
-                    out[i] = (js_round(c.0) as i32, js_round(c.1) as i32);
+                    out[i] = (y.0.clamp(x.0 - slack, x.0 + slack), y.1.clamp(x.1 - slack, x.1 + slack));
                 }
             }
         }
     }
     out
+}
+
+/// A spring follower's whole-pixel offset each frame (`spring_float` rounded).
+pub fn spring_offsets(parent: &[(f64, f64)], ms: &[f64], sp: Spring, slack: f64, looped: bool) -> Vec<(i32, i32)> {
+    spring_float(parent, ms, sp, slack, looped)
+        .into_iter()
+        .map(|(x, y)| (js_round(x) as i32, js_round(y) as i32))
+        .collect()
 }
 
 /// A follower's whole-pixel offset each frame: the parent's offset `lag` frames back (wrapping in a
@@ -1641,7 +1720,7 @@ mod tests {
     fn a_body_follower_trails_the_shift() {
         let f = |dx: i32| ClipFrame { ms: 100.0, shift: (dx, 0), ..ClipFrame::default() };
         let cape = Sel { chars: Some("c".into()), ..Sel::default() };
-        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: None, slack: 0.0 }], ..Clip::default() };
+        let mut clip = Clip { frames: vec![f(0), f(2), f(2)], follows: vec![Follow { sel: cape.clone(), to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: None, slack: 0.0, anchor: None }], ..Clip::default() };
         finish(&mut clip, &[]);
         // Frame 1: the body jumped 2 right, the cape still where the body was.
         assert_eq!(clip.frames[1].ops, vec![Op::Move { sel: cape, dx: -2, dy: 0, fill: Fill::None, behind: false }]);
@@ -1695,7 +1774,7 @@ mod tests {
         a.shift = (0, 0);
         let mut c = k(Kind::Contact, 120.0);
         c.shift = (6, 0);
-        let mut clip = Clip { frames: vec![a, c], follows: vec![Follow { sel: cape, to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: Some(Spring { f: 3.0, z: 0.5, r: 0.0 }), slack: 8.0 }], ..Clip::default() };
+        let mut clip = Clip { frames: vec![a, c], follows: vec![Follow { sel: cape, to: "body".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: false, spring: Some(Spring { f: 3.0, z: 0.5, r: 0.0 }), slack: 8.0, anchor: None }], ..Clip::default() };
         finish(&mut clip, &[]);
         // The contact, then its hit-stop: the same frame (followers frozen), shaken a pixel, 120 ms.
         assert_eq!(clip.frames.len(), 3);
@@ -1768,5 +1847,98 @@ clip die canvas=6x6 at=0,0\nframe 100\nframe 100\n  dissolve 0.5 edge=#ffffff\ne
         let untrailed = render_clip_untrailed(&s, "die").unwrap();
         assert_ne!(full[0].1, full[1].1);
         assert_eq!(untrailed[0].1, untrailed[1].1);
+    }
+
+    #[test]
+    fn spring_bone_follower_swings_when_parent_bone_turns_and_moves() {
+        let mk_bone = |name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)| Bone {
+            name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
+        };
+        // Chest pivots at (20, 30) pointing up; cape hangs from shoulder (18, 20) down to (10, 50).
+        let rig = vec![
+            mk_bone("chest", (20.0, 30.0), None, (20.0, 10.0)),
+            mk_bone("cape", (18.0, 20.0), Some(0), (10.0, 50.0)),
+        ];
+        // Chest leans forward (+15 deg) and lunges right (+4, 0) from frame 1 onward, then settles.
+        let mut frames = Vec::new();
+        for i in 0..16 {
+            let mut f = ClipFrame { ms: 50.0, ..ClipFrame::default() };
+            if i >= 1 {
+                f.ops.push(Op::Pose { bone: 0, angle: 15.0, by: (4, 0), smear: None, behind: false });
+            }
+            frames.push(f);
+        }
+        let cape_sel = Sel { group: Some("cape".into()), ..Sel::default() };
+        let mut clip = Clip {
+            frames,
+            follows: vec![Follow { sel: cape_sel, to: "chest".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: true, spring: Some(Spring { f: 2.0, z: 0.3, r: 0.0 }), slack: 10.0, anchor: None }],
+            ..Clip::default()
+        };
+        finish(&mut clip, &rig);
+        let cape_angles: Vec<f64> = clip
+            .frames
+            .iter()
+            .map(|f| f.ops.iter().find_map(|o| match o { Op::Pose { bone: 1, angle, .. } => Some(*angle), _ => None }).unwrap_or(0.0))
+            .collect();
+        // Frame 1: cape lags the sudden lunge/lean, swinging visibly behind (non-zero local angle).
+        assert!(cape_angles[1].abs() > 2.0, "{:?}", cape_angles);
+        // Overshoots and settles back near 0 local deflection by the end.
+        assert!(cape_angles.iter().any(|&a| a > 1.0) && cape_angles.iter().any(|&a| a < -0.5), "{:?}", cape_angles);
+        assert!(cape_angles.last().unwrap().abs() < 2.0, "{:?}", cape_angles);
+    }
+
+    #[test]
+    fn spring_group_follower_tracks_turning_bone_and_turn_op() {
+        let mk_bone = |name: &str, pivot: (f64, f64), tip: (f64, f64)| Bone {
+            name: name.into(), sel: Sel::default(), pivot, parent: None, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
+        };
+        // Chest pivots at (20, 30); plume attaches at helm crest (20, 6) — 24 px above pivot.
+        let rig = vec![mk_bone("chest", (20.0, 30.0), (20.0, 6.0))];
+        let mut frames = Vec::new();
+        for i in 0..10 {
+            let mut f = ClipFrame { ms: 60.0, ..ClipFrame::default() };
+            if i >= 1 {
+                // Pure rotation (+20 deg clockwise), zero translation!
+                f.ops.push(Op::Pose { bone: 0, angle: 20.0, by: (0, 0), smear: None, behind: false });
+            }
+            frames.push(f);
+        }
+        let plume = Sel { group: Some("plume".into()), ..Sel::default() };
+        let mut clip = Clip {
+            frames,
+            follows: vec![Follow { sel: plume.clone(), to: "chest".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: true, spring: Some(Spring { f: 3.0, z: 0.4, r: 0.0 }), slack: 10.0, anchor: Some((20.0, 6.0)) }],
+            ..Clip::default()
+        };
+        finish(&mut clip, &rig);
+        let dxs: Vec<i32> = clip
+            .frames
+            .iter()
+            .map(|f| f.ops.iter().find_map(|o| match o { Op::Move { dx, .. } => Some(*dx), _ => None }).unwrap_or(0))
+            .collect();
+        // Rotating 24 px above pivot by +20 deg moves anchor ~+8.2 px right; spring must follow right!
+        assert!(dxs.iter().copied().max().unwrap() >= 6, "{:?}", dxs);
+        assert!(dxs[1] < *dxs.last().unwrap(), "must lag on first frame: {:?}", dxs);
+
+        // Also test following a `turn` op on a group.
+        let mut tframes = Vec::new();
+        for i in 0..10 {
+            let mut f = ClipFrame { ms: 60.0, ..ClipFrame::default() };
+            if i >= 1 {
+                f.ops.push(Op::Turn { sel: Sel { group: Some("torso".into()), ..Sel::default() }, about: (20.0, 30.0), angle: 20.0, fill: Fill::None, smear: None, behind: false, method: Method::CleanEdge });
+            }
+            tframes.push(f);
+        }
+        let mut tclip = Clip {
+            frames: tframes,
+            follows: vec![Follow { sel: plume, to: "torso".into(), lag: 1, drag: 0.0, fill: Fill::None, behind: true, spring: Some(Spring { f: 3.0, z: 0.4, r: 0.0 }), slack: 10.0, anchor: Some((20.0, 6.0)) }],
+            ..Clip::default()
+        };
+        finish(&mut tclip, &[]);
+        let tdxs: Vec<i32> = tclip
+            .frames
+            .iter()
+            .map(|f| f.ops.iter().find_map(|o| match o { Op::Move { dx, .. } => Some(*dx), _ => None }).unwrap_or(0))
+            .collect();
+        assert_eq!(dxs, tdxs);
     }
 }
