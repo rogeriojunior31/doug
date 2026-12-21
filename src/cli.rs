@@ -625,7 +625,7 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         if let Some(only) = &clips {
             let names: Vec<String> = only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
             for n in &names {
-                let frames = crate::sprite::anim::render_clip(&s, n)?;
+                let frames = crate::sprite::anim::render_clip_untrailed(&s, n)?;
                 let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
                 for (k, (_, f)) in frames.iter().enumerate() {
                     out.push(Linted { label: format!("clip {} frame {}", n, k), findings: lint::frame(f, &cx) });

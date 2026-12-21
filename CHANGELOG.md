@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   with default times; `hitstop=MS` and `shake=PX`; `frame ... from=previous`; `afterimage N
   COLOUR`; `ease=spline tension=T`; spring followers (`follow ... f= z= slack=`).
 - `doug check --motion`: pop, eye, prop, still, cadence and wrap per clip.
+- `examples/artist/hunter.char`: a 48-px scholar hunter (idle, dash with afterimages, rapier
+  thrust with a hit-stop), the milestone's acceptance subject.
+- `doug lint` judges clip frames without their afterimages (a trail has no outline of its own).
 - `doug sprite FILE --every-clip -o DIR`: every clip as pixel text in one run; `regress.sh`
   compares the 1110 Vults clips from 30 runs instead of 1110.
 

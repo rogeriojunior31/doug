@@ -370,7 +370,7 @@ same bone, and so on): the way an animator makes a new frame by editing the last
 clusters that do not move stay put.
 
 **Afterimages.** `afterimage N COLOUR` inside a frame draws the `N` frames before it (1 to 8) as
-fading copies in that colour behind it: a dash's trail, an alternative to a smear.
+fading copies in that colour behind it: a dash's trail, an alternative to a smear. Lint judges a clip's frames without them (a trail has no outline of its own).
 
 ### Followers
 
@@ -746,8 +746,9 @@ lightest or darkest step, or whose steps are wider than 0.15.
 
 ### Artist examples
 
-`examples/artist/` holds two original characters made for milestone 9 to the quality bar of the
-best hand-made pixel art (dark, baroque, devotional fantasy), about 64 pixels tall:
+`examples/artist/` holds original characters made to the quality bar of the best hand-made pixel
+art: two about 64 pixels tall from milestone 9 (dark, baroque, devotional fantasy) and one about
+48 pixels tall from milestone 10 (gothic action):
 
 - `castellan.char`: a knight in ornate plate (a gilded brow band, gold-rimmed pauldrons), a
   crimson tabard with the gold lozenge of his order and a torn hem, a cloak, a plume, a halberd.
@@ -760,6 +761,16 @@ best hand-made pixel art (dark, baroque, devotional fantasy), about 64 pixels ta
   lantern at the hip, a long staff. Clips: `idle` (a breath, the hand sliding on the planted staff,
   the lantern swinging), `attack` (13 frames, an overhead blow with the staff, the lantern swinging
   out behind and settling).
+
+- `hunter.char` (milestone 10): a scholar hunter in a long bottle-green coat split into two tails
+  with a crimson lining, a high collar and cravat, a satchel, short dark hair, a visible face (a
+  1x2 eye, a nose bump), and a rapier with a brass hilt on a 32-angle sheet (redrawn, all 32
+  faithful). Clips: `idle` (1.2 s: a breath and the rapier dipping a step, the tails on springs;
+  never one picture over 300 ms), `dash` (a held crouch, three 50 ms frames gliding 34 px with
+  afterimages, a skid with dust, back to guard), `thrust` (the arm draws back with the blade
+  raised, held; the lunge swings the near leg forward and drives the rapier straight out with a
+  smear; a 90 ms hit-stop; a held extension; recovery). It passes `doug lint`, `doug check` and
+  `doug check --motion` with no fault.
 
 Every pixel's tone is placed: one region char per part, material and tone (`region C RAMP tone=T`),
 and the style is only `pass outline mode=selective soften=0 tones=1` with a dark violet ink, so

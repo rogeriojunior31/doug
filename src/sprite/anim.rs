@@ -1300,6 +1300,12 @@ pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64,
     render_clip_full(s, name, bones, true)
 }
 
+/// Every frame of a clip without its afterimages (lint judges the body's pixels; a trail is a
+/// translucent effect with no outline of its own).
+pub fn render_clip_untrailed(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
+    render_clip_full(s, name, false, false)
+}
+
 /// Every frame of a clip without its afterimages, smears and effects (the motion checks measure
 /// the body, not its trail or the dust it raises).
 pub fn render_clip_bare(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {

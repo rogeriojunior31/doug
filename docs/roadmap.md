@@ -57,7 +57,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
   step, eye jump 4 px, a prop appearing 5 px), idle never still more than about 333 ms, cadence
   (no alternating holds of n and n+1 frames, n up to 5), loops close to the byte.
 - [ ] Two-bone IK gets joint limits; `reach ... to=BONE` eases; tweens ease items.
-- Acceptance: the castellan's attack redone with the body leading (hips, shoulders, then the
+- Acceptance (done: `castellan.char` attack, `hunter.char`): the castellan's attack redone with the body leading (hips, shoulders, then the
   halberd), a hit-stop and dust; and a **Symphony of the Night tier** subject: a 48-px scholar
   hunter in a long split coat with a rapier, a dash with afterimages and a thrust with a held
   contact frame.
