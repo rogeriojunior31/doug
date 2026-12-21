@@ -194,6 +194,12 @@ pub fn parse(text: &str, load: &Loader) -> Result<Sprite, String> {
 /// Parses a `.char` file; a template (`extends`, `slot`, `place`...) is expanded first, with
 /// `sets` filling its slots (`template::expand`).
 pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Result<Sprite, String> {
+    parse_in(text, load, sets, None)
+}
+
+/// As `parse_with`, in one of the file's colourways (`palette NAME ...` lines): its ramps replace
+/// the drawing's before anything is built from them (the angle sheets keep the new colours).
+pub fn parse_in(text: &str, load: &Loader, sets: &[(String, String)], palette: Option<&str>) -> Result<Sprite, String> {
     let expanded;
     let text = if super::template::uses_templates(text) {
         expanded = super::template::expand(text, load, sets)?;
@@ -214,6 +220,15 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
             if !s.ramps.contains_key(n) {
                 return Err(format!("region {}: no ramp '{}'", ch, n));
             }
+        }
+    }
+    if let Some(name) = palette {
+        let Some((_, rows)) = s.palettes.iter().find(|(n, _)| n == name).cloned() else {
+            let names: Vec<&str> = s.palettes.iter().map(|(n, _)| n.as_str()).collect();
+            return Err(format!("no palette '{}' (this file has: {})", name, if names.is_empty() { "none".to_string() } else { names.join(", ") }));
+        };
+        for (ramp, tones) in rows {
+            s.ramps.insert(ramp, tones);
         }
     }
     build_sheets(&mut s)?;
@@ -423,7 +438,35 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     }
                     super::ramp::between(&stops, steps as usize)
                 };
+                if kv.contains_key("gen") {
+                    let spread = kv.get("spread").and_then(|v| v.parse::<f64>().ok());
+                    s.ramp_gen.insert(arg(1)?.to_string(), (steps as usize, n("hue", 20.0)?, n("sat", 0.45)?, spread));
+                }
                 s.ramps.insert(arg(1)?.to_string(), tones);
+            }
+            "palette" => {
+                // palette NAME RAMP=#a,#b,... RAMP=gen:#base ...: a colourway, each ramp given in
+                // full (as many steps as it has) or regenerated around a new base with its settings.
+                let name = arg(1)?.to_string();
+                if s.palettes.iter().any(|(n, _)| *n == name) {
+                    return Err(err(format!("palette '{}' is defined twice", name)));
+                }
+                let mut rows = Vec::new();
+                for w in &words[2..] {
+                    let (ramp, v) = w.split_once('=').ok_or_else(|| err(format!("palette: '{}' is not RAMP=COLOURS or RAMP=gen:#base", w)))?;
+                    let old = s.ramps.get(ramp).ok_or_else(|| err(format!("palette {}: no ramp '{}' above this line", name, ramp)))?;
+                    let tones = if let Some(b) = v.strip_prefix("gen:") {
+                        let (steps, hue, sat, spread) = *s.ramp_gen.get(ramp).ok_or_else(|| err(format!("palette {}: ramp '{}' is not generated (gen=), so give its colours", name, ramp)))?;
+                        super::ramp::generate(colour(b).map_err(err)?, steps, hue, sat, spread)
+                    } else {
+                        v.split(',').map(colour).collect::<Result<Vec<_>, _>>().map_err(err)?
+                    };
+                    if tones.len() != old.len() {
+                        return Err(err(format!("palette {}: ramp '{}' has {} steps, got {}", name, ramp, old.len(), tones.len())));
+                    }
+                    rows.push((ramp.to_string(), tones));
+                }
+                s.palettes.push((name, rows));
             }
             "ramp" => {
                 let tones = words[2..].iter().map(|w| colour(w)).collect::<Result<Vec<_>, _>>().map_err(err)?;
@@ -1303,6 +1346,28 @@ mod tests {
         let t = pixel_text(&s.render(None, false).unwrap());
         assert!(t.starts_with("size 5x4\ncolor a #000000\n"), "{}", t);
         assert!(t.contains("rows\n.aaa.\n"), "{}", t);
+    }
+
+    #[test]
+    fn a_palette_recolours_its_ramps_and_keeps_the_rest() {
+        let text = "sprite p 3x1\nramp r #100000 #200000\nramp g gen=#406040 steps=3\nregion a r tone=1\nregion b g tone=0\nregion c #0000ff\n\
+            palette blue r=#000010,#000020 g=gen:#404080\nrows\nabc\nend\n";
+        let load = |_: &str| Err("no files".to_string());
+        let plain = parse(text, &load).unwrap().render(None, false).unwrap();
+        let blue = parse_in(text, &load, &[], Some("blue")).unwrap().render(None, false).unwrap();
+        assert_eq!(plain.px[0], Some([0x20, 0, 0]));
+        assert_eq!(blue.px[0], Some([0, 0, 0x20]));
+        assert_ne!(plain.px[1], blue.px[1]);
+        assert_eq!(blue.px[2], Some([0, 0, 0xff]));
+        let e = parse_in(text, &load, &[], Some("red")).unwrap_err();
+        assert!(e.contains("no palette 'red'") && e.contains("blue"), "{}", e);
+    }
+
+    #[test]
+    fn a_palette_row_must_match_its_ramps_length() {
+        let text = "sprite p 1x1\nramp r #100000 #200000\nregion a r\npalette x r=#000010\nrows\na\nend\n";
+        let e = parse(text, &|_| Err("no files".to_string())).unwrap_err();
+        assert!(e.contains("has 2 steps, got 1"), "{}", e);
     }
 
     #[test]

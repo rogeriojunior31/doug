@@ -168,7 +168,13 @@ report their values before choosing.
   - the artist characters pass;
   - `regress.sh` passes.
 
-### 8. Palette rows: one drawing, many colourways (large, M12)
+### 8. Palette rows: one drawing, many colourways (large, M12, done)
+
+Done as `palette NAME RAMP=#..,... RAMP=gen:#base` (a row per ramp, same step count), applied when
+the file is read so angle sheets take the new colours; `--palette` on sprite, lint, check, export
+(`all`: a sheet per colourway) and watch. The hunter has green, crimson, slate and ochre, each
+passing lint and check (`docs/media/teams.png`).
+
 
 A character renders against named rows of colours with the same index layout:
 

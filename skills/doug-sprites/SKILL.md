@@ -139,6 +139,9 @@ The Aseprite export writes `imp_sheet.png` beside its JSON (one row per clip, fr
 durations), in the shape Aseprite sheet importers read. `--clips idle,attack` picks clips. More in
 [export.md](reference/export.md).
 
+For team or enemy variants, add `palette NAME RAMP=gen:#base ...` lines below the ramps and
+export them all with `--palette all` (one sheet per colourway); lint each with `--palette NAME`.
+
 **Done when** the files exist and you have looked at the exported PNG.
 
 ## 6. If you changed Doug itself

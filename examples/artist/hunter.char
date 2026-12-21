@@ -156,6 +156,12 @@ rows
     ..............................................
     ..............................................
 end
+# Team colourways (`doug sprite hunter.char --palette crimson`): the coat and its lining
+# regenerated around new bases with the same steps and hue shift, so every tone keeps its place.
+palette green coat=gen:#2f5248 lining=gen:#7a2430
+palette crimson coat=gen:#5e2228 lining=gen:#2f4a44
+palette slate coat=gen:#363e52 lining=gen:#8a6a2c
+palette ochre coat=gen:#6a5226 lining=gen:#2e3a4e
 
 # The rig. The hips carry the torso, head and arms; the legs hang from the hips and turn about
 # them (a lunge swings the near leg forward); the coat's two tails follow the hips on springs. The

@@ -19,8 +19,19 @@ Formats and options: docs/sprites.md. Making characters with an agent: skills/do
 Commands: doug sprite | new | export | import | diff | check | lint | watch (each alone prints its usage)
 ";
 
+/// The colourway every file is read in (`--palette NAME`, taken out of the arguments by `run`).
+static PALETTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
 pub fn run() {
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    let mut palette = None;
+    if let Some(i) = args.iter().position(|a| a == "--palette") {
+        if matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "lint" | "check" | "export" | "watch")) && i + 1 < args.len() {
+            palette = Some(args.remove(i + 1));
+            args.remove(i);
+        }
+    }
+    let _ = PALETTE.set(palette);
     let r = match args.get(1).map(|s| s.as_str()) {
         None | Some("help") | Some("--help") | Some("-h") => {
             print!("{}", USAGE);
@@ -293,7 +304,8 @@ fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String
 /// Reads and parses a `.char` file, a template's slots filled from `sets`.
 fn read_sprite_with(file: &str, sets: &[(String, String)]) -> Result<crate::sprite::Sprite, String> {
     let (text, load) = file_and_loader(file)?;
-    crate::sprite::format::parse_with(&text, &load, sets).map_err(|e| format!("{}: {}", file, e))
+    let palette = PALETTE.get().and_then(|p| p.as_deref());
+    crate::sprite::format::parse_in(&text, &load, sets, palette).map_err(|e| format!("{}: {}", file, e))
 }
 
 /// `SLOT=VALUE`, from `--set`.
@@ -393,9 +405,29 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all]".to_string());
+    }
+    // `--palette all`: one export per colourway, OUT.NAME.json beside OUT.json.
+    if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
+        let (text, load) = file_and_loader(&file)?;
+        let plain = crate::sprite::format::parse_with(&text, &load, &sets).map_err(|e| format!("{}: {}", file, e))?;
+        if plain.palettes.is_empty() {
+            return Err(format!("{}: --palette all: this file has no palette lines", file));
+        }
+        let stem = out.strip_suffix(".json").unwrap_or(&out).to_string();
+        for (name, _) in &plain.palettes {
+            let s = crate::sprite::format::parse_in(&text, &load, &sets, Some(name)).map_err(|e| format!("{}: {}", file, e))?;
+            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top)?;
+        }
+        return Ok(());
     }
     let s = read_sprite_with(&file, &sets)?;
+    export_one(&s, &file, &out, &format, only, fit_top)
+}
+
+/// Exports one character's clips as an app sheet or an Aseprite sheet.
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>) -> Result<(), String> {
+    let s = s.clone();
     let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
     if names.is_empty() {
         return Err(format!("{}: no clips to export", file));
@@ -409,7 +441,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" {
         let text = crate::adapt::appsheet::export(&s, &mut clips, fit_top).map_err(|e| format!("{}: {}", file, e))?;
-        return write(&out, text.into_bytes());
+        return write(out, text.into_bytes());
     }
     if fit_top.is_some() {
         for c in clips.iter_mut() {
@@ -418,7 +450,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             }
         }
     }
-    let base = out.strip_suffix(".json").unwrap_or(&out).to_string();
+    let base = out.strip_suffix(".json").unwrap_or(out).to_string();
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, s.w, s.h, &clips, &image, VERSION);

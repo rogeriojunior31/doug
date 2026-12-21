@@ -62,6 +62,8 @@ doug sprite examples/vults/humanoid.char --set head=head-condor -o try.png --sca
     # a template drawn directly, its slots set on the command line
 doug export examples/vults/knight.char --format app -o knight.json        # an app sheet (see Adapters)
 doug export examples/vults/knight.char --format aseprite -o knight.json   # Aseprite JSON + knight.png
+doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --scale 8   # a colourway
+doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
 doug import knight.json -o knight_sheet.char                             # a sheet as an editable .char
 doug diff a.json b.json                                                  # two sheets, frame by frame
 ```
@@ -78,6 +80,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `ramp NAME #c0 #c1 ...` | A material's tones, dark to light (2 or more; the shade pass is tuned for 4) |
 | `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
+| `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
 | `region C #rrggbb` | One flat colour. A char is defined once per file (twice is an error; a file that `extends` another may redefine its parent's) |

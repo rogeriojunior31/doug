@@ -110,6 +110,11 @@ pub struct Sprite {
     pub pose_blocks: Vec<(String, String, f64, Vec<sheet::Px>)>,
     /// The region char standing for each colour of a sheet's entries (a flat region each).
     pub held_char: HashMap<Rgb, char>,
+    /// Colourways (`palette NAME RAMP=... ...`): each replaces the named ramps, same step count, so
+    /// one drawing renders in many colours. In file order.
+    pub palettes: Vec<(String, Vec<(String, Vec<Rgb>)>)>,
+    /// A generated ramp's settings (steps, hue, saturation, spread), for `palette ... RAMP=gen:#base`.
+    pub ramp_gen: HashMap<String, (usize, f64, f64, Option<f64>)>,
 }
 
 /// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with

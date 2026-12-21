@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (palettes, milestone 12)
+
+- `palette NAME RAMP=#c0,... RAMP=gen:#base`: colourways of one drawing, applied as the file is
+  read (angle sheets included). `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch`;
+  `export --palette all` writes a sheet per colourway. The hunter has four team colourways.
+
 ### Added (lint)
 
 - Three readability rules: `head` (the head's smaller side, at least 7 px), `silhouette` (the
