@@ -12,6 +12,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug spec [TOPIC]`: the language on short cards built into the program.
 - `doug new golem|alchemist -o NEW.char`: a whole character to change, without the repository.
 
+### Added (casts and MCP)
+
+- `variant NAME SLOT=VALUE ... [palette=NAME]` lines; `--variant NAME|all` on `make`, `export`,
+  `lint` and the other drawing commands; `doug make --each SLOT=A,B`. `cast.png` shows all versions.
+- `scale=` on `model` and `when=VALUE:A,B` on `solid`. The golem starter has three variants.
+- `doug mcp`: a Model Context Protocol server with `doug_spec`, `doug_new`, `doug_make` (which
+  returns the pictures) and `doug_export`.
+
+### Fixed
+
+- `doug watch --palette NAME` watched the file in its plain colours.
+
 ### Changed
 
 - `doug lint` leaves out `pop` for a clip with `lint allow motion`, as `doug check --motion` does.

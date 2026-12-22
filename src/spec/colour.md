@@ -10,6 +10,7 @@
 
 - 3 or 4 materials with clear roles: a main one, a second, leather or skin, and one bright accent.
 - 5 steps for a big part, 4 for a small one. `spread` 0.32 to 0.46: more is metal, less is cloth.
+- A glowing ramp follows the same rule: 4 steps or more, no big jump in light between two.
 - `gen=` turns darks toward blue and lights toward yellow by `hue` degrees: 20 to 34.
 - A base too dark (under about #383448) loses its lit side.
 

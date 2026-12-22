@@ -351,8 +351,11 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 - [x] `doug make`: picture, clips and a list of what to fix in one command; `doug spec`: the
   language on cards inside the program; starters without the repository.
-- [ ] Batches of variants from one file (colourways, sizes, parts) and an MCP server (`doug mcp`)
-  that returns the picture and the report.
+- [x] Batches of variants from one file (`variant`, `--variant all`, `--each`; colourways, sizes with
+  `scale=`, parts with `when=`) and an MCP server (`doug mcp`) that returns the picture and the report.
+- [ ] What a fresh agent tripped on while making a character over `doug mcp` (it made one in 6 makes):
+  `jaggies` and `pillow` do not name the solid at fault, and nothing tells of a solid that is hidden
+  in every view or of eyes narrowed to 1 px by a turned view.
 - [ ] The skill rebuilt round models and `doug make`, with creatures, scenery and effects;
   installers for Windows, Linux and macOS. Done when a fresh agent makes a character with them.
 

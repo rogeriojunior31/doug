@@ -112,7 +112,33 @@ the program, named after the new file.
 doug spec start
 doug new golem -o rocky.char
 doug make rocky.char
+doug make rocky.char --variant all      # out/rocky/cast.png: every version side by side
 ```
+
+### Casts: many versions of one character
+
+`variant NAME SLOT=VALUE ... [palette=NAME]` names a version of the character: values for its slots
+(see Templates) and a colourway. `--variant NAME` on `make`, `sprite`, `lint`, `check`, `export` and
+`watch` reads the file as that version (a `--set` beside it wins). `--variant all`:
+
+- `doug make`: the plain character and every variant, a folder each (`out/NAME/VARIANT`), and
+  `cast.png` with all of them side by side, at one scale; a line each with what was found.
+- `doug export`: a sheet each, `OUT.VARIANT.json`.
+- `doug lint`: each linted as its own sprite.
+
+`doug make --each SLOT=A,B,...` (or `--each palette=A,B`) makes every mix of the values given, up to
+64, with no `variant` lines. In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
+only for some values.
+
+### For agents: the MCP server
+
+`doug mcp` serves the same work over the Model Context Protocol on stdin and stdout, so an agent
+writes a character and sees the picture in one call. Add it to a client by its command, for example
+`claude mcp add doug -- doug mcp`. Tools: `doug_spec` (the cards), `doug_new` (a starter),
+`doug_make` (the picture, the list and the marked pixels; `text` previews a character without
+writing anything) and `doug_export` (an Aseprite-style sheet). It speaks protocol 2026-07-28 and the
+earlier ones that open with `initialize` (2025-11-25 back to 2024-11-05). It reads and writes the
+files the agent names, with the rights of whoever starts it.
 
 ## `.char` lines
 
@@ -125,6 +151,7 @@ doug make rocky.char
 | `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |
+| `variant NAME SLOT=VALUE ... [palette=NAME]` | A version of the character (see Casts) |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
 | `region C #rrggbb` | One flat colour. A char is defined once per file (twice is an error; a file that `extends` another may redefine its parent's) |
@@ -172,9 +199,9 @@ ground between the feet. `examples/artist/alchemist.char` and
 
 | Line | Meaning |
 |---|---|
-| `model [foot=X,Y] [pitch=DEG] [light=X,Y,Z]` | Opens the block. `foot` is where 0,0,0 sits on the drawing (default the middle, 2 above the bottom); `pitch` how far the view looks down (default 0); `light` points toward the light and stays with the view (default from the upper left) |
+| `model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K]` | Opens the block. `scale` draws the figure K times as big round `foot` (the canvas stays); `foot` is where 0,0,0 sits on the drawing (default the middle, 2 above the bottom); `pitch` how far the view looks down (default 0); `light` points toward the light and stays with the view (default from the upper left) |
 | `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `mirror` on a `NAME.L` or `.R` joint makes its twin |
-| `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [mirror]` | A solid carried by a joint, placed as at rest. `folds` ripples its surface; `smear` is a blade's trail ramp (default its own) |
+| `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
 | `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the four lines below fill it |
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |

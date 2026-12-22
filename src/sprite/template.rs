@@ -98,6 +98,36 @@ fn lines_ctx(lines: &[String]) -> Vec<(String, Ctx)> {
     out
 }
 
+/// A version of the character the file names: `variant NAME SLOT=VALUE ... [palette=NAME]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Variant {
+    pub name: String,
+    pub sets: Vec<(String, String)>,
+    pub palette: Option<String>,
+}
+
+/// The file's variants, its bases' included, in order.
+pub fn variants(text: &str, load: &Loader) -> Result<Vec<Variant>, String> {
+    let mut out = Vec::new();
+    for it in settle(items_of(&flatten(text, "", load, 0)?))?.iter().filter(|i| i.kind == "variant") {
+        let line = strip_comment(&it.lines[0]);
+        let mut w = line.split_whitespace().skip(1);
+        let name = w.next().filter(|n| !n.contains('=')).ok_or("variant NAME SLOT=VALUE ... [palette=NAME]: missing name")?;
+        if name == "all" || name.contains(['/', '\\', ':', '.']) {
+            return Err(format!("variant: '{}' cannot be a variant's name (it names a folder)", name));
+        }
+        let mut v = Variant { name: name.to_string(), sets: Vec::new(), palette: None };
+        for kv in w {
+            match kv.split_once('=').ok_or_else(|| format!("variant {}: '{}' is not SLOT=VALUE", name, kv))? {
+                ("palette", p) => v.palette = Some(p.to_string()),
+                (k, x) => v.sets.push((k.to_string(), x.to_string())),
+            }
+        }
+        out.push(v);
+    }
+    Ok(out)
+}
+
 /// `dir/name`, with `a/../` folded; an empty `dir` leaves `name` as it is.
 pub fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() || name.starts_with('/') || name.contains(':') {
@@ -176,7 +206,7 @@ fn items_of(lines: &[String]) -> Vec<Item> {
         let arg = words.get(1).cloned().unwrap_or_default();
         let key = match kind.as_str() {
             "sprite" | "rows" | "lamp" | "ink" | "sparks-need" | "style" => Some(kind.clone()),
-            "view" | "pic" | "clip" | "region" | "ramp" | "group" | "piece" | "slot" | "flicker" => Some(format!("{} {}", kind, arg)),
+            "view" | "pic" | "clip" | "region" | "ramp" | "group" | "piece" | "slot" | "variant" | "flicker" => Some(format!("{} {}", kind, arg)),
             _ => None,
         };
         open = ctx == Ctx::Open;
@@ -686,7 +716,7 @@ pub fn expand(text: &str, load: &Loader, sets: &[(String, String)]) -> Result<St
     let lead = items.iter().take_while(|i| i.lines.len() == 1 && (is_note(&i.lines[0]) || i.lines[0].trim().is_empty())).count();
     for it in &items[lead..] {
         match it.kind.as_str() {
-            "slot" | "parts" | "place" => {
+            "slot" | "parts" | "place" | "variant" => {
                 // Its comment goes with it.
                 while out.last().map_or(false, |l| is_note(l)) {
                     out.pop();
@@ -726,7 +756,8 @@ pub fn expand(text: &str, load: &Loader, sets: &[(String, String)]) -> Result<St
             }
         }
     }
-    if !extra_done {
+    // A model draws itself: it needs no empty rows.
+    if !extra_done && (!extra.is_empty() || !items.iter().any(|i| i.kind == "model")) {
         out.extend(ramps_added.iter().cloned());
         out.append(&mut extra);
         out.push("rows".to_string());
@@ -751,6 +782,18 @@ mod tests {
     const LIB: &str = "part dot anchor=1,1\nregion a #ff0000\npoint tip 1.5,0\nchars eye a\nvalue lift -30\nrows\n.\n. a\nend\nview side\nend\nend\n\
 part bar anchor=0,0\nregion b #00ff00\nglint 1,0\nrows\n3b\nend\nend\n\
 part blue anchor=0,0\nregion a #0000ff\nrows\na\nend\nend\n";
+
+    #[test]
+    fn variants_are_read_with_their_bases_and_left_out_of_what_is_made() {
+        let load = files(&[("base.char", "sprite t 3x3\nslot a 1\nvariant red palette=red a=2\nvariant big a=3\n")]);
+        let text = "extends base.char\nvariant big a=4\nmodel scale=${a}\nend\n";
+        let v = variants(text, &load).unwrap();
+        assert_eq!(v.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["red", "big"]);
+        assert_eq!((v[0].palette.as_deref(), &v[1].sets[..]), (Some("red"), &[("a".to_string(), "4".to_string())][..]));
+        let made = expand(text, &load, &v[1].sets).unwrap();
+        assert!(made.contains("scale=4") && !made.contains("variant") && !made.contains("rows"), "{}", made);
+        assert!(variants("sprite t 3x3\nvariant all a=1\n", &load).is_err());
+    }
 
     #[test]
     fn rows_round_trip() {

@@ -132,7 +132,7 @@ pub const FIXES: &[(&str, &str, &str, &str)] = &[
     ("pop", "the trunk jumps between two frames", "add an in-between (`tween=N`) or a smaller move; if it is a leap on purpose, `lint allow motion CLIP because ...`", "add an in-between (`tween=N`) or a nearer stance; if it is a lunge on purpose, `lint allow motion CLIP because ...`"),
     ("eye", "the head jumps", "smaller head moves, or an in-between; `lint allow motion` for a roll", "turn the head against the chest so it stays level, or add an in-between"),
     ("prop", "something appears from nowhere", "start it beside the body the frame before, or as `fx`", "start it beside the body the frame before, or as `fx`"),
-    ("still", "the idle holds one picture too long", "holds of 300 ms at most: add a small move (cloth, eyes)", "holds of 300 ms at most; two equal pictures in a row count as one"),
+    ("still", "the idle holds one picture too long", "hold a picture 300 ms at most, the loop's last and first together: add a small move (cloth, eyes)", "hold a picture 300 ms at most; equal pictures in a row count as one, the loop's last and first too"),
     ("cadence", "frame times alternate and judder", "give the in-betweens one time", "give the in-betweens one time"),
     ("wrap", "the loop does not close", "end on a pose one step from the first", "end on the first stance with `tween=`"),
     ("held", "a held item is hidden or changes shape", "move the hand with `reach` so it shows; `angles=16` on its bone; `lint allow props CLIP because ...` if meant", "move the hand with `reach` so it shows"),

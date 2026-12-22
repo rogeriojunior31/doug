@@ -463,6 +463,8 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     s.glow.push(colour(w).map_err(err)?);
                 }
             }
+            // A version of the character (`template::variants` reads them).
+            "variant" => {}
             "palette" => {
                 // palette NAME RAMP=#a,#b,... RAMP=gen:#base ...: a colourway, each ramp given in
                 // full (as many steps as it has) or regenerated around a new base with its settings.

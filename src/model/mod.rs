@@ -34,6 +34,8 @@ pub struct Show {
 pub struct Model {
     /// Where the origin (the ground between the feet) sits on the drawing.
     pub foot: (f64, f64),
+    /// Pixels to a unit of the model: the whole figure bigger or smaller.
+    pub scale: f64,
     /// How far the view looks down, in degrees.
     pub pitch: f64,
     /// Toward the light, in the view.
@@ -45,6 +47,8 @@ pub struct Model {
     pub shows: Vec<Show>,
     /// How many solids the last `solid` line made (`cut` reads it).
     last: usize,
+    /// The last `solid` was left out by its `when=`, and its cuts with it.
+    dropped: bool,
 }
 
 /// A clip frame's stance: part way (`e`) from one to another, seen at `yaw`, the blades of the
@@ -191,6 +195,17 @@ mod tests {
         let n = seen.len();
         seen.dedup();
         assert!(n >= 3 && seen.len() == n, "every frame is its own picture");
+    }
+
+    #[test]
+    fn scale_draws_it_bigger_and_when_leaves_a_solid_and_its_cuts_out() {
+        let ink = |s: &Sprite| s.rows.iter().flat_map(|r| r.split(' ')).filter(|t| *t != "1.").count();
+        let at = |k: &str| ink(&read(&format!("{}show main\nend\n", HEAD.replace("foot=12,20", &format!("foot=12,20 scale={}", k)))).expect("parses"));
+        let (half, one) = (at("0.5") as f64, at("1") as f64);
+        assert!((one / half - 4.0).abs() < 1.0, "{} {}", half, one);
+        let with = |v: &str| ink(&read(&format!("{}solid hips a ball 0,14,0 r=3 when={}:tall,wide\ncut box 0,20,0 size=9,9,9\nshow main\nend\n", HEAD, v)).expect("parses"));
+        assert_eq!(with("none"), at("1"));
+        assert!(with("tall") > with("none"));
     }
 
     #[test]

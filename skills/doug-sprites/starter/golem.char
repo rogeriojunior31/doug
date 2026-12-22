@@ -9,9 +9,19 @@ glow #ff9a3c #ffd27a
 ramp stone gen=#6a6470 steps=5 hue=26 sat=0.35 spread=0.44
 ramp moss gen=#5a7a34 steps=5 hue=30 sat=0.4 spread=0.44
 ramp root gen=#5a4030 steps=4 hue=20 sat=0.4 spread=0.34
+ramp horn gen=#a89a80 steps=4 hue=20 sat=0.4 spread=0.36
+palette frost stone=gen:#6e8098 moss=gen:#a8bccc root=gen:#4a5468
+palette ember stone=gen:#5c4a4c moss=gen:#b04a24 root=gen:#3c2c2c
+
+# Its versions: `doug make golem.char --variant all`.
+slot size 1
+slot horns no
+variant frost palette=frost size=1.05
+variant ember palette=ember horns=yes
+variant runt size=0.68
 
 # x to its left, y up, z the way it faces; pixels, 0,0,0 the ground between its feet.
-model foot=32,48 pitch=8
+model foot=32,48 pitch=8 scale=${size}
   joint hips 0,13,0
   joint chest hips 0,15,0
   joint head chest 0,27,5
@@ -33,6 +43,7 @@ model foot=32,48 pitch=8
   solid fist.L stone box 14,8.5,2 size=8.5,9,8.5 round=2.4 mirror
   solid head stone box 0,27,8 size=10,8,8 round=2.2
   solid head moss ball 0,31,7 r=5.4,2,4.6
+  solid head horn limb 3.6,30,9 8,33.5,9 9,38,11 r=2.1,1.1 when=${horns}:yes mirror
   solid head #ff9a3c ball 2.4,27.4,12 r=1.5,1,1 mirror
   solid head #ffd27a ball 2.4,27.4,12.6 r=.8,.6,.8 mirror
 
@@ -41,7 +52,7 @@ model foot=32,48 pitch=8
   reach foot.L 6,2.5,2
   reach foot.R -6,2.5,-2
   stance breathe from=rest
-  turn chest 12,0,0
+  turn chest 15,0,0
   turn head 4,0,0
   stance raise from=rest
   move hips 0,1,-2

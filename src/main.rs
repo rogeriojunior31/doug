@@ -6,6 +6,8 @@ mod adapt;
 mod board;
 mod cli;
 mod io;
+mod make;
+mod mcp;
 mod model;
 mod review;
 mod spec;

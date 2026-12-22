@@ -12,6 +12,7 @@ const CARDS: &[(&str, &str)] = &[
     ("rows", include_str!("rows.md")),
     ("rig", include_str!("rig.md")),
     ("style", include_str!("style.md")),
+    ("cast", include_str!("cast.md")),
 ];
 
 /// Whole characters `doug new NAME` starts from.
@@ -56,6 +57,7 @@ pub fn about(word: &str) -> Option<&'static str> {
         "ramp" | "glow" | "palette" | "ink" | "lint" => "colour",
         "region" | "rows" | "group" | "glint" | "mark" => "rows",
         "bone" | "angle" => "rig",
+        "slot" | "variant" | "extends" | "parts" | "place" => "cast",
         "pass" | "style" => "style",
         "sprite" => "start",
         _ => return None,
@@ -73,8 +75,17 @@ mod tests {
         text.split(&format!("```{}\n", kind)).skip(1).map(|b| b.split("```").next().unwrap_or("").to_string()).collect()
     }
 
+    /// The file as written, and every variant it names, draw with nothing failing.
     fn passes(name: &str, text: &str) {
-        let s = crate::sprite::format::parse(text, &|_: &str| Err("no files".to_string())).unwrap_or_else(|e| panic!("{}: {}", name, e));
+        let load = |_: &str| Err("no files".to_string());
+        one(name, text, &[], None);
+        for v in crate::sprite::template::variants(text, &load).expect("variants") {
+            one(&format!("{} {}", name, v.name), text, &v.sets, v.palette.as_deref());
+        }
+    }
+
+    fn one(name: &str, text: &str, sets: &[(String, String)], palette: Option<&str>) {
+        let s = crate::sprite::format::parse_in(text, &|_: &str| Err("no files".to_string()), sets, palette).unwrap_or_else(|e| panic!("{}: {}", name, e));
         let clips: Vec<String> = s.clips.iter().map(|c| c.name.clone()).collect();
         let cx = Ctx::of(&s);
         let seen = review::look(&s, &cx, &clips).expect("renders");

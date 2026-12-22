@@ -16,20 +16,23 @@ struct Camera {
     up: V3,
     eye: V3,
     foot: (f64, f64),
+    /// Pixels to a unit of the model.
+    scale: f64,
 }
 
 impl Camera {
     fn new(m: &Model, yaw: f64) -> Camera {
         // yaw 0 looks at the front; 90 has the model face the screen's right.
         let q = Quat::about([1.0, 0.0, 0.0], m.pitch).then(Quat::about([0.0, 1.0, 0.0], yaw)).inv();
-        Camera { right: q.apply([1.0, 0.0, 0.0]), up: q.apply([0.0, 1.0, 0.0]), eye: q.apply([0.0, 0.0, 1.0]), foot: m.foot }
+        Camera { right: q.apply([1.0, 0.0, 0.0]), up: q.apply([0.0, 1.0, 0.0]), eye: q.apply([0.0, 0.0, 1.0]), foot: m.foot, scale: m.scale }
     }
-    /// A point's place on the picture, and how near the eye it is.
+    /// A point's place on the picture, and how near the eye it is, in pixels.
     fn see(&self, p: V3) -> (f64, f64, f64) {
+        let p = mul(p, self.scale);
         (self.foot.0 + dot(p, self.right), self.foot.1 - dot(p, self.up), dot(p, self.eye))
     }
     fn point(&self, x: f64, y: f64, near: f64) -> V3 {
-        add(add(mul(self.right, x - self.foot.0), mul(self.up, self.foot.1 - y)), mul(self.eye, near))
+        mul(add(add(mul(self.right, x - self.foot.0), mul(self.up, self.foot.1 - y)), mul(self.eye, near)), 1.0 / self.scale)
     }
 }
 
@@ -95,7 +98,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
             let (c, r) = s.shape.bound();
             let p = &pl[s.joint];
             let (x, y, near) = cam.see(p.put(c));
-            (x, y, near, r + 0.1, p.q.inv().apply(light), p.q.inv().apply(cam.eye))
+            (x, y, near, (r + 0.1) * m.scale, p.q.inv().apply(light), p.q.inv().apply(cam.eye))
         })
         .collect();
     let mut hits: Vec<Option<Hit>> = vec![None; w * h];
@@ -112,12 +115,12 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                 let p = &pl[s.joint];
                 let o = p.back(cam.point(px, py, near + r));
                 let mut t = 0.0;
-                while t < 2.0 * r {
+                while t * m.scale < 2.0 * r {
                     let q = sub(o, mul(ray, t));
                     let d = s.dist(q);
                     if d < 0.03 {
-                        if best.map_or(true, |b| near + r - t > b.1) {
-                            best = Some((k, near + r - t, q));
+                        if best.map_or(true, |b| near + r - t * m.scale > b.1) {
+                            best = Some((k, near + r - t * m.scale, q));
                         }
                         break;
                     }
@@ -184,7 +187,7 @@ fn smear(m: &Model, cam: &Camera, from: &Pose, to: &Pose, joints: &[usize], step
             let p = &pl[s.joint];
             let top = steps[s.smear].saturating_sub(1);
             let t = ((1.0 - age).sqrt() * (top + 1) as f64) as usize;
-            let len = 40;
+            let len = (40.0 * m.scale.max(1.0)).ceil() as usize;
             for i in 0..=len {
                 let r = i as f64 / len as f64;
                 if r < 0.45 + 0.55 * age.powf(0.7) {

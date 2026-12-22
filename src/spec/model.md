@@ -3,11 +3,11 @@
 X is to the character's left, Y up, Z the way it faces; pixels; 0,0,0 is the ground between the
 feet. Everything is written as it stands at rest, arms down; stances pose it.
 
-    model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] ... end    foot: where 0,0,0 is on the drawing
+    model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K] ... end    foot: where 0,0,0 is on the drawing
     joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]
         parents first; axis: what `aim` points (a held blade); steady: a foot that stays flat;
         mirror: NAME.L also makes NAME.R
-    solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [mirror]
+    solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
     cut SHAPE ...                       taken out of the solid above
     show VIEW [stance=NAME] [yaw=DEG]   a drawing; `main` is the main one; 0 front, 90 right, 180 back
 
@@ -18,7 +18,7 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
     cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]    a skirt, coat or cape
     blade X,Y,Z X,Y,Z [width=W] [curve=C] [edge=X,Y,Z]                guard to point
 
-- A detail under 1.5 px breaks up. Eyes: 2 px each. A head: 7 px wide or more.
+- A detail under 1.5 px breaks up. Eyes: 2 px each, set near the middle of the face: a turned view narrows the far one. A head: 7 px wide or more.
 - Big solids first (trunk, head, limbs), look, then clothes and gear.
 - A hood: a ball with a `cut` ball in front, and a dark ball inside for the shade.
 

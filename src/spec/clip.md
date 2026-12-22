@@ -12,7 +12,8 @@ For a model, a frame's pose is `stance NAME [yaw=DEG] [trail=JOINT,...]`; the ya
 the frame before; `trail` smears that hand's blade. Each frame starts from rest: write a held pose
 again.
 
-- Idle: two stances, 2 to 4 pictures, no picture held over 300 ms, `loop`.
+- Idle: two stances, 2 to 4 pictures, no picture held over 300 ms, `loop` (its last and first pictures, when
+  equal, are one hold).
 - Strike: wind-up held 90 to 160 ms, 1 or 2 fast frames of 35 ms with `trail`, contact with
   `hitstop=50` to `110`, a follow-through held 80 ms, a recovery with `tween=4` or more.
 - Four sides: write the clip once a side, with its `yaw=`.

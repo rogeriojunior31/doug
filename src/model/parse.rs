@@ -161,13 +161,13 @@ impl Model {
         if let Some(b) = l.bare.first() {
             return Err(format!("model: unexpected '{}'", b));
         }
-        l.known(&["foot", "pitch", "light"])?;
+        l.known(&["foot", "pitch", "light", "scale"])?;
         let foot = match l.kv.get("foot").map(|v| nums(v)).transpose()?.as_deref() {
             None => (w as f64 / 2.0, h as f64 - 2.0),
             Some([x, y]) => (*x, *y),
             Some(_) => return Err("model: foot is X,Y".to_string()),
         };
-        Ok(Model { foot, pitch: l.num("pitch", 0.0)?, light: unit(l.v3("light", [-0.55, 0.72, 0.5])?), ..Model::default() })
+        Ok(Model { foot, scale: l.size("scale", 1.0)?, pitch: l.num("pitch", 0.0)?, light: unit(l.v3("light", [-0.55, 0.72, 0.5])?), ..Model::default() })
     }
 
     pub fn joint(&self, name: &str) -> Result<usize, String> {
@@ -239,10 +239,10 @@ impl Model {
                 }
             }
             "solid" => {
-                // solid JOINT MATERIAL SHAPE ... [folds=N] [smear=RAMP] [mirror]
+                // solid JOINT MATERIAL SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
                 let [_, joint, mat, ..] = words else { return Err("solid JOINT MATERIAL SHAPE ...".to_string()) };
                 let j = self.joint(joint)?;
-                let shape = shape(&words[3..], &["folds", "smear"])?;
+                let shape = shape(&words[3..], &["folds", "smear", "when"])?;
                 let mat = self.mat(mat)?;
                 let smear = match l.kv.get("smear") {
                     Some(_) if !matches!(shape, Shape::Blade { .. }) => return Err("smear= goes with a blade".to_string()),
@@ -250,6 +250,15 @@ impl Model {
                     None => mat,
                 };
                 let s = Solid { joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, smear };
+                // when=VALUE:A,B keeps the solid (and its cuts) only while VALUE is A or B.
+                let keep = match l.kv.get("when").map(|w| w.split_once(':').ok_or("when is VALUE:A,B (a slot's value and those that keep it)")).transpose()? {
+                    Some((v, among)) => among.split(',').any(|a| a == v),
+                    None => true,
+                };
+                self.dropped = !keep;
+                if !keep {
+                    return Ok(());
+                }
                 self.last = 1 + mirror as usize;
                 if mirror {
                     let t = Solid { joint: self.joint(&twin(joint))?, shape: s.shape.mirrored(), ..s.clone() };
@@ -260,6 +269,9 @@ impl Model {
             "cut" => {
                 // cut SHAPE ...: out of the solid above (and its mirror twin).
                 let c = shape(&words[1..], &[])?;
+                if self.dropped {
+                    return Ok(());
+                }
                 let n = self.solids.len();
                 if self.last == 0 {
                     return Err("no solid above to cut".to_string());

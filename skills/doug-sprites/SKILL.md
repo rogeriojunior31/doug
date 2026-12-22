@@ -22,7 +22,7 @@ reference files beside it hold the recipes:
 - [reference/quality.md](reference/quality.md): artist quality: `doug lint` (lone pixels, jaggies, doubled corners, banding, pillow shading, ramps, boil), clean-up passes, angle sheets for held weapons. Read before steps 3 and 4.
 
 **The short loop**, for any character: `doug spec start` (the language on cards), write or change the
-file, `doug make FILE.char`, look at `out/NAME/look.png` and `fix.png`, fix the list it prints, again.
+file, `doug make FILE.char`, look at `out/NAME/look.png` and `fix.png`, fix the list it prints, again. Many versions of one character: `doug spec cast`.
 The steps below are the same work one command at a time.
 
 Commands below are bash (Git Bash on Windows). Set `DOUG_REPO` to the Doug checkout

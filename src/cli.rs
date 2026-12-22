@@ -6,6 +6,8 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
 
   doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
       everything at once: one picture of all views and frames, a GIF a clip, and what to fix
+      --variant NAME|all: one of the file's variants, or every one with a picture of the cast
+  doug mcp                 the same for agents, as a Model Context Protocol server (stdin, stdout)
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
   doug new golem|alchemist -o NEW.char      a whole character to change
   doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
@@ -20,22 +22,52 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | spec | new | export | import | diff | check | lint | watch (each alone prints its usage)
+Commands: doug sprite | make | mcp | spec | new | export | import | diff | check | lint | watch (each alone prints its usage)
 ";
 
-/// The colourway every file is read in (`--palette NAME`, taken out of the arguments by `run`).
-static PALETTE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+/// How a file is read: its slots' values, the colourway and the file's own variant.
+#[derive(Clone, Default)]
+struct Pick {
+    sets: Vec<(String, String)>,
+    palette: Option<String>,
+    variant: Option<String>,
+}
+
+/// `--palette NAME` and `--variant NAME`, taken out of the arguments by `run`.
+static PICK: std::sync::OnceLock<(Option<String>, Option<String>)> = std::sync::OnceLock::new();
+
+impl Pick {
+    /// What the command line asked for, with these slot values.
+    fn asked(sets: &[(String, String)]) -> Pick {
+        let (palette, variant) = PICK.get().cloned().unwrap_or_default();
+        Pick { sets: sets.to_vec(), palette, variant }
+    }
+
+    /// The variant's slots and colourway put in, those given by hand over them.
+    fn settled(&self, text: &str, load: &crate::sprite::format::Loader) -> Result<Pick, String> {
+        let Some(name) = &self.variant else { return Ok(self.clone()) };
+        let all = crate::sprite::template::variants(text, load)?;
+        let Some(v) = all.iter().find(|v| &v.name == name) else {
+            let has: Vec<&str> = all.iter().map(|v| v.name.as_str()).collect();
+            return Err(format!("no variant '{}' (this file has: {})", name, if has.is_empty() { "none".to_string() } else { has.join(", ") }));
+        };
+        let mut sets = v.sets.clone();
+        sets.extend(self.sets.iter().cloned());
+        Ok(Pick { sets, palette: self.palette.clone().or(v.palette.clone()), variant: None })
+    }
+}
 
 pub fn run() {
     let mut args: Vec<String> = std::env::args().collect();
-    let mut palette = None;
-    if let Some(i) = args.iter().position(|a| a == "--palette") {
-        if matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "make" | "lint" | "check" | "export" | "watch")) && i + 1 < args.len() {
-            palette = Some(args.remove(i + 1));
-            args.remove(i);
+    let mut take = |flag: &str| -> Option<String> {
+        let i = args.iter().position(|a| a == flag)?;
+        if !matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "make" | "lint" | "check" | "export" | "watch")) || i + 1 >= args.len() {
+            return None;
         }
-    }
-    let _ = PALETTE.set(palette);
+        args.remove(i);
+        Some(args.remove(i))
+    };
+    let _ = PICK.set((take("--palette"), take("--variant")));
     let r = match args.get(1).map(|s| s.as_str()) {
         None | Some("help") | Some("--help") | Some("-h") => {
             print!("{}", USAGE);
@@ -43,6 +75,7 @@ pub fn run() {
         }
         Some("sprite") => cmd_sprite(&args[2..]),
         Some("make") => cmd_make(&args[2..]),
+        Some("mcp") => cmd_mcp(&args[2..]),
         Some("spec") => {
             let topic = args.get(2).map_or("start", |t| t.as_str());
             crate::spec::card(topic).map(|c| print!("{}", c)).ok_or_else(|| format!("no topic '{}' (has: {})", topic, crate::spec::topics()))
@@ -417,9 +450,27 @@ fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String
 
 /// Reads and parses a `.char` file, a template's slots filled from `sets`.
 fn read_sprite_with(file: &str, sets: &[(String, String)]) -> Result<crate::sprite::Sprite, String> {
+    read_pick(file, &Pick::asked(sets))
+}
+
+fn read_pick(file: &str, pick: &Pick) -> Result<crate::sprite::Sprite, String> {
     let (text, load) = file_and_loader(file)?;
-    let palette = PALETTE.get().and_then(|p| p.as_deref());
-    crate::sprite::format::parse_in(&text, &load, sets, palette).map_err(|e| format!("{}: {}", file, e))
+    parse_pick(&text, &load, pick).map_err(|e| format!("{}: {}", file, e))
+}
+
+fn parse_pick(text: &str, load: &crate::sprite::format::Loader, pick: &Pick) -> Result<crate::sprite::Sprite, String> {
+    let p = pick.settled(text, load)?;
+    crate::sprite::format::parse_in(text, load, &p.sets, p.palette.as_deref())
+}
+
+/// The names of a file's variants; an error when it has none.
+fn variant_names(file: &str) -> Result<Vec<String>, String> {
+    let (text, load) = file_and_loader(file)?;
+    let all = crate::sprite::template::variants(&text, &load).map_err(|e| format!("{}: {}", file, e))?;
+    if all.is_empty() {
+        return Err(format!("{}: --variant all: this file has no variant lines (see: doug spec cast)", file));
+    }
+    Ok(all.into_iter().map(|v| v.name).collect())
 }
 
 /// `SLOT=VALUE`, from `--set`.
@@ -428,39 +479,129 @@ fn slot_value(v: &str) -> Result<(String, String), String> {
 }
 
 /// A parse error with the line it is about and the card to read.
-fn explain(file: &str, e: String) -> String {
-    let Ok(text) = std::fs::read_to_string(file) else { return e };
-    // An expanded template's line numbers are not the file's.
-    if crate::sprite::template::uses_templates(&text) {
-        return e;
-    }
+fn explain(text: &str, load: &crate::sprite::format::Loader, pick: &Pick, e: String) -> String {
+    // A template's line numbers are those of the file it makes.
+    let made = if crate::sprite::template::uses_templates(text) {
+        match pick.settled(text, load).and_then(|p| crate::sprite::template::expand(text, load, &p.sets)) {
+            Ok(t) => t,
+            Err(_) => return e,
+        }
+    } else {
+        text.to_string()
+    };
     let n: Option<usize> = e.split("line ").nth(1).and_then(|t| t.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse().ok());
-    let Some((n, line)) = n.and_then(|n| text.lines().nth(n.wrapping_sub(1)).map(|l| (n, l.trim()))) else { return e };
+    let Some((n, line)) = n.and_then(|n| made.lines().nth(n.wrapping_sub(1)).map(|l| (n, l.trim()))) else { return e };
     let card = line.split_whitespace().next().and_then(crate::spec::about);
     format!("{}\n  {} | {}{}", e, n, line, card.map_or(String::new(), |c| format!("\n  see: doug spec {}", c)))
 }
 
-/// `doug make FILE.char [-o DIR] [--clips A,B] [--scale N] [--set SLOT=VALUE] [--json]`: writes
-/// `look.png` (every view and every clip's pictures), a GIF a clip, `fix.png` (the pixels found,
-/// marked) and `report.json`, and prints what to fix, worst first. Fails when a check fails.
+/// Reads a character for `make`: a mistake is shown with its line and the card about it.
+fn read_explained(file: &str, pick: &Pick) -> Result<crate::sprite::Sprite, String> {
+    let (text, load) = file_and_loader(file)?;
+    parse_pick(&text, &load, pick).map_err(|e| format!("{}: {}", file, explain(&text, &load, pick, e)))
+}
+
+/// What to draw for `doug make`.
+#[derive(Clone, Default)]
+struct Job {
+    pick: Pick,
+    clips: Option<Vec<String>>,
+    scale: Option<usize>,
+}
+
+/// The folder of a character under `out`: its name, then a single variant's.
+fn folder(file: &str, job: &Job) -> std::path::PathBuf {
+    let dir = std::path::PathBuf::from(stem(file));
+    match job.pick.variant.as_deref() {
+        Some(v) if v != "all" => dir.join(v),
+        _ => dir,
+    }
+}
+
+/// `dir/name` as it is printed.
+fn shown(dir: &std::path::Path, name: &str) -> String {
+    dir.join(name).to_string_lossy().replace('\\', "/")
+}
+
+/// Draws a character and writes its folder: `look.png`, `fix.png`, a GIF a clip, `report.json`.
+fn make_into(file: &str, dir: &std::path::Path, job: &Job) -> Result<crate::make::Made, String> {
+    let s = read_explained(file, &job.pick)?;
+    let made = crate::make::make(&s, job.clips.as_deref(), true, job.scale)?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let save = |name: &str, bytes: &[u8]| std::fs::write(dir.join(name), bytes).map_err(|e| format!("{}: {}", shown(dir, name), e));
+    save("look.png", &crate::io::frame_png(&made.look, 1))?;
+    match &made.fix {
+        Some(f) => save("fix.png", &crate::io::frame_png(f, 1))?,
+        // One from an earlier run would mislead.
+        None => {
+            let _ = std::fs::remove_file(dir.join("fix.png"));
+        }
+    }
+    for c in &made.clips {
+        save(&c.file(), &c.gif)?;
+    }
+    save("report.json", format!("{}\n", made.json(&file.replace('\\', "/"), &|n| shown(dir, n))).as_bytes())?;
+    Ok(made)
+}
+
+/// Every one of `jobs` made into its own folder of `dir`, a few at a time, and `cast.png`.
+fn make_cast(file: &str, dir: &std::path::Path, jobs: &[(String, Job)]) -> Result<Vec<(String, crate::make::Made)>, String> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(Vec::new());
+    let hands = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 6).min(jobs.len());
+    std::thread::scope(|t| {
+        for _ in 0..hands {
+            t.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((name, job)) = jobs.get(i) else { break };
+                let r = make_into(file, &dir.join(name), job).map_err(|e| format!("{}: {}", name, e));
+                if let Ok(mut d) = done.lock() {
+                    d.push((i, r));
+                }
+            });
+        }
+    });
+    let mut all = done.into_inner().map_err(|_| "a drawing stopped".to_string())?;
+    all.sort_by_key(|d| d.0);
+    let all = all.into_iter().map(|(i, r)| r.map(|m| (jobs[i].0.clone(), m))).collect::<Result<Vec<_>, _>>()?;
+    std::fs::write(dir.join("cast.png"), crate::io::frame_png(&crate::make::cast(&all), 1)).map_err(|e| format!("{}: {}", shown(dir, "cast.png"), e))?;
+    Ok(all)
+}
+
+/// A line a variant: its result and what was found.
+fn cast_text(dir: &std::path::Path, all: &[(String, crate::make::Made)]) -> String {
+    let wide = all.iter().map(|a| a.0.chars().count()).max().unwrap_or(0);
+    let mut out = format!("{} made\n  look at  {}\n", all.len(), shown(dir, "cast.png"));
+    for (n, m) in all {
+        let found: Vec<String> = m.todo.iter().map(|t| format!("{}{}", if t.grade == crate::sprite::lint::Grade::Fail { "FAIL " } else { "" }, t.rule)).collect();
+        out.push_str(&format!("  {:<wide$}  {:<4}  {}{}\n", n, m.worst.word(), shown(dir, n), if found.is_empty() { String::new() } else { format!("  ({})", found.join(", ")) }));
+    }
+    out
+}
+
+/// `doug make FILE.char [-o DIR] [--clips A,B] [--scale N] [--set SLOT=VALUE] [--palette NAME]
+/// [--variant NAME|all] [--each SLOT=A,B ...] [--json]`: draws, checks and writes everything at once
+/// (`make::make`). `--variant all` and `--each` make a cast, a folder each. Fails when a check fails.
 fn cmd_make(args: &[String]) -> Result<(), String> {
-    use crate::board::{board, Cell, Strip};
-    use crate::review;
-    use crate::sprite::lint::{Ctx, Grade};
+    use crate::sprite::lint::Grade;
     let (mut file, mut out, mut json) = (String::new(), String::new(), false);
-    let mut only: Option<Vec<String>> = None;
-    let mut scale: Option<usize> = None;
-    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut job = Job::default();
+    let mut each: Vec<(String, Vec<String>)> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
         let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
         match a {
             "-o" | "--out" => { out = val(i)?; i += 1; }
-            "--clips" => { only = Some(val(i)?.split(',').map(|c| c.to_string()).collect()); i += 1; }
-            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--clips" => { job.clips = Some(val(i)?.split(',').map(|c| c.to_string()).collect()); i += 1; }
+            "--set" => { job.pick.sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--each" => {
+                let (k, v) = slot_value(&val(i)?).map_err(|_| "--each is SLOT=A,B,... (or palette=A,B)")?;
+                each.push((k, v.split(',').map(|x| x.to_string()).collect()));
+                i += 1;
+            }
             "--scale" => {
-                scale = Some(val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--scale needs a whole number, at least 1")?);
+                job.scale = Some(val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--scale needs a whole number, at least 1")?);
                 i += 1;
             }
             "--json" => json = true,
@@ -470,110 +611,167 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() {
-        return Err("usage: doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--json]".to_string());
+        return Err("usage: doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--variant NAME|all] [--each SLOT=A,B,... ...] [--json]".to_string());
     }
-    let s = read_sprite_with(&file, &sets).map_err(|e| explain(&file, e))?;
-    let clips = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
-    let cx = Ctx::of(&s);
-    let seen = review::look(&s, &cx, &clips)?;
-    let todo = review::todos(&s, &cx, &seen, &clips)?;
-    let dir = if out.is_empty() { std::path::Path::new("out").join(stem(&file)) } else { std::path::PathBuf::from(&out) };
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
-    let path = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
-    let save = |name: &str, bytes: &[u8]| std::fs::write(dir.join(name), bytes).map_err(|e| format!("{}: {}", path(name), e));
-
-    // The board: the drawings, then each clip's pictures (one held is shown once).
-    let mut strips = vec![Strip { title: "VIEWS".to_string(), cells: Vec::new(), still: false }];
-    for l in seen.iter().filter(|l| l.clip.is_none() && !l.label.ends_with("(odd)")) {
-        if let Some(f) = &l.frame {
-            strips[0].cells.push(Cell { label: l.label.trim_start_matches("drawing ").to_string(), frame: f, marks: Vec::new() });
-        }
+    job.pick = Pick::asked(&job.pick.sets);
+    let dir = if out.is_empty() { std::path::Path::new("out").join(folder(&file, &job)) } else { std::path::PathBuf::from(&out) };
+    if job.pick.variant.as_deref() != Some("all") && each.is_empty() {
+        let made = make_into(&file, &dir, &job)?;
+        let at = |n: &str| shown(&dir, n);
+        print!("{}", if json { format!("{}\n", made.json(&file.replace('\\', "/"), &at)) } else { made.text(Some(&at)) });
+        return if made.worst == Grade::Fail { Err(String::new()) } else { Ok(()) };
     }
-    let mut about = Vec::new();
-    for n in &clips {
-        let frames = crate::sprite::anim::render_clip(&s, n)?;
-        let of: Vec<(usize, &crate::sprite::Frame)> = seen.iter().filter_map(|l| match (&l.clip, &l.frame) {
-            (Some((c, Some(k))), Some(f)) if c == n => Some((*k, f)),
-            _ => None,
-        }).collect();
-        let mut cells: Vec<Cell> = Vec::new();
-        for (k, f) in of {
-            if cells.last().map_or(true, |c| c.frame != f) {
-                cells.push(Cell { label: k.to_string(), frame: f, marks: Vec::new() });
-            }
-        }
-        // A long clip shows an even choice of its pictures.
-        let (all, most) = (cells.len(), 24);
-        if all > most {
-            let keep: Vec<usize> = (0..most).map(|i| i * (all - 1) / (most - 1)).collect();
-            let mut k = 0;
-            cells.retain(|_| { k += 1; keep.contains(&(k - 1)) });
-        }
-        strips.push(Strip { title: n.clone(), cells, still: true });
-        let (w, h) = frames.first().map_or((1, 1), |f| (f.1.w, f.1.h));
-        let gif = format!("{}.gif", n.replace(['/', '\\', ':'], "_"));
-        save(&gif, &crate::io::gif(&frames, scale.unwrap_or((320 / w.max(h)).clamp(1, 10))))?;
-        let ms: f64 = frames.iter().map(|f| f.0).sum();
-        about.push((n.clone(), frames.len(), ms, path(&gif)));
-    }
-    save("look.png", &crate::io::frame_png(&board(&strips, 1560, 1560, 8), 1))?;
-
-    // The pixels found, one picture a rule.
-    let marked: Vec<Cell> = todo.iter().filter_map(|t| {
-        let (i, cells) = t.worst.as_ref()?;
-        let l = &seen[*i];
-        (!cells.is_empty()).then_some(())?;
-        let label = format!("{} {}", t.rule, l.label.trim_start_matches("drawing ").trim_start_matches("clip ").replace("frame ", ""));
-        Some(Cell { label, frame: l.frame.as_ref()?, marks: cells.clone() })
-    }).take(6).collect();
-    let fix = !marked.is_empty();
-    if fix {
-        save("fix.png", &crate::io::frame_png(&board(&[Strip { title: "TO FIX".to_string(), cells: marked, still: false }], 1560, 1560, 12), 1))?;
-    } else {
-        // One from an earlier run would mislead.
-        let _ = std::fs::remove_file(dir.join("fix.png"));
-    }
-
-    let worst = todo.iter().map(|t| t.grade).max().unwrap_or(Grade::Ok);
-    let model = s.model.is_some();
-    let list = |v: &[String]| format!("[{}]", v.iter().map(|p| json_str(p)).collect::<Vec<_>>().join(","));
-    let items: Vec<String> = todo.iter().map(|t| {
-        format!("{{\"rule\":{},\"grade\":{},\"what\":{},\"where\":{},\"in\":{},\"found\":{},\"fix\":{}}}", json_str(t.rule), json_str(t.grade.word()), json_str(t.what()), list(&t.places), list(&t.parts), list(&t.notes), json_str(t.fix(model)))
-    }).collect();
-    let cl: Vec<String> = about.iter().map(|(n, k, ms, p)| format!("{{\"name\":{},\"frames\":{},\"ms\":{:.0},\"gif\":{}}}", json_str(n), k, ms, json_str(p))).collect();
-    let report = format!(
-        "{{\"file\":{},\"sprite\":{},\"size\":[{},{}],\"result\":{},\"look\":{},\"fix\":{},\"clips\":[{}],\"todo\":[{}]}}\n",
-        json_str(&file.replace('\\', "/")), json_str(&s.name), s.w, s.h, json_str(worst.word()), json_str(&path("look.png")),
-        if fix { json_str(&path("fix.png")) } else { "null".to_string() }, cl.join(","), items.join(",")
-    );
-    save("report.json", report.as_bytes())?;
+    let jobs = cast_jobs(&file, &job, &each)?;
+    let all = make_cast(&file, &dir, &jobs)?;
     if json {
-        print!("{}", report);
+        let each: Vec<String> = all.iter().map(|(n, m)| format!("{{\"variant\":{},\"report\":{}}}", json_str(n), m.json(&file.replace('\\', "/"), &|f| shown(&dir.join(n), f)))).collect();
+        println!("{{\"cast\":{},\"variants\":[{}]}}", json_str(&shown(&dir, "cast.png")), each.join(","));
     } else {
-        println!("{} {}x{}: {}", s.name, s.w, s.h, worst.word());
-        println!("  look at  {}", path("look.png"));
-        if !about.is_empty() {
-            let each: Vec<String> = about.iter().map(|(n, k, ms, _)| format!("{} ({} frames, {:.0} ms)", n, k, ms)).collect();
-            println!("  a GIF each: {}", each.join(", "));
+        print!("{}", cast_text(&dir, &all));
+    }
+    if all.iter().any(|a| a.1.worst == Grade::Fail) { Err(String::new()) } else { Ok(()) }
+}
+
+/// The jobs of a cast: each of the file's variants (`--variant all`), and every mix of `each`.
+fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Vec<(String, Job)>, String> {
+    let mut jobs: Vec<(String, Job)> = if job.pick.variant.as_deref() == Some("all") {
+        // The character as the file gives it, then its variants.
+        std::iter::once(None).chain(variant_names(file)?.into_iter().map(Some)).map(|v| {
+            let mut j = job.clone();
+            j.pick.variant = v.clone();
+            (v.unwrap_or_else(|| "plain".to_string()), j)
+        }).collect()
+    } else {
+        vec![(String::new(), job.clone())]
+    };
+    for (slot, values) in each {
+        jobs = jobs.into_iter().flat_map(|(name, j)| {
+            values.iter().map(move |v| {
+                let mut j = j.clone();
+                if slot == "palette" { j.pick.palette = Some(v.clone()) } else { j.pick.sets.push((slot.clone(), v.clone())) }
+                let word: String = v.chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
+                (if name.is_empty() { word } else { format!("{}-{}", name, word) }, j)
+            }).collect::<Vec<_>>()
+        }).collect();
+    }
+    if jobs.len() > 64 {
+        return Err(format!("make: {} mixes; 64 at most in one run", jobs.len()));
+    }
+    let mut names: Vec<&String> = jobs.iter().map(|j| &j.0).collect();
+    names.sort();
+    if names.windows(2).any(|w| w[0] == w[1]) {
+        return Err("make: two of the mixes have one name (a value is given twice)".to_string());
+    }
+    Ok(jobs)
+}
+
+/// `doug mcp`: serves the tools of `mcp.rs` on stdin and stdout until stdin ends.
+fn cmd_mcp(args: &[String]) -> Result<(), String> {
+    use std::io::{BufRead, Write};
+    if !args.is_empty() {
+        return Err("usage: doug mcp (an agent's program starts it: claude mcp add doug -- doug mcp)".to_string());
+    }
+    let mut server = crate::mcp::Server::new(&mcp_tool);
+    let mut input = std::io::stdin().lock();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match input.read_until(b'\n', &mut line) {
+            Ok(0) | Err(_) => return Ok(()),
+            Ok(_) => {}
         }
-        if fix {
-            println!("  marked   {}", path("fix.png"));
+        let text = String::from_utf8_lossy(&line);
+        if text.trim().is_empty() {
+            continue;
         }
-        for (i, t) in todo.iter().enumerate() {
-            println!("{}. {} {}: {}{}", i + 1, t.grade.word(), t.rule, t.what(), if t.parts.is_empty() { String::new() } else { format!(" (in {})", t.parts.join(", ")) });
-            if !t.places.is_empty() {
-                println!("   where: {}", t.places.join("; "));
+        if let Some(reply) = server.answer(text.trim()) {
+            let mut out = std::io::stdout().lock();
+            // The client is gone when this fails.
+            if writeln!(out, "{}", reply).and_then(|_| out.flush()).is_err() {
+                return Ok(());
             }
-            for n in t.notes.iter().take(3) {
-                println!("   found: {}", n);
-            }
-            println!("   fix: {}", t.fix(model));
-        }
-        if worst != Grade::Fail {
-            println!("nothing fails{}", if todo.is_empty() { "" } else { "; warnings are worth a look, not always a change" });
         }
     }
-    if worst == Grade::Fail { Err(String::new()) } else { Ok(()) }
+}
+
+/// One tool's work: what `doug spec`, `new`, `make` and `export` do, answered with words and pictures.
+fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mcp::Content>, String> {
+    use crate::adapt::json::Json;
+    use crate::mcp::Content::{Png, Text};
+    let word = |k: &str| args.get(k).and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(|v| v.to_string());
+    let need = |k: &str| word(k).ok_or_else(|| format!("{}: '{}' is required", name, k));
+    let list = |k: &str| args.get(k).and_then(|v| v.as_arr()).map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect::<Vec<_>>()).filter(|v| !v.is_empty());
+    let pick = || Pick {
+        sets: args.get("set").and_then(|v| v.as_obj()).map_or(Vec::new(), |o| {
+            o.iter().map(|(k, v)| (k.clone(), match v {
+                Json::Str(s) => s.clone(),
+                v => crate::adapt::json::write(v),
+            })).collect()
+        }),
+        palette: word("palette"),
+        variant: word("variant"),
+    };
+    let char_file = |f: String| if f.ends_with(".char") { Ok(f) } else { Err(format!("'{}' is not a .char file", f)) };
+    match name {
+        "doug_spec" => {
+            let t = word("topic").unwrap_or_else(|| "start".to_string());
+            crate::spec::card(&t).map(|c| vec![Text(c)]).ok_or_else(|| format!("no topic '{}' (has: {})", t, crate::spec::topics()))
+        }
+        "doug_new" => {
+            let (starter, file) = (need("starter")?, char_file(need("file")?)?);
+            if !crate::spec::STARTERS.iter().any(|s| s.0 == starter) {
+                return Err(format!("no starter '{}' (golem, alchemist)", starter));
+            }
+            cmd_new(&[starter, "-o".to_string(), file.clone()])?;
+            let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
+            Ok(vec![Text(format!("{} written:\n\n{}", file, text))])
+        }
+        "doug_make" => {
+            let job = Job { pick: pick(), clips: list("clips"), scale: None };
+            let text = args.get("text").and_then(|v| v.as_str());
+            let made = match (word("file"), text) {
+                (None, None) => return Err("doug_make: give 'file' or 'text'".to_string()),
+                (None, Some(t)) => {
+                    if job.pick.variant.as_deref() == Some("all") {
+                        return Err("doug_make: variant all needs a file".to_string());
+                    }
+                    let load = |f: &str| Err(format!("{}: a preview of text reads no other files; save it with 'file'", f));
+                    let s = parse_pick(t, &load, &job.pick).map_err(|e| explain(t, &load, &job.pick, e))?;
+                    let m = crate::make::make(&s, job.clips.as_deref(), false, None)?;
+                    (m.text(None), m)
+                }
+                (Some(f), t) => {
+                    let f = char_file(f)?;
+                    if let Some(t) = t {
+                        std::fs::write(&f, t).map_err(|e| format!("{}: {}", f, e))?;
+                    }
+                    let dir = std::path::Path::new(&f).parent().unwrap_or(std::path::Path::new("")).join("out").join(folder(&f, &job));
+                    if job.pick.variant.as_deref() == Some("all") {
+                        let all = make_cast(&f, &dir, &cast_jobs(&f, &job, &[])?)?;
+                        return Ok(vec![Text(cast_text(&dir, &all)), Png(crate::io::frame_png(&crate::make::cast(&all), 1))]);
+                    }
+                    let m = make_into(&f, &dir, &job)?;
+                    (m.text(Some(&|n| shown(&dir, n))), m)
+                }
+            };
+            let mut out = vec![Text(made.0), Png(crate::io::frame_png(&made.1.look, 1))];
+            if let Some(f) = &made.1.fix {
+                out.push(Text("The pixels to fix, marked:".to_string()));
+                out.push(Png(crate::io::frame_png(f, 1)));
+            }
+            Ok(out)
+        }
+        "doug_export" => {
+            let (file, out) = (char_file(need("file")?)?, need("out")?);
+            if !out.ends_with(".json") {
+                return Err(format!("doug_export: out is a .json file, got '{}'", out));
+            }
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), ..Export::default() };
+            let wrote = export_all(&file, &out, &pick(), &opts)?;
+            Ok(vec![Text(format!("written: {} (each with its .png beside it)", wrote.join(", ")))])
+        }
+        _ => Err(format!("no tool '{}'", name)),
+    }
 }
 
 /// `doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char`: writes a plain character file from
@@ -699,22 +897,47 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
         return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2]".to_string());
     }
-    // `--palette all`: one export per colourway, OUT.NAME.json beside OUT.json.
-    if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
-        let (text, load) = file_and_loader(&file)?;
-        let plain = crate::sprite::format::parse_with(&text, &load, &sets).map_err(|e| format!("{}: {}", file, e))?;
+    let opts = Export { format, only, fit_top, normals, split, up2 };
+    export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
+}
+
+#[derive(Clone, Default)]
+struct Export {
+    format: String,
+    only: Option<Vec<String>>,
+    fit_top: Option<i32>,
+    normals: bool,
+    split: bool,
+    up2: bool,
+}
+
+/// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
+/// the files written.
+fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<String>, String> {
+    let (text, load) = file_and_loader(file)?;
+    let mut picks: Vec<(Option<String>, Pick)> = Vec::new();
+    if pick.variant.as_deref() == Some("all") {
+        picks.extend(variant_names(file)?.into_iter().map(|n| (Some(n.clone()), Pick { variant: Some(n), ..pick.clone() })));
+    } else if pick.palette.as_deref() == Some("all") {
+        let plain = parse_pick(&text, &load, &Pick { palette: None, ..pick.clone() }).map_err(|e| format!("{}: {}", file, e))?;
         if plain.palettes.is_empty() {
             return Err(format!("{}: --palette all: this file has no palette lines", file));
         }
-        let stem = out.strip_suffix(".json").unwrap_or(&out).to_string();
-        for (name, _) in &plain.palettes {
-            let s = crate::sprite::format::parse_in(&text, &load, &sets, Some(name)).map_err(|e| format!("{}: {}", file, e))?;
-            export_one(&s, &file, &format!("{}.{}.json", stem, name), &format, only.clone(), fit_top, normals, split, up2)?;
-        }
-        return Ok(());
+        picks.extend(plain.palettes.iter().map(|(n, _)| (Some(n.clone()), Pick { palette: Some(n.clone()), ..pick.clone() })));
+    } else {
+        picks.push((None, pick.clone()));
     }
-    let s = read_sprite_with(&file, &sets)?;
-    export_one(&s, &file, &out, &format, only, fit_top, normals, split, up2)
+    let mut wrote = Vec::new();
+    for (name, p) in picks {
+        let s = parse_pick(&text, &load, &p).map_err(|e| format!("{}: {}", file, e))?;
+        let to = match name {
+            Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
+            None => out.to_string(),
+        };
+        export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2)?;
+        wrote.push(to);
+    }
+    Ok(wrote)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
@@ -960,28 +1183,30 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
     let mut js: Vec<String> = Vec::new();
     // --palette all: every colourway of each file is linted as its own sprite, so each row keeps
     // its colour budget and its ramps' rules.
-    let mut runs: Vec<(String, Option<String>)> = Vec::new();
+    let mut runs: Vec<(String, Pick)> = Vec::new();
     for file in &files {
-        if PALETTE.get().and_then(|p| p.as_deref()) == Some("all") {
-            let (text, load) = file_and_loader(file)?;
-            let plain = crate::sprite::format::parse_with(&text, &load, &[]).map_err(|e| format!("{}: {}", file, e))?;
-            runs.push((file.clone(), None));
-            for (name, _) in &plain.palettes {
-                runs.push((file.clone(), Some(name.clone())));
+        let asked = Pick::asked(&[]);
+        if asked.variant.as_deref() == Some("all") {
+            runs.push((file.clone(), Pick { variant: None, ..asked.clone() }));
+            runs.extend(variant_names(file)?.into_iter().map(|n| (file.clone(), Pick { variant: Some(n), ..asked.clone() })));
+        } else if asked.palette.as_deref() == Some("all") {
+            let plain = Pick { palette: None, ..asked };
+            runs.push((file.clone(), plain.clone()));
+            for (name, _) in read_pick(file, &plain)?.palettes {
+                runs.push((file.clone(), Pick { palette: Some(name), ..plain.clone() }));
             }
         } else {
-            runs.push((file.clone(), PALETTE.get().cloned().flatten()));
+            runs.push((file.clone(), asked));
         }
     }
-    for (path, pal) in &runs {
-        let s = {
-            let (text, load) = file_and_loader(path)?;
-            crate::sprite::format::parse_in(&text, &load, &[], pal.as_deref()).map_err(|e| format!("{}: {}", path, e))?
-        };
-        let shown = match pal {
-            Some(p) => format!("{} [palette {}]", path, p),
-            None => path.clone(),
-        };
+    for (path, pick) in &runs {
+        let s = read_pick(path, pick)?;
+        let mut shown = path.clone();
+        for (kind, name) in [("variant", &pick.variant), ("palette", &pick.palette)] {
+            if let Some(n) = name {
+                shown = format!("{} [{} {}]", shown, kind, n);
+            }
+        }
         let file = &shown;
         let mut cx = lint::Ctx::of(&s);
         cx.ground = ground;
@@ -1268,7 +1493,7 @@ fn watch_render_once(opts: &WatchOpts) -> Result<(String, Vec<std::path::PathBuf
         loaded.borrow_mut().push(p.clone());
         std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e))
     };
-    let s = crate::sprite::format::parse_with(&text, &load, &opts.sets).map_err(|e| format!("{}: {}", opts.file, e))?;
+    let s = parse_pick(&text, &load, &Pick::asked(&opts.sets)).map_err(|e| format!("{}: {}", opts.file, e))?;
     let summary = if let Some(name) = &opts.clip {
         let frames = crate::sprite::anim::render_clip_with(&s, name, opts.bones)?;
         let bytes = crate::io::gif(&frames, opts.scale);

@@ -36,6 +36,9 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 6. **Clips** of stances: an anticipation held, one or two fast in-betweens, the contact with
    `hitstop=`, a held follow-through, a slower recovery.
 
+7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
+   file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.
+
 ## What goes wrong
 
 - **A pale, noisy surface**: too many ramp steps on a small part. Use 4 steps and `spread=` near 0.35.

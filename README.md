@@ -235,6 +235,8 @@ mkdir -p out/try && cd out/try
 # and a list of what to fix. The language is on cards: doug spec start
 doug new golem -o rocky.char
 doug make rocky.char                        # look at out/rocky/look.png, edit, make again
+doug make rocky.char --variant all          # every version of it side by side: out/rocky/cast.png
+claude mcp add doug -- doug mcp             # or: an agent draws and sees the picture in the chat
 
 # Or a small drawing made of pixels, one command at a time
 cp ../../skills/doug-sprites/starter/goblin.char imp.char     # a small character to start from

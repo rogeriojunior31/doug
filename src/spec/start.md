@@ -38,4 +38,5 @@ end
 
 Topics: `model` (shapes and joints), `stance` (poses), `clip`, `frame` (one frame's operations),
 `item` (effects), `colour`, `rows` (pixels by hand), `rig` (bones over rows), `style` (outline and
-passes), `fix` (what each fault means). `doug spec all` prints them all.
+passes), `cast` (many versions of one), `fix`
+(what each fault means). `doug spec all` prints them all.
