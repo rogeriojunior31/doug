@@ -14,7 +14,7 @@ group weapon chars=af cols=12-20   # the arm and the pitchfork, not the other ar
 
 clip NAME canvas=WxH at=X,Y [room=L,T,R,B] [floor] [loop]
 follow SEL to=GROUP|body lag=N [drag=D] [fill=F]   # before the first frame
-frame MS [tween=N] [ease=linear|in|out|in-out|hold]
+frame MS [tween=N] [ease=linear|in|out|in-out|hold] [event=NAME]   # event: what the game does then (hit, step)
   operation lines (move, cut, set, turn, shift, recolor, lamp, dissolve)
   item lines (under, back, over, fx + dots, line, pic, puff, ring, ...)
 end

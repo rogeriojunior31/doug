@@ -383,6 +383,10 @@ fn smear(m: &Model, cam: &Camera, from: &Pose, to: &Pose, joints: &[usize], step
         for (k, pl) in path.iter().enumerate() {
             let age = 1.0 - k as f64 / n as f64;
             let p = &pl[s.joint];
+            // A blade hidden with `size JOINT 0` leaves nothing behind it.
+            if p.size.iter().any(|k| *k <= 0.02) {
+                continue;
+            }
             let top = steps[s.smear].saturating_sub(1);
             let t = ((1.0 - age).sqrt() * (top + 1) as f64) as usize;
             for i in 0..=along {

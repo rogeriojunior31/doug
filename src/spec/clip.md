@@ -6,9 +6,9 @@
         its first yaw is the way itself. Place its items with `on=JOINT` or `on=ground`
         canvas: the frame's size (the sprite's if left out); at: the sprite's corner on it;
         room: space round rows for a part that moves out of the drawing
-    frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [from=previous]
+    frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [event=NAME,...] [from=previous]
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
-        MS each. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold
+        MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold
     frame anticipation|contact|squash|stretch|recovery|hold     named times, in place of MS
 
 For a model, a frame's pose is `stance NAME [yaw=DEG] [trail=JOINT,...]`; the yaw carries on from

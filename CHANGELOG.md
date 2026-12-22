@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (events)
+
+- `frame MS event=NAME[,NAME]`: what happens in the game while the frame shows (a hit, a step). It holds for the
+  frames its line makes, and `doug export --format aseprite` writes it on each (`"events"`).
+- A blade hidden with `size JOINT 0` (an arm that is gone) no longer leaves a trail, and a hand
+  that reaches past a hidden elbow no longer stops Doug.
+
 ### Added (the live page)
 
 - `doug live [DIR|FILE] [--port N] [--no-open]`: a page in the browser that shows the characters and

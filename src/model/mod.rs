@@ -411,6 +411,23 @@ mod tests {
     }
 
     #[test]
+    fn a_hidden_blade_leaves_no_smear() {
+        let head = HEAD.replace("stance rest", "joint arm hips 0,8,0 axis=0,1,0\nsolid arm a blade 0,8,0 0,18,0 width=2\nstance rest\nsize arm SIZE");
+        let differs = |size: &str| {
+            let s = read(&format!("{}stance hit from=rest\naim arm 0,.1,1\nend\nclip c\nframe 40\nstance rest yaw=90\nframe 40\nstance hit trail=arm\nend\n", head.replace("SIZE", size))).expect("parses");
+            let f = &s.clips[0].frames[1];
+            f.bare_view.as_ref().map_or(false, |b| s.views[b] != s.views[f.view.as_ref().expect("drawn")])
+        };
+        assert!(differs("1") && !differs("0"));
+    }
+
+    #[test]
+    fn a_limb_hidden_at_its_elbow_still_reaches() {
+        let head = HEAD.replace("stance rest", "joint up hips 0,8,0\njoint elbow up 4,8,0\njoint hand elbow 8,8,0\nsolid up a limb 0,8,0 4,8,0 r=1\nsolid hand a ball 8,8,0 r=1\nstance rest\nsize elbow 0\nreach hand 5,12,0");
+        read(&format!("{}show main stance=rest\nend\n", head)).expect("draws");
+    }
+
+    #[test]
     fn a_long_blade_s_smear_has_no_stripes() {
         let head = HEAD.replace("stance rest", "joint arm hips 0,8,0 axis=0,1,0\nsolid arm a blade 0,10,0 0,70,0 width=2\nstance rest").replace("foot=12,20", "foot=100,100");
         let head = head.replace("t 24x24", "t 200x120");

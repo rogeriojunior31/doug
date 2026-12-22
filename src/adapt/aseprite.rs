@@ -43,7 +43,7 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
                     }
                 }
             }
-            frames.push(Json::Obj(vec![
+            let mut cell = vec![
                 ("filename".into(), Json::Str(format!("{} {} {}", name, c.name, k))),
                 ("frame".into(), rect(ox, oy, cw, ch)),
                 ("rotated".into(), Json::Bool(false)),
@@ -51,7 +51,12 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
                 ("spriteSourceSize".into(), rect(0, 0, cw, ch)),
                 ("sourceSize".into(), size(cw, ch)),
                 ("duration".into(), Json::Num(ms.round())),
-            ]));
+            ];
+            // Not Aseprite's: what happens in the game during this frame. Readers skip what they do not know.
+            if let Some(e) = c.events.get(k).filter(|e| !e.is_empty()) {
+                cell.push(("events".into(), Json::Arr(e.iter().map(|n| Json::Str(n.clone())).collect())));
+            }
+            frames.push(Json::Obj(cell));
             n += 1;
         }
         let mut tag = vec![
@@ -94,8 +99,8 @@ mod tests {
     fn clips_are_rows_of_aligned_cells() {
         let r = Some([255, 0, 0]);
         // Clip a: a 2x1 canvas with the drawing at its origin; clip b: 3x1 with the drawing one right.
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })] };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })] };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]] };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![] };
         let (w, h, px, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         // The cell spans x -1..2: 3 wide; two columns, two rows.
         assert_eq!((w, h), (6, 2));
@@ -105,6 +110,10 @@ mod tests {
         let fr = v.get("frames").unwrap().as_arr().unwrap();
         assert_eq!(fr.len(), 3);
         assert_eq!(fr[1].get("duration").unwrap().as_f64(), Some(50.0));
+        // A frame's events come with it; a frame without any has no such key.
+        let ev: Vec<&str> = fr[1].get("events").unwrap().as_arr().unwrap().iter().filter_map(|e| e.as_str()).collect();
+        assert_eq!(ev, ["hit", "step"]);
+        assert!(fr[0].get("events").is_none() && fr[2].get("events").is_none());
         assert_eq!(fr[2].get("frame").unwrap().get("y").unwrap().as_f64(), Some(1.0));
         let tags = v.get("meta").unwrap().get("frameTags").unwrap().as_arr().unwrap();
         assert_eq!(tags[1].get("from").unwrap().as_f64(), Some(2.0));

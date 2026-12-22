@@ -1187,10 +1187,10 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            fx.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only });
+            fx.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new() });
             frames = bare;
         }
-        clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames });
+        clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect() });
     }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" && up2 {

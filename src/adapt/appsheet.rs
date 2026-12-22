@@ -132,6 +132,8 @@ pub struct Rendered {
     pub looped: bool,
     pub origin: (i32, i32),
     pub frames: Vec<(f64, Frame)>,
+    /// Each frame's events (`frame MS event=NAME`); empty when the clip has none.
+    pub events: Vec<Vec<String>>,
 }
 
 /// Brings loose ink down: pieces of ink (8-connected) not joined to the lowest one (the body on
@@ -505,6 +507,7 @@ mod tests {
             looped: c.looped,
             origin: c.origin,
             frames: crate::sprite::anim::render_clip(&s, &c.name).unwrap(),
+            events: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));
         let a = read(SHEET).unwrap();

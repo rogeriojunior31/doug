@@ -619,6 +619,13 @@ through the keys on a Catmull-Rom curve.
 **Hit-stop.** `hitstop=MS` on a frame holds it that much longer at contact; `shake=PX` (with
 `hitstop=`) jolts the whole picture by that many pixels during the hold.
 
+**Events.** `event=NAME` (or `event=NAME,NAME`) on a frame says what happens in the game while it
+shows: a blow that hurts, a foot that lands, an arrow that leaves. It draws nothing and holds for every
+frame the line makes (its in-betweens and its hit-stop). `doug export --format aseprite` writes it on
+each frame as `"events": ["hit"]`, so the game reads the frames that count from the art, and a clip
+redrawn with more frames needs no number changed in the code. Two blows in a row take two names
+(`hit1`, `hit2`).
+
 **Edits from the frame before.** `frame ... from=previous` starts from all the operations of the
 frame before and changes only the ones it writes (a `pose` of the same bone, a `reach` of the
 same bone, and so on): the way an animator makes a new frame by editing the last one, so the
@@ -915,7 +922,7 @@ app sheet is cut down to what Doug makes. What Doug does not make: the app's `ta
 `doug export FILE.char --format aseprite -o OUT.json [--clips ...] [--fit-top ROW]` writes `OUT.png`
 (every frame) and `OUT.json` in the shape Aseprite's sprite sheet export writes in array mode, which
 game engines and importers read: `frames` (each with `filename` `NAME CLIP I`, `frame` rectangle,
-`sourceSize` and `duration` in whole ms) and `meta` (`image`, `size`, `frameTags`, one per clip with
+`sourceSize`, `duration` in whole ms and, where a frame has them, `events`) and `meta` (`image`, `size`, `frameTags`, one per clip with
 its frame range, `"repeat": "1"` on a clip that does not loop; `layers`; one slice, `drawing`, the
 drawing's box within a cell). Each clip is one row of the PNG and every cell has one size, the box
 that holds every clip's canvas lined up on the drawing, so frames of different clips stay aligned

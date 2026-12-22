@@ -262,6 +262,8 @@ pub struct ClipFrame {
     pub hitstop: f64,
     /// The hit-stop frame's shake: the body moved this many pixels across.
     pub shake: i32,
+    /// What happens in the game during it (`event=hit`): names an export carries, nothing is drawn.
+    pub events: Vec<String>,
     /// Earlier frames drawn behind it as fading copies.
     pub afterimage: Option<Afterimage>,
     /// A drawn pose a sheet bone takes this frame by name (`pose BONE ... use=NAME`).
@@ -1966,6 +1968,15 @@ mod tests {
         // Tension 1 is linear whatever the neighbours; tension 0 bends toward them.
         assert!((spline(5.0, 0.0, 1.0, -4.0, 0.5, 1.0) - 0.5).abs() < 1e-12);
         assert!(spline(-5.0, 0.0, 1.0, 1.0, 0.5, 0.0) > 0.5);
+    }
+
+    #[test]
+    fn an_event_lasts_every_frame_its_line_makes() {
+        let s = crate::sprite::format::parse("sprite b 1x1\nregion a #ff0000\nrows\na\nend\nclip c\nframe 10\nframe 10 tween=2 event=hit,step\nframe 10 hitstop=5 event=hit\nframe 10\nend\n", &|_| Err("none".into())).unwrap();
+        let got: Vec<String> = s.clips[0].frames.iter().map(|f| f.events.join("+")).collect();
+        assert_eq!(got, ["", "hit+step", "hit+step", "hit", "hit", ""]);
+        let bad = crate::sprite::format::parse("sprite b 1x1\nregion a #ff0000\nrows\na\nend\nclip c\nframe 10 event=hit,\nend\n", &|_| Err("none".into()));
+        assert!(bad.err().unwrap().contains("event=NAME"));
     }
 
     #[test]

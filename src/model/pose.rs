@@ -103,7 +103,9 @@ fn reach(js: &[Joint], own: &mut [Own], end: usize, to: V3, bend: Option<V3>) {
     let (s, e, h) = (pl[top].at, pl[mid].at, pl[end].at);
     let (a, b) = (len(sub(e, s)), len(sub(h, e)));
     let line = sub(to, s);
-    let d = len(line).clamp((a - b).abs() + 1e-3, a + b - 1e-3);
+    // Of a part hidden with `size 0` no length is left: the bend is then of no matter, but no crash.
+    let least = (a - b).abs() + 1e-3;
+    let d = len(line).clamp(least, (a + b - 1e-3).max(least));
     let u = unit(line);
     // The bend's direction, square to the line to the point.
     let hint = bend.unwrap_or_else(|| {

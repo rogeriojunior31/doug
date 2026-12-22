@@ -965,7 +965,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if let Some(b) = bare.first() {
             return Err(format!("frame: unexpected '{}'", b));
         }
-        const KNOWN: [&str; 6] = ["tween", "ease", "tension", "hitstop", "shake", "from"];
+        const KNOWN: [&str; 7] = ["tween", "ease", "tension", "hitstop", "shake", "event", "from"];
         if let Some(k) = kv.keys().find(|k| !KNOWN.contains(k)) {
             return Err(format!("frame: unknown setting '{}' ({})", k, KNOWN.join(", ")));
         }
@@ -994,7 +994,11 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if kv.contains_key("shake") && hitstop == 0.0 {
             return Err("frame: shake= goes with hitstop=".to_string());
         }
-        let mut f = ClipFrame { ms, tween, ease, tension, kind, hitstop, shake, ..ClipFrame::default() };
+        let events: Vec<String> = kv.get("event").map_or(Vec::new(), |v| v.split(',').map(|e| e.to_string()).collect());
+        if events.iter().any(|e| e.is_empty() || !e.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+            return Err("frame: event=NAME[,NAME]: letters, digits, - and _".to_string());
+        }
+        let mut f = ClipFrame { ms, tween, ease, tension, kind, hitstop, shake, events, ..ClipFrame::default() };
         match kv.get("from").copied() {
             None => {}
             Some("previous") => {
