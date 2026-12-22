@@ -34,7 +34,7 @@ when a message is unclear. The cards are the language; do not guess a line that 
 |---|---|
 | A creature or a big heavy body | `doug new golem -o NAME.char` |
 | An animal on four legs | `doug new hound -o NAME.char` |
-| A person whose face and hair show | `doug new duelist -o NAME.char` |
+| A person whose face and hair show, or a hero for a game seen from above (`--variant above`) | `doug new duelist -o NAME.char` |
 | A hooded or masked person, with weapons | `doug new alchemist -o NAME.char` |
 | A prop or a piece of scenery | `doug new shrine -o NAME.char` |
 | An effect: fire, blast, smoke, magic | `doug new burst -o NAME.char` |

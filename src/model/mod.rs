@@ -261,6 +261,16 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
                 None => f.bare_view.clone(),
             };
         }
+        // A loop's shading is steadied, when each of its frames has a drawing of its own.
+        let names: Vec<&String> = c.frames.iter().filter_map(|f| f.view.as_ref()).collect();
+        if c.looped && loose && names.len() == c.frames.len() {
+            let mut of: Vec<(usize, &mut Vec<render::Cell>)> =
+                made.iter_mut().filter_map(|(v, g)| names.iter().position(|n| v.as_ref() == Some(*n)).map(|i| (i, g))).collect();
+            of.sort_by_key(|o| o.0);
+            let mut of: Vec<&mut Vec<render::Cell>> = of.into_iter().map(|o| o.1).collect();
+            let whose: Vec<&Vec<Option<usize>>> = names.iter().map(|n| &own.pics[*n].1).collect();
+            render::settle(&mut of, s.w, |i, j, mat| whose[i][j].map_or(true, |k| m.solids[k].mat != mat));
+        }
     }
     s.clips = clips;
     // A letter for each material and tone in use, then private chars.

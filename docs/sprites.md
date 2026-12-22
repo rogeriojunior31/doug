@@ -106,7 +106,7 @@ mistake in the file is shown with its line and the card to read.
 `all`. The whole files on the cards are drawn and checked by the unit tests.
 
 `doug new STARTER -o NEW.char` writes a whole file built into the program, named after the new file:
-`golem` (a creature, with variants), `duelist` (a person: a drawn face, hair, a loose cape), `hound` (an animal on four legs, walking), `shrine` (scenery, with
+`golem` (a creature, with variants), `duelist` (a person with a drawn face, hair and a loose cape, and a game's whole set from 4 sides: idle, walk, lunge, hurt, die; `--variant above` for a game seen from above), `hound` (an animal on four legs, walking), `shrine` (scenery, with
 a flame), `burst` (an effect: a blast that turns to smoke) or `alchemist` (a hooded person with two weapons).
 
 For a model, `make` names the solids each fault is on (`on:`, as the file writes them) and adds two
@@ -235,6 +235,10 @@ face of a joint is worn until a stance says `face NAME`.
 the frames' own times; a loop swings into itself. Its `axis` is the way it hangs (a braid:
 `axis=0,-1,-.25 loose=1`). Chain two for a whip. Stances and `show` draw it at rest. Stances may still
 `turn` it: the swing is added. `skills/doug-sprites/starter/duelist.char` has faces and loose hair.
+
+**What the drawing cleans up.** A straight blade (`curve` 0.3 or less) turns up to a few degrees to a
+slope whose steps are even; a silhouette that steps 1, 4, 1 gets a pixel so the steps change
+steadily; in a loop with `loose` joints, a pixel that alone changes and comes back is held still.
 
 Shapes:
 

@@ -1,6 +1,7 @@
 # The Saltmarsh Duelist: a bare face, an auburn braid and a half cape that swing on their own, and
-# a narrow sword. Joints and simple solids, a face drawn by hand, posed by stances.
-sprite duelist 88x68
+# a narrow sword. Joints and simple solids, faces drawn by hand, posed by stances. A game's whole
+# set, each clip drawn from 4 sides: idle, walk, lunge, hurt, die.
+sprite duelist 112x92
 ink #15101c
 pass rim side=right steps=1 ramps=coat,cape,hair
 pass outline mode=selective soften=0.0 tones=1
@@ -15,7 +16,11 @@ ramp linen gen=#c8b898 steps=4 hue=24 sat=0.4 spread=0.32
 ramp brass gen=#b08a3c steps=4 hue=24 sat=0.45 spread=0.42
 ramp steel gen=#8c98ac steps=5 hue=24 sat=0.3 spread=0.56
 
-model foot=40,64 pitch=8
+# Seen level, as in a side-on game, or from above: `doug make duelist.char --variant above`.
+slot pitch 8
+variant above pitch=35
+
+model foot=56,68 pitch=${pitch}
   joint hips 0,22,0
   joint chest hips 0,23,0
   joint head chest 0,37,0
@@ -70,18 +75,20 @@ model foot=40,64 pitch=8
   face shut head 0,41.8,3.4 front=......./ll...ll/......./...s.../..mm... quarter=...../ll.ll/...../...s./..mm. side=.../.ll/.../..h/..m l=hair:0 s=skin:1 h=skin:3 m=hair:1
   face shout head 0,41.4,3.4 front=ll...ll/ek...ke/......./...s.../..mmm../..ttt.. quarter=ll.ll/ke.ke/...../...s./..mm./..tt. side=.ll/.ke/.../..h/.mm/.tt l=hair:0 k=linen:3 e=coat:0 s=skin:1 h=skin:3 m=hair:0 t=cape:1
 
+  face pain head 0,41.8,3.4 front=ll...ll/.l...l./...s.../..mmm../..ttt.. quarter=ll.ll/.l.l./...s./..mm./..tt. side=.ll/.l./..h/.mm/.tt l=hair:0 s=skin:1 h=skin:3 m=hair:0 t=cape:1
+
   stance guard
-  move hips 0,-1.4,0
-  turn chest 6,-24,0
-  turn head -3,22,0
+  move hips 0,-1.8,0
+  turn chest 6,26,0
+  turn head -3,-24,0
   reach foot.L 4,3.4,-7
   reach foot.R -2.6,3.4,7
   reach hand.R -8,26,11 bend=-1,-.6,-.4
   aim hand.R .12,.22,.95
   reach hand.L 8.6,23,-3.6 bend=1,.2,-1
   stance breathe from=guard
-  move hips 0,-.8,0
-  turn chest 3,-24,0
+  move hips 0,-.7,0
+  turn chest 3,26,0
   reach hand.R -8,27,11 bend=-1,-.6,-.4
   stance blink from=guard
   face shut
@@ -96,14 +103,61 @@ model foot=40,64 pitch=8
   stance lunge from=guard
   face shout
   move hips 0,-6.5,9
-  turn chest 22,-58,0
-  turn head -16,54,0
+  turn chest 22,50,0
+  turn head -16,-46,0
+  turn cape -20,0,0
   turn skirt 16,0,0
   reach foot.R -3,3.4,17
   reach foot.L 5,3.4,-8
   reach hand.R -3,28,26 bend=-1,-.4,0
   aim hand.R 0,.03,1
   reach hand.L 9,28,-12 bend=1,.4,-.6
+
+  # struck: head and chest thrown back, the sword arm wide, a foot behind
+  stance struck from=guard
+  face pain
+  move hips 0,-3,-5
+  turn chest -22,-14,-8
+  turn head -16,10,6
+  reach foot.L 4.6,3.4,-10
+  reach foot.R -2.6,3.4,4
+  reach hand.R -15,31,5 bend=-1,-.4,-.6
+  aim hand.R -.55,.7,.45
+  reach hand.L 12,32,3 bend=1,-.4,-.6
+  # the fall: to the knees, over backward, on the ground
+  stance knees from=struck
+  move hips 0,-12,1
+  turn chest 16,8,0
+  turn head 22,0,6
+  reach foot.L 4.6,3,-11
+  reach foot.R -4.6,3,-11
+  reach hand.R -11,8,6 bend=-1,0,-.6
+  aim hand.R -.3,-.12,.94
+  reach hand.L 5,17,8 bend=1,-.3,0
+  stance topple from=knees
+  face shut
+  move hips 0,-15,4
+  turn hips -44,0,0
+  turn chest -10,4,0
+  turn head -14,0,0
+  reach foot.L 5.4,3,9
+  reach foot.R -4.6,3,6
+  reach hand.R -14,9,-6 bend=-1,.4,0
+  aim hand.R -.75,-.05,.65
+  reach hand.L 13,14,-6 bend=1,.4,0
+  stance down from=topple
+  move hips 0,-18.4,7
+  turn hips -86,0,0
+  turn chest -2,6,0
+  turn head 4,24,0
+  turn cape 6,0,0
+  reach foot.L 6,3,27
+  reach foot.R -4,2.6,21
+  turn foot.L -60,20,0
+  turn foot.R -60,-20,0
+  reach hand.R -16,2.4,-14 bend=-1,.2,0
+  aim hand.R -.8,.02,.6
+  reach hand.L 15,2.4,-18 bend=1,.2,0
 
   stance step1 from=guard
   move hips 0,-1.2,0
@@ -139,16 +193,18 @@ model foot=40,64 pitch=8
 end
 
 lint allow motion lunge because the thrust crosses the whole reach in one drawing by design
+lint allow motion die because the body drops to the ground
+lint allow motion hurt because the blow throws the body back in one drawing by design
 
-clip idle loop
-frame 300
-  stance guard yaw=45
-frame 260 tween=2 ease=in-out
-  stance breathe
-frame 240 tween=2 ease=in-out
-  stance guard
-frame 100
+clip idle loop dirs=4
+frame 90
+  stance guard yaw=0
+frame 70
   stance blink
+frame 200 tween=2 ease=in-out
+  stance breathe
+frame 130 tween=2 ease=in-out
+  stance guard
 end
 
 clip walk loop dirs=4
@@ -162,9 +218,9 @@ frame 100 tween=2
   stance pass2
 end
 
-clip lunge
+clip lunge dirs=4
 frame 80
-  stance guard yaw=80
+  stance guard yaw=0
 frame 60 tween=2 ease=out
   stance draw
 frame 110
@@ -179,4 +235,28 @@ frame 60 tween=4 ease=in-out
   stance guard
 frame 200
   stance guard
+end
+
+clip hurt dirs=4
+frame 50 hitstop=60
+  stance struck yaw=0
+frame 90
+  stance struck
+frame 60 tween=3 ease=in-out
+  stance guard
+end
+
+clip die dirs=4
+frame 60 hitstop=80
+  stance struck yaw=0
+frame 70 tween=3 ease=in
+  stance knees
+frame 160
+  stance knees
+frame 60 tween=2 ease=in
+  stance topple
+frame 45 tween=2 ease=in
+  stance down
+frame 300
+  stance down
 end

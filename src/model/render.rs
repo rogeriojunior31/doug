@@ -93,12 +93,13 @@ fn strand(s: &Solid, p: V3) -> f64 {
 
 /// The light a solid takes at a point of the rest pose.
 fn facing(s: &Solid, p: V3, light: V3) -> f64 {
-    if let Shape::Blade { a, b, curve, edge, .. } = &s.shape {
+    if let Shape::Blade { a, b, width, curve, edge } = &s.shape {
         // A blade has two flats: a bright one along its edge, a dark one along its back.
         let axis = unit(sub(*b, *a));
         let t = dot(sub(p, *a), axis) / len(sub(*b, *a));
         let bow = -curve * if t < 0.62 { t / 0.62 } else { (1.0 - t) / 0.38 };
-        return if dot(sub(p, *a), *edge) - bow > 0.2 { 0.95 } else { 0.4 };
+        // The bright one is never under a pixel wide, or a thin blade loses it from some sides.
+        return if dot(sub(p, *a), *edge) - bow > (0.45 * width - 1.05).min(0.2) { 0.95 } else { 0.4 };
     }
     let e = 0.25;
     let g = [0, 1, 2].map(|i| {
@@ -128,19 +129,74 @@ fn facing(s: &Solid, p: V3, light: V3) -> f64 {
     v
 }
 
+/// A straight blade's place, turned a little on the picture so its line steps evenly: 1 across for
+/// 1 up, 2 for 1, 3 for 1, as a hand draws it, never 3, 2, 3.
+fn even(p: &Place, s: &Solid, cam: &Camera) -> Place {
+    let Shape::Blade { a, b, curve, .. } = &s.shape else { return *p };
+    let ((x0, y0, _), (x1, y1, _)) = (cam.see(p.put(*a)), cam.see(p.put(*b)));
+    let (dx, dy) = (x1 - x0, y0 - y1);
+    if curve.abs() > 0.3 || dx.hypot(dy) < 5.0 {
+        return *p;
+    }
+    let (long, short) = (dx.abs().max(dy.abs()), dx.abs().min(dy.abs()));
+    let now = short.atan2(long);
+    let slopes = [0.0, 1.0 / 8.0, 1.0 / 6.0, 0.2, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0f64].map(|k| k.atan());
+    let to = slopes.into_iter().min_by(|p, q| (p - now).abs().total_cmp(&(q - now).abs())).unwrap_or(now);
+    // Counter-clockwise on the picture, whichever eighth of the circle the blade is in.
+    let way = if (dx.abs() >= dy.abs()) == (dx * dy >= 0.0) { 1.0 } else { -1.0 };
+    let q = Quat::about(cam.eye, ((to - now) * way).to_degrees());
+    let grip = p.put(*a);
+    Place { q: q.then(p.q), at: add(grip, q.apply(sub(p.at, grip))), ..*p }
+}
+
+/// Steadies a loop: a tone or material that one pixel alone takes for a frame or two, while those
+/// round it stay, goes back to what it was. `drawn` says a cell is a face's: an eye may blink.
+pub fn settle(made: &mut [&mut Vec<Cell>], w: usize, drawn: impl Fn(usize, usize, usize) -> bool) {
+    let n = made.len();
+    for span in 1..=2 {
+        if n < span + 2 {
+            return;
+        }
+        for i in 0..n {
+            for j in 0..made[i].len() {
+                let old = made[i][j];
+                let (Some(a), Some(c)) = (old, made[(i + 1) % n][j]) else { continue };
+                let held = (1..=span).all(|k| made[(i + k) % n][j] == Some(c));
+                if a == c || !held || made[(i + span + 1) % n][j] != old {
+                    continue;
+                }
+                if a.0 != c.0 && (drawn(i, j, a.0) || drawn((i + 1) % n, j, c.0)) {
+                    continue;
+                }
+                let (x, y) = ((j % w) as i32, (j / w) as i32);
+                let moved = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (x + dx, y + dy))).filter(|&(x, y)| {
+                    let k = (y * w as i32 + x) as usize;
+                    x >= 0 && y >= 0 && x < w as i32 && k < made[i].len() && made[i][k] != made[(i + 1) % n][k]
+                });
+                if moved.count() <= 2 {
+                    for k in 1..=span {
+                        made[(i + k) % n][j] = old;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The model in a pose, seen at `yaw`, and the solid each pixel met. `trail`: the blades of these joints smear from where they
 /// stood in an earlier pose.
 pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Vec<Option<usize>>) {
     let cam = Camera::new(m, yaw);
     let pl = pose.places(&m.joints);
+    let ps: Vec<Place> = m.solids.iter().map(|s| even(&pl[s.joint], s, &cam)).collect();
     let light = add(add(mul(cam.right, m.light[0]), mul(cam.up, m.light[1])), mul(cam.eye, m.light[2]));
     // Each solid's ball on the picture, its light and its ray direction in the rest pose.
     let seen: Vec<(f64, f64, f64, f64, V3, V3)> = m
         .solids
         .iter()
-        .map(|s| {
+        .zip(&ps)
+        .map(|(s, p)| {
             let (c, r) = s.shape.bound();
-            let p = &pl[s.joint];
             let (x, y, near) = cam.see(p.put(c));
             let big = p.size[0].max(p.size[1]).max(p.size[2]);
             (x, y, near, (r * big + 0.1) * m.scale, p.q.inv().apply(light), p.toward(cam.eye))
@@ -157,7 +213,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                     continue;
                 }
                 // March from the ball's near side to its far one, in the solid's rest pose.
-                let p = &pl[s.joint];
+                let p = &ps[k];
                 let small = p.size[0].min(p.size[1]).min(p.size[2]);
                 if small < 0.02 {
                     continue; // shrunk away
@@ -200,6 +256,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
         out[i] = Some((mat, tone(v, steps[mat]).min(most)));
     }
     tidy(&mut out, w, h);
+    even_edges(&mut out, &mut hits, w, h);
     for f in pose.face.iter().filter_map(|k| m.faces.get(*k)) {
         face(m, f, &cam, &pl, w, h, &hits, &mut out);
     }
@@ -260,6 +317,56 @@ fn tidy(out: &mut [Cell], w: usize, h: usize) {
     }
 }
 
+/// Evens the silhouette's steps: where a slope runs 1, 4, 1 or 3, 1, 3, a pixel is added beside the
+/// run so the lengths change steadily, as an artist cleans an edge (the `jaggies` rule).
+fn even_edges(out: &mut [Cell], hits: &mut [Option<Hit>], w: usize, h: usize) {
+    // From the left, the right, above and below: a line's index and depth to its cell.
+    for side in 0..4 {
+        let (lines, deep) = if side < 2 { (h, w) } else { (w, h) };
+        let cell = |i: usize, d: usize| match side {
+            0 => i * w + d,
+            1 => i * w + w - 1 - d,
+            2 => d * w + i,
+            _ => (h - 1 - d) * w + i,
+        };
+        for _ in 0..12 {
+            // Runs of lines with their first pixel at one depth: (depth, first line, length).
+            let mut runs: Vec<(usize, usize, usize)> = Vec::new();
+            for i in 0..lines {
+                let Some(d) = (0..deep).find(|&d| out[cell(i, d)].is_some()) else { continue };
+                match runs.last_mut() {
+                    Some(r) if r.0 == d && r.1 + r.2 == i => r.2 += 1,
+                    _ => runs.push((d, i, 1)),
+                }
+            }
+            // The line to bring one pixel out.
+            let line = runs.windows(5).find_map(|r| {
+                let step = r[1].0 as i32 - r[0].0 as i32;
+                if step.abs() != 1 || r.windows(2).any(|p| p[1].0 as i32 - p[0].0 as i32 != step || p[0].1 + p[0].2 != p[1].1) {
+                    return None;
+                }
+                let (a, b, c) = (r[1].2, r[2].2, r[3].2);
+                let long = b > a && b > c && b <= 4;
+                let short = b < a && b < c && a.max(c) <= 4;
+                if !(long || short) || a.abs_diff(b) + b.abs_diff(c) < 3 {
+                    return None;
+                }
+                // The run beside it that lies further out (`long`) or further in (`short`).
+                Some(match (long, step < 0) {
+                    (true, true) => r[2].1 + b - 1,
+                    (true, false) => r[2].1,
+                    (false, true) => r[1].1 + a - 1,
+                    (false, false) => r[3].1,
+                })
+            });
+            let Some(i) = line else { break };
+            let Some(d) = (1..deep).find(|&d| out[cell(i, d)].is_some()) else { break };
+            out[cell(i, d - 1)] = out[cell(i, d)];
+            hits[cell(i, d - 1)] = hits[cell(i, d)];
+        }
+    }
+}
+
 /// The crescent a blade leaves between two poses: whole at the blade, a thread at its tail; bright
 /// where it is new. Only over what lies behind it.
 fn smear(m: &Model, cam: &Camera, from: &Pose, to: &Pose, joints: &[usize], steps: &[usize], w: usize, h: usize, hits: &[Option<Hit>], out: &mut [Cell]) {
@@ -301,5 +408,62 @@ mod tests {
             let t: Vec<usize> = (-10..=12).map(|v| tone(v as f64 / 10.0, n)).collect();
             assert!(t.windows(2).all(|w| w[0] <= w[1]) && t[22] == n - 1, "{} steps: {:?}", n, t);
         }
+    }
+
+    #[test]
+    fn a_straight_blade_steps_evenly_and_a_curved_one_is_left() {
+        let m = Model { foot: (0.0, 0.0), scale: 1.0, ..Model::default() };
+        let cam = Camera::new(&m, 0.0);
+        let p = Place { q: Quat::ID, at: [0.0; 3], rest: [0.0; 3], size: [1.0; 3] };
+        for deg in (0..360).step_by(7) {
+            let (y, x) = (deg as f64).to_radians().sin_cos();
+            let blade = |curve: f64| Solid {
+                name: String::new(),
+                joint: 0,
+                mat: 0,
+                shape: Shape::Blade { a: [0.0; 3], b: [20.0 * x, 20.0 * y, 0.0], width: 2.0, curve, edge: [-y, x, 0.0] },
+                cuts: Vec::new(),
+                folds: 0.0,
+                strands: 0.0,
+                smear: 0,
+            };
+            let tip = |s: &Solid| even(&p, s, &cam).put([20.0 * x, 20.0 * y, 0.0]);
+            let t = tip(&blade(0.0));
+            let (long, short) = (t[0].abs().max(t[1].abs()), t[0].abs().min(t[1].abs()));
+            let k = short / long;
+            assert!([0.0, 1.5, 1.0].iter().any(|n| (k * n - 1.0).abs() < 1e-6) || k < 1e-6 || (1.0 / k - (1.0 / k).round()).abs() < 1e-6, "{} degrees: {}", deg, k);
+            assert!(len(sub(t, [20.0 * x, 20.0 * y, 0.0])) < 20.0 * 0.1, "{} degrees moves too far", deg);
+            assert!(len(sub(tip(&blade(1.0)), [20.0 * x, 20.0 * y, 0.0])) < 1e-9);
+        }
+    }
+
+    #[test]
+    fn an_edge_of_1_4_1_is_evened() {
+        // Depth from the left, a line each: runs of 1, 1, 4, 1, 1.
+        let depth = [6, 5, 4, 4, 4, 4, 3, 2];
+        let (w, h) = (12, depth.len());
+        let mut out: Vec<Cell> = (0..w * h).map(|i| (i % w >= depth[i / w]).then_some((0, 1))).collect();
+        let mut hits = vec![None; w * h];
+        even_edges(&mut out, &mut hits, w, h);
+        let now: Vec<usize> = (0..h).map(|y| (0..w).find(|x| out[y * w + x].is_some()).expect("filled")).collect();
+        // Runs of 1, 1, 2, 3, 1.
+        assert_eq!(now, [6, 5, 4, 4, 3, 3, 3, 2]);
+    }
+
+    #[test]
+    fn a_loop_keeps_a_lone_flicker_still_but_lets_an_eye_blink_and_a_part_move() {
+        let (w, n) = (6, 4);
+        let run = |change: &[(usize, usize)], to: (usize, usize), face: bool| {
+            let mut f: Vec<Vec<Cell>> = vec![vec![Some((0, 1)); w * w]; n];
+            for &(i, j) in change {
+                f[i][j] = Some(to);
+            }
+            settle(&mut f.iter_mut().collect::<Vec<_>>(), w, |_, _, mat| face && mat == to.0);
+            f.iter().flatten().filter(|c| **c == Some(to)).count()
+        };
+        assert_eq!(run(&[(1, 14)], (0, 2), false), 0);
+        assert_eq!(run(&[(1, 14), (2, 14)], (1, 0), false), 0);
+        assert_eq!(run(&[(1, 14)], (1, 0), true), 1);
+        assert_eq!(run(&[(1, 14), (1, 15), (1, 20), (1, 21)], (0, 2), false), 4);
     }
 }

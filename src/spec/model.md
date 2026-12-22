@@ -23,7 +23,7 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
     cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]    a skirt, coat or cape
     blade X,Y,Z X,Y,Z [width=W] [curve=C] [edge=X,Y,Z]                guard to point
 
-- A detail under 1.5 px breaks up: draw eyes and mouth with `face`. A head: 7 px wide or more, 11 for a face with a mouth. `doug new duelist` has three faces.
+- A detail under 1.5 px breaks up: draw eyes and mouth with `face`. A head: 7 px wide or more, 11 for a face with a mouth. `doug new duelist` has four faces.
 - Big solids first (trunk, head, limbs), look, then clothes and gear.
 - A hood: a ball with a `cut` ball in front, and a dark ball inside for the shade.
 

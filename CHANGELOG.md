@@ -33,11 +33,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   as the head turns; `face NAME` in a stance changes it (a blink, a shout).
 - `loose=K` on a joint: a braid, scarf or cape lags, swings past and settles by itself in clips.
 - `strands=N` on a solid: locks of hair, or a pleated cape.
-- Starter `duelist`: a person with three faces, a braid and a half cape. The alchemist's combo is
+- Starter `duelist`: a person with four faces, a braid and a half cape, and a game's whole set from 4
+  sides: idle, walk, lunge, hurt, die. `--variant above` draws it for a game seen from above. The alchemist's combo is
   drawn from 4 sides, its scarf loose.
 
 ### Changed (models)
 
+- A straight `blade` takes the nearest slope that steps evenly (1:1, 3:2, 2:1, 3:1 ...), and a thin one
+  keeps its bright edge from every side.
+- A silhouette's uneven steps (1, 4, 1) are evened, and in a loop with `loose` joints a pixel that
+  flickers alone is held still.
 - Pleats of a `cloth` open toward the hem, with creases narrower than the swells, and a line parts two
   solids of one colour where one stands before the other.
 
