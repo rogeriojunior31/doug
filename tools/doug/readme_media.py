@@ -50,6 +50,13 @@ c.convert('RGB').save(os.path.join(dst, 'banner.png'), optimize=True)
 lit = Image.open(os.path.join(src, 'monk_light.png')).convert('RGBA')
 c = bg(lit.width + 48, lit.height + 48); c.alpha_composite(lit, (24, 24))
 c.convert('RGB').save(os.path.join(dst, 'monk_light.png'), optimize=True)
+# Glows and the neon rim: the knight's eye, the warden's lantern, the courier's baton, each as
+# drawn, then at day, dusk, night and neon, a row each.
+rows = [Image.open(os.path.join(src, 'lit_%s.png' % n)).convert('RGBA') for n in ['knight', 'warden', 'courier']]
+c = bg(max(r.width for r in rows) + 48, sum(r.height for r in rows) + 48); y = 24
+for r in rows:
+    c.alpha_composite(r, (24, y)); y += r.height
+c.convert('RGB').save(os.path.join(dst, 'neon.png'), optimize=True)
 # The warden's board: the four facings (front, mirrored, back, mirrored) of the four teams.
 cells = [[Image.open(os.path.join(src, 'wb_%s_%d.png' % (t, k))).convert('RGBA') for k in range(4)] for t in ['blue', 'red', 'green', 'gold']]
 cw, ch = cells[0][0].width, cells[0][0].height

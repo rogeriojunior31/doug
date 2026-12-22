@@ -89,6 +89,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut up2 = false;
     let mut gradient: Option<Vec<crate::sprite::Rgb>> = None;
     let mut mirror = false;
+    let mut rim: Option<crate::sprite::Rgb> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -98,6 +99,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--normals" => normals = true,
             "--mirror" => mirror = true,
+            "--rim" => { rim = Some(crate::sprite::hex(&val(i)?).ok_or("--rim is a colour #rrggbb")?); i += 1; }
             "--gradient" => {
                 // #c0,#c1,... dark to light, or gen=#base[:steps] for a generated ramp.
                 let v = val(i)?;
@@ -132,7 +134,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "--light" => {
                 let v = val(i)?;
                 if v != "all" && crate::sprite::light::Light::preset(&v).is_none() {
-                    return Err(format!("--light is day, dusk, night or all, got '{}'", v));
+                    return Err(format!("--light is day, dusk, night, neon or all, got '{}'", v));
                 }
                 light = Some(v);
                 i += 1;
@@ -160,11 +162,15 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     if file.is_empty() || out.is_empty() {
         return Err("usage: doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --grid -o OUT.txt [--view NAME] [--set SLOT=VALUE ...]\n       doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--beside OTHER.char:CLIP]\n       doug sprite FILE.char --every-clip -o DIR   (pixel text of every clip, DIR/NAME.CLIP.txt, in one run)
        --bones draws each bone over the drawing or every frame: its line, tip and pivot
-       --normals draws the normal map instead; --light day|dusk|night|all relights the drawing or clip
+       --normals draws the normal map instead; --light day|dusk|night|neon|all relights the drawing or clip
        --water [#rrggbb] shows it at a water's edge with its rippling reflection
        --gradient #c0,#c1,...|gen=#base[:steps] recolours it through a ramp by value (a biome, a mood)
        --mirror flips it to face the other way
+       --rim #rrggbb sets the rim colour of the light (the edge away from it)
        --upscale 2 doubles it with MMPX (pixel-art aware, no new colour) before --scale".to_string());
+    }
+    if rim.is_some() && light.is_none() {
+        return Err("--rim goes with --light".to_string());
     }
     if normals && light.is_some() {
         return Err("--normals and --light: pick one".to_string());
@@ -175,6 +181,10 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let cxl = crate::sprite::lint::Ctx::of(&s);
     let look = |f: crate::sprite::Frame| -> crate::sprite::Frame {
         use crate::sprite::light::{normal_map, relight, Light};
+        let preset = |n: &str| {
+            let l = Light::preset(n).unwrap();
+            Light { rim: rim.map(|c| c.map(|v| v as f64 / 255.0)).or(l.rim), ..l }
+        };
         let f = match &gradient {
             Some(r) => crate::sprite::light::gradient(&f, &cxl, r),
             None => f,
@@ -187,11 +197,11 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             None => f,
             Some("all") => {
                 let mut row = vec![f.clone()];
-                row.extend(Light::NAMES.iter().map(|n| relight(&f, &cxl, &Light::preset(n).unwrap())));
+                row.extend(Light::NAMES.iter().map(|n| relight(&f, &cxl, &preset(n))));
                 let refs: Vec<&crate::sprite::Frame> = row.iter().collect();
                 crate::io::tile(&refs, row.len(), 2, None)
             }
-            Some(n) => relight(&f, &cxl, &Light::preset(n).unwrap()),
+            Some(n) => relight(&f, &cxl, &preset(n)),
         }
     };
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));

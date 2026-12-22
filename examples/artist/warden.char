@@ -177,7 +177,7 @@ palette green tabard=gen:#2e6a40
 palette gold tabard=gen:#9a7424
 
 # The rig (on the front drawing). The coat carries the head, the hat and the far arm; the legs
-# stand apart from it so the body can bob over planted feet; the near arm swings the lantern,
+# stand apart from it so the body can bounce over planted feet; the near arm swings the lantern,
 # which is `steady`: it hangs upright whatever the arm does.
 bone body chars=pqrstuvwxyzABCDEFGHIJKLMNOPefghij pivot=16.5,24 fill=below
 bone head chars=DEFGHIJKLMNOP pivot=17,13 parent=body

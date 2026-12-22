@@ -30,6 +30,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `--every-clip` and `lint --clips` render clips on every core; `solidity` takes each row's ends
   only. The knight's `--every-clip` went from about 150 ms to 45 ms, its `lint --clips` from 315
   ms to 110 ms, all 30 warriors' clips from 3.7 s to 1.5 s.
+### Added (light, milestone 13)
+
+- `--light neon` (a magenta key low on the right, a cyan rim, deep violet shade) and `--rim
+  #rrggbb`: a light's rim, the outer pixel on the side away from it mixed toward the rim colour.
+- Glowing colours light what lies near them in a relit preview: none by day, half at dusk, in full
+  at night; a lantern's pane further than an eye's slit. The Vults knight's eye glows.
+
+### Changed (animation, milestone 10)
+
+- A key with no `ease=` and no kind now spaces its in-betweens `in-out` (bunched next to the keys)
+  instead of evenly; `ease=linear` gives the old spacing. `limit=A0,A1` on a bone is documented.
 
 ### Added (palettes, milestone 12)
 

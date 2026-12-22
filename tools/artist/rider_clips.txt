@@ -14,7 +14,7 @@ end
 # Gallop: six beats of a stag's bounding gallop, in place for a game to move. Gathered (the hind
 # legs under the body), the hind legs drive, flight (all four legs flung out, the body high),
 # the front legs land, they fold under, and gather again. The body rises and falls a pixel, the
-# head and the rider bob against it, the cloak streams behind.
+# head and the rider bounce against it, the cloak streams behind.
 clip gallop canvas=44x34 at=3,2 loop
 follow cloak to=rider f=2 z=0.35 slack=3 behind
 frame 80

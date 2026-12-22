@@ -274,9 +274,11 @@ pub struct ClipFrame {
 }
 
 impl ClipFrame {
-    /// The spacing its in-betweens take: as written, else its kind's, else linear.
+    /// The spacing its in-betweens take: as written, else its kind's, else in-out: the
+    /// in-betweens bunch next to the keys at both ends (slow out of one pose, slow into the next),
+    /// the animator's default; `ease=linear` for even spacing.
     pub fn spacing(&self) -> Ease {
-        self.ease.unwrap_or_else(|| self.kind.map_or(Ease::Linear, |k| k.ease()))
+        self.ease.unwrap_or_else(|| self.kind.map_or(Ease::InOut, |k| k.ease()))
     }
 }
 
@@ -1743,6 +1745,16 @@ mod tests {
         let lp: Vec<(f64, f64)> = (0..8).map(|i| ((i % 4) as f64 * 2.0, 0.0)).collect();
         let a = spring_offsets(&lp, &[50.0; 8], Spring { f: 2.0, z: 0.5, r: 0.0 }, 10.0, true);
         assert_eq!(a[..4], a[4..]);
+    }
+
+    #[test]
+    fn a_key_with_no_ease_bunches_its_in_betweens_next_to_the_keys() {
+        let f = ClipFrame { tween: 4, ..ClipFrame::default() };
+        assert_eq!(f.spacing(), Ease::InOut);
+        // the first and last steps are the smallest
+        let at: Vec<f64> = (0..=4).map(|k| f.spacing().at(k as f64 / 4.0)).collect();
+        let steps: Vec<f64> = at.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(steps[0] < steps[1] && steps[3] < steps[2], "{:?}", steps);
     }
 
     #[test]

@@ -65,7 +65,8 @@ doug export examples/vults/knight.char --format aseprite -o knight.json   # Asep
 doug sprite examples/artist/hunter.char --palette crimson -o hunter_red.png --scale 8   # a colourway
 doug export examples/artist/hunter.char --format aseprite --palette all -o hunter.json  # one sheet per colourway
 doug sprite examples/artist/castellan.char --normals -o castellan_n.png      # its normal map
-doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night
+doug sprite examples/artist/castellan.char --light all -o lit.png --scale 4  # as drawn, day, dusk, night, neon
+doug sprite examples/artist/courier.char --light neon --rim '#ffe070' -o c.png  # neon: magenta key, a rim on the far edge (--rim sets its colour)
 doug sprite examples/artist/castellan.char --gradient gen=#4a7a5a:6 -o jade.png   # a gradient map: every colour by its lightness through a ramp
 doug sprite examples/artist/castellan.char --gradient '#1a1020,#4a2030,#9a3a30,#e08040,#f8d890' -o ember.png
 doug sprite examples/artist/castellan.char --mirror -o left.png   # facing the other way
@@ -89,7 +90,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `sprite NAME WxH` | Name and size in pixels |
 | `style FILE` / `include FILE` | Read another file's lines here (path relative to this file) |
 | `ramp NAME #c0 #c1 ...` | A material's tones, dark to light (2 or more; the shade pass is tuned for 4) |
-| `glow #c ...` | Colours that give light (a lit tip, an eye, a flame): `--light` leaves them as drawn, and lint does not count them as stray pixels |
+| `glow #c ...` | Colours that give light (a lit tip, an eye, a flame): `--light` leaves them as drawn and pools their colour on what lies near them (further for a lantern's pane than an eye's slit, more as the scene darkens: none by day), and lint does not count them as stray pixels |
 | `ramp NAME gen=#base [steps=7] [hue=20] [sat=0.45] [spread=L]` | A generated, hue-shifted ramp made in Oklab (see Ramps) |
 | `ramp NAME from=#dark,...,#light [steps=7]` | A ramp through key tones, the in-betweens even in Oklab (see Ramps) |
 | `palette NAME RAMP=#c0,#c1,... RAMP=gen:#base ...` | A colourway: the named ramps replaced, each in full (as many steps as it has) or regenerated around a new base with its own `gen=` settings. `--palette NAME` on `sprite`, `lint`, `check`, `export` and `watch` reads the file in it (angle sheets included); `export --palette all` writes `OUT.NAME.json` per colourway. Below the ramps it names |
@@ -106,7 +107,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `rows` ... `end` | The drawing, one row per line, tokens separated by spaces: a run is a count then a char (`8. 5h k 2y k 7v` is 8 empty, 5 `h`, `k`, 2 `y`, `k`, 7 `v`); any other token is its chars, one per pixel (`..hhk`). A row shorter than the width is padded with empty cells, a longer one cut |
 | `view NAME` ... `end` | Another drawing of the same character |
 | `group NAME SEL` | A named selection of cells clips move (`group head chars=hvyk rows=0-10`) |
-| `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones. `angles=N`: drawn from an angle sheet (see Angle sheets) |
+| `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N] [limit=A0,A1]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones. `angles=N`: drawn from an angle sheet (see Angle sheets) |
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C]` | Part of the drawing a frame can place again, turned (a held weapon), see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
@@ -258,7 +259,11 @@ frame 70 tween=3 ease=out
   `move`). `behind`: it only lands on empty cells (a far arm or leg). `steady`: it goes where its
   parent takes it but keeps its own angle on screen (a foot flat on the ground; a held weapon whose
   angle is written as it shows: 0 as drawn, 90 a quarter clockwise). `method=`: its rotation, as
-  for `turn`. `visible=F`: a held item that must show (see Checking held items).
+  for `turn`. `visible=F`: a held item that must show (see Checking held items). `limit=A0,A1`:
+  the joint's range, degrees from its parent (an elbow or a knee that bends one way only); a
+  `reach` takes the side asked for (or as drawn) if both joints stay in range, else the other
+  side, else clamps. Set it where the IK would bend a joint backwards, not on every joint: a
+  tight range also straightens a slightly bent arm.
 - `pose BONE angle=A by=DX,DY`: its angle relative to its parent (0 is as drawn) and a whole-pixel
   move, both passed to its children. `behind` on a `pose` or `reach` puts that bone behind for the
   frame.
@@ -357,8 +362,10 @@ forearm, hand, thigh, shin, foot, torso, head, sword) and rigged this way, with 
 
 A frame with `tween=N` is a key pose reached over `N` frames of `MS` each, starting from the frame
 written before it (in a `loop`, the first frame starts from the last; otherwise from itself). The
-in-betweens ease by `ease`: `linear` (the default), `in` (slow start, a swing gathering speed),
-`out` (fast start, settling), `in-out`, or `hold` (stay, then jump on the last frame). What eases:
+in-betweens ease by `ease`: `in-out` (the default: the in-betweens bunch next to both keys, slow out
+of one pose and slow into the next, as an animator spaces them), `linear` (even), `in` (slow start,
+a swing gathering speed), `out` (fast start, settling), or `hold` (stay, then jump on the last
+frame). A named kind gives its own (see Key-pose kinds). What eases:
 each `move`'s offset and each `turn`'s angle (matched with the same operation, same selection and
 pivot, in the frame before; bones as Bones says; one it lacks starts from rest, one only the frame before has eases
 back to rest) and the `shift`. Keep one pivot for a part through a clip: a `turn` with another
