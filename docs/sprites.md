@@ -83,6 +83,37 @@ doug diff a.json b.json                                                  # two s
 Pixel text lists the frame's colours, one letter each in order of first use, then letter rows:
 two frames are pixel-identical exactly when their pixel text is byte-identical.
 
+## Make and spec
+
+`doug make FILE.char` is the whole loop in one command. It writes a folder (`out/NAME`, or `-o DIR`):
+
+| File | Holds |
+|---|---|
+| `look.png` | Every drawing and view, and every clip's pictures with their frame numbers (one held over several frames is shown once, a clip of more than 24 as an even choice), as large as fits about 1560 pixels |
+| `CLIP.gif` | Each clip (`--scale N` sets its size) |
+| `fix.png` | When a check found pixels: the worst picture of up to six rules, those pixels framed in magenta |
+| `report.json` | The same report as data (`--json` prints it): `result`, the files, `clips`, and `todo`, each with `rule`, `grade`, `what`, `where`, `in` (the materials), `found` and `fix` |
+
+It prints what to fix, worst first: the rules of `doug lint --clips`, `doug check` and
+`doug check --motion` together, each once with every place it was found and how to fix it (the advice
+for a model differs from the one for rows). Two checks are its own: `magenta` (a char with no
+`region`) and `edge` (the body cut off at the canvas's left, top or right edge). It exits non-zero
+when something fails. `--clips A,B` keeps to some clips, `--set` and `--palette` work as elsewhere. A
+mistake in the file is shown with its line and the card to read.
+
+`doug spec [TOPIC]` prints the language on short cards built into the program: `start`, `model`,
+`stance`, `clip`, `frame`, `item`, `colour`, `rows`, `rig`, `style`, `fix` (what each fault means), or
+`all`. The whole files on the cards are drawn and checked by the unit tests.
+
+`doug new golem -o NEW.char` and `doug new alchemist -o NEW.char` write a whole character built into
+the program, named after the new file.
+
+```sh
+doug spec start
+doug new golem -o rocky.char
+doug make rocky.char
+```
+
 ## `.char` lines
 
 | Line | Meaning |
@@ -113,7 +144,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
-| `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it |
+| `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a

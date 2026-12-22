@@ -1,0 +1,41 @@
+# start: the loop, and the shape of a file
+
+1. `doug new golem -o my.char` (a creature) or `doug new alchemist -o my.char` (a person with two
+   weapons): whole characters made as models, to change. Or write the file from nothing.
+2. `doug make my.char`: writes `out/my/look.png` (every view and every clip's frames), a GIF a
+   clip, `fix.png` (the pixels to fix, marked) and prints what to fix, worst first, and how.
+3. Look at `look.png`. Change the file. Make again, until nothing fails and it looks right.
+4. `doug export my.char --format aseprite -o my.json`: the sheet for a game.
+
+A file is lines, top to bottom: size, colours, outline, the body (a `model`, or `rows` of pixels),
+then clips. `# ` starts a comment. A whole one:
+
+```char
+sprite slime 24x20
+ink #14121a
+pass outline mode=selective soften=0.0 tones=1
+ramp jelly gen=#3f9a6a steps=5 hue=30 sat=0.4 spread=0.44
+
+model foot=12,17 pitch=10
+  joint body 0,0,0
+  joint face body 0,6,4
+  solid body jelly ball 0,4.8,0 r=8.2,5.2,7
+  solid face #14121a box 2.8,5.6,5.8 size=1.8,3,2.4 mirror
+  stance rest
+  stance tall from=rest
+  move face 0,1,0
+  move body 0,1,0
+  show main stance=rest yaw=25
+end
+
+clip idle loop
+frame 200
+  stance rest yaw=25
+frame 200
+  stance tall
+end
+```
+
+Topics: `model` (shapes and joints), `stance` (poses), `clip`, `frame` (one frame's operations),
+`item` (effects), `colour`, `rows` (pixels by hand), `rig` (bones over rows), `style` (outline and
+passes), `fix` (what each fault means). `doug spec all` prints them all.

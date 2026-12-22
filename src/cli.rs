@@ -4,6 +4,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "doug: pixel-art characters and animations from text files
 
+  doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
+      everything at once: one picture of all views and frames, a GIF a clip, and what to fix
+  doug spec [TOPIC]        the language on short cards (start here: doug spec start)
+  doug new golem|alchemist -o NEW.char      a whole character to change
   doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
@@ -16,7 +20,7 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | new | export | import | diff | check | lint | watch (each alone prints its usage)
+Commands: doug sprite | make | spec | new | export | import | diff | check | lint | watch (each alone prints its usage)
 ";
 
 /// The colourway every file is read in (`--palette NAME`, taken out of the arguments by `run`).
@@ -26,7 +30,7 @@ pub fn run() {
     let mut args: Vec<String> = std::env::args().collect();
     let mut palette = None;
     if let Some(i) = args.iter().position(|a| a == "--palette") {
-        if matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "lint" | "check" | "export" | "watch")) && i + 1 < args.len() {
+        if matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "make" | "lint" | "check" | "export" | "watch")) && i + 1 < args.len() {
             palette = Some(args.remove(i + 1));
             args.remove(i);
         }
@@ -38,6 +42,11 @@ pub fn run() {
             Ok(())
         }
         Some("sprite") => cmd_sprite(&args[2..]),
+        Some("make") => cmd_make(&args[2..]),
+        Some("spec") => {
+            let topic = args.get(2).map_or("start", |t| t.as_str());
+            crate::spec::card(topic).map(|c| print!("{}", c)).ok_or_else(|| format!("no topic '{}' (has: {})", topic, crate::spec::topics()))
+        }
         Some("new") => cmd_new(&args[2..]),
         Some("export") => cmd_export(&args[2..]),
         Some("import") => cmd_import(&args[2..]),
@@ -418,6 +427,155 @@ fn slot_value(v: &str) -> Result<(String, String), String> {
     v.split_once('=').filter(|(k, _)| !k.is_empty()).map(|(k, v)| (k.to_string(), v.to_string())).ok_or_else(|| format!("--set is SLOT=VALUE, got '{}'", v))
 }
 
+/// A parse error with the line it is about and the card to read.
+fn explain(file: &str, e: String) -> String {
+    let Ok(text) = std::fs::read_to_string(file) else { return e };
+    // An expanded template's line numbers are not the file's.
+    if crate::sprite::template::uses_templates(&text) {
+        return e;
+    }
+    let n: Option<usize> = e.split("line ").nth(1).and_then(|t| t.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse().ok());
+    let Some((n, line)) = n.and_then(|n| text.lines().nth(n.wrapping_sub(1)).map(|l| (n, l.trim()))) else { return e };
+    let card = line.split_whitespace().next().and_then(crate::spec::about);
+    format!("{}\n  {} | {}{}", e, n, line, card.map_or(String::new(), |c| format!("\n  see: doug spec {}", c)))
+}
+
+/// `doug make FILE.char [-o DIR] [--clips A,B] [--scale N] [--set SLOT=VALUE] [--json]`: writes
+/// `look.png` (every view and every clip's pictures), a GIF a clip, `fix.png` (the pixels found,
+/// marked) and `report.json`, and prints what to fix, worst first. Fails when a check fails.
+fn cmd_make(args: &[String]) -> Result<(), String> {
+    use crate::board::{board, Cell, Strip};
+    use crate::review;
+    use crate::sprite::lint::{Ctx, Grade};
+    let (mut file, mut out, mut json) = (String::new(), String::new(), false);
+    let mut only: Option<Vec<String>> = None;
+    let mut scale: Option<usize> = None;
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--clips" => { only = Some(val(i)?.split(',').map(|c| c.to_string()).collect()); i += 1; }
+            "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
+            "--scale" => {
+                scale = Some(val(i)?.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--scale needs a whole number, at least 1")?);
+                i += 1;
+            }
+            "--json" => json = true,
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("make: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() {
+        return Err("usage: doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--json]".to_string());
+    }
+    let s = read_sprite_with(&file, &sets).map_err(|e| explain(&file, e))?;
+    let clips = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    let cx = Ctx::of(&s);
+    let seen = review::look(&s, &cx, &clips)?;
+    let todo = review::todos(&s, &cx, &seen, &clips)?;
+    let dir = if out.is_empty() { std::path::Path::new("out").join(stem(&file)) } else { std::path::PathBuf::from(&out) };
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let path = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
+    let save = |name: &str, bytes: &[u8]| std::fs::write(dir.join(name), bytes).map_err(|e| format!("{}: {}", path(name), e));
+
+    // The board: the drawings, then each clip's pictures (one held is shown once).
+    let mut strips = vec![Strip { title: "VIEWS".to_string(), cells: Vec::new(), still: false }];
+    for l in seen.iter().filter(|l| l.clip.is_none() && !l.label.ends_with("(odd)")) {
+        if let Some(f) = &l.frame {
+            strips[0].cells.push(Cell { label: l.label.trim_start_matches("drawing ").to_string(), frame: f, marks: Vec::new() });
+        }
+    }
+    let mut about = Vec::new();
+    for n in &clips {
+        let frames = crate::sprite::anim::render_clip(&s, n)?;
+        let of: Vec<(usize, &crate::sprite::Frame)> = seen.iter().filter_map(|l| match (&l.clip, &l.frame) {
+            (Some((c, Some(k))), Some(f)) if c == n => Some((*k, f)),
+            _ => None,
+        }).collect();
+        let mut cells: Vec<Cell> = Vec::new();
+        for (k, f) in of {
+            if cells.last().map_or(true, |c| c.frame != f) {
+                cells.push(Cell { label: k.to_string(), frame: f, marks: Vec::new() });
+            }
+        }
+        // A long clip shows an even choice of its pictures.
+        let (all, most) = (cells.len(), 24);
+        if all > most {
+            let keep: Vec<usize> = (0..most).map(|i| i * (all - 1) / (most - 1)).collect();
+            let mut k = 0;
+            cells.retain(|_| { k += 1; keep.contains(&(k - 1)) });
+        }
+        strips.push(Strip { title: n.clone(), cells, still: true });
+        let (w, h) = frames.first().map_or((1, 1), |f| (f.1.w, f.1.h));
+        let gif = format!("{}.gif", n.replace(['/', '\\', ':'], "_"));
+        save(&gif, &crate::io::gif(&frames, scale.unwrap_or((320 / w.max(h)).clamp(1, 10))))?;
+        let ms: f64 = frames.iter().map(|f| f.0).sum();
+        about.push((n.clone(), frames.len(), ms, path(&gif)));
+    }
+    save("look.png", &crate::io::frame_png(&board(&strips, 1560, 1560, 8), 1))?;
+
+    // The pixels found, one picture a rule.
+    let marked: Vec<Cell> = todo.iter().filter_map(|t| {
+        let (i, cells) = t.worst.as_ref()?;
+        let l = &seen[*i];
+        (!cells.is_empty()).then_some(())?;
+        let label = format!("{} {}", t.rule, l.label.trim_start_matches("drawing ").trim_start_matches("clip ").replace("frame ", ""));
+        Some(Cell { label, frame: l.frame.as_ref()?, marks: cells.clone() })
+    }).take(6).collect();
+    let fix = !marked.is_empty();
+    if fix {
+        save("fix.png", &crate::io::frame_png(&board(&[Strip { title: "TO FIX".to_string(), cells: marked, still: false }], 1560, 1560, 12), 1))?;
+    } else {
+        // One from an earlier run would mislead.
+        let _ = std::fs::remove_file(dir.join("fix.png"));
+    }
+
+    let worst = todo.iter().map(|t| t.grade).max().unwrap_or(Grade::Ok);
+    let model = s.model.is_some();
+    let list = |v: &[String]| format!("[{}]", v.iter().map(|p| json_str(p)).collect::<Vec<_>>().join(","));
+    let items: Vec<String> = todo.iter().map(|t| {
+        format!("{{\"rule\":{},\"grade\":{},\"what\":{},\"where\":{},\"in\":{},\"found\":{},\"fix\":{}}}", json_str(t.rule), json_str(t.grade.word()), json_str(t.what()), list(&t.places), list(&t.parts), list(&t.notes), json_str(t.fix(model)))
+    }).collect();
+    let cl: Vec<String> = about.iter().map(|(n, k, ms, p)| format!("{{\"name\":{},\"frames\":{},\"ms\":{:.0},\"gif\":{}}}", json_str(n), k, ms, json_str(p))).collect();
+    let report = format!(
+        "{{\"file\":{},\"sprite\":{},\"size\":[{},{}],\"result\":{},\"look\":{},\"fix\":{},\"clips\":[{}],\"todo\":[{}]}}\n",
+        json_str(&file.replace('\\', "/")), json_str(&s.name), s.w, s.h, json_str(worst.word()), json_str(&path("look.png")),
+        if fix { json_str(&path("fix.png")) } else { "null".to_string() }, cl.join(","), items.join(",")
+    );
+    save("report.json", report.as_bytes())?;
+    if json {
+        print!("{}", report);
+    } else {
+        println!("{} {}x{}: {}", s.name, s.w, s.h, worst.word());
+        println!("  look at  {}", path("look.png"));
+        if !about.is_empty() {
+            let each: Vec<String> = about.iter().map(|(n, k, ms, _)| format!("{} ({} frames, {:.0} ms)", n, k, ms)).collect();
+            println!("  a GIF each: {}", each.join(", "));
+        }
+        if fix {
+            println!("  marked   {}", path("fix.png"));
+        }
+        for (i, t) in todo.iter().enumerate() {
+            println!("{}. {} {}: {}{}", i + 1, t.grade.word(), t.rule, t.what(), if t.parts.is_empty() { String::new() } else { format!(" (in {})", t.parts.join(", ")) });
+            if !t.places.is_empty() {
+                println!("   where: {}", t.places.join("; "));
+            }
+            for n in t.notes.iter().take(3) {
+                println!("   found: {}", n);
+            }
+            println!("   fix: {}", t.fix(model));
+        }
+        if worst != Grade::Fail {
+            println!("nothing fails{}", if todo.is_empty() { "" } else { "; warnings are worth a look, not always a change" });
+        }
+    }
+    if worst == Grade::Fail { Err(String::new()) } else { Ok(()) }
+}
+
 /// `doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char`: writes a plain character file from
 /// a template (its base files merged, slots filled, parts placed), to edit like any other.
 fn cmd_new(args: &[String]) -> Result<(), String> {
@@ -437,7 +595,19 @@ fn cmd_new(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() {
-        return Err("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char".to_string());
+        return Err("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char, or doug new golem|alchemist -o NEW.char".to_string());
+    }
+    // A starter built into the program, renamed after the new file.
+    if let Some((name, text)) = crate::spec::STARTERS.iter().find(|s| s.0 == file) {
+        if !sets.is_empty() {
+            return Err(format!("new: {} has no slots to --set; edit the file", name));
+        }
+        if std::path::Path::new(&out).exists() {
+            return Err(format!("new: {} is there already", out));
+        }
+        let to = stem(&out);
+        let text = text.replace("\r\n", "\n").replacen(&format!("\nsprite {} ", name), &format!("\nsprite {} ", to), 1);
+        return std::fs::write(&out, text).map_err(|e| format!("{}: {}", out, e));
     }
     let (text, load) = file_and_loader(&file)?;
     if !crate::sprite::template::uses_templates(&text) {
@@ -471,6 +641,11 @@ fn cmd_new(args: &[String]) -> Result<(), String> {
 }
 
 /// `path` relative to the directory `dir`, with `/` separators.
+fn stem(file: &str) -> String {
+    let s = std::path::Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or("sprite");
+    s.chars().map(|c| if c.is_whitespace() { '-' } else { c }).collect()
+}
+
 fn relative(path: &std::path::Path, dir: &std::path::Path) -> String {
     let p: Vec<_> = path.components().collect();
     let d: Vec<_> = dir.components().collect();
@@ -720,56 +895,9 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     }
     let watched: Vec<String> = s.bones.iter().filter(|b| b.visible.is_some()).map(|b| b.name.clone()).collect();
     let mut bad = 0;
-    for n in &names {
-        // A clip that turns or hides its props on purpose (`lint allow props CLIP because ...`).
-        let allowed = s.lint_allow.iter().find(|(rule, clip, _)| rule == "props" && clip == n);
-        let mut here = 0;
-        for (f, bone, share) in crate::sprite::anim::hidden(&s, n)? {
-            let want = s.bones.iter().find(|b| b.name == bone).and_then(|b| b.visible).unwrap_or(0.0);
-            println!("{} frame {}: {} shows {:.0}% of its cells (needs {:.0}%)", n, f, bone, share * 100.0, want * 100.0);
-            here += 1;
-        }
-        // Held items drawn from a sheet show their entry cell for cell, but where covered.
-        for (f, bone, cells) in crate::sprite::anim::rigid(&s, n)? {
-            println!("{} frame {}: {} differs from its sheet entry in {} cells (cut or changed, not covered)", n, f, bone, cells);
-            here += 1;
-        }
-        match allowed {
-            Some((_, _, why)) if here > 0 => println!("{}: {} frames allowed: {}", n, here, why),
-            _ => bad += here,
-        }
-    }
-    // Fidelity of every angle sheet: each angle against the item at rest.
-    let mut sheets: Vec<(&usize, &crate::sprite::sheet::Sheet)> = s.sheets.iter().collect();
-    sheets.sort_by_key(|p| *p.0);
-    for (k, sh) in sheets {
-        let name = &s.bones[*k].name;
-        let mut faithful = 0;
-        for e in 0..sh.n {
-            let a = e as f64 * 360.0 / sh.n as f64;
-            let f = crate::sprite::sheet::measure(sh, &sh.entries[e], a);
-            let p = f.problems(sh.straight.is_some());
-            if p.is_empty() {
-                faithful += 1;
-            } else {
-                // A held item (visible=) must be faithful at every angle; a limb's pose sheet is
-                // reported (a 2- or 3-pixel limb at a diagonal reads a pixel wider or narrower).
-                let held = s.bones[*k].visible.is_some();
-                println!("{} at {} degrees ({}{}): {}", name, a, if sh.approved[e] { "approved" } else { "generated" }, if held { "" } else { ", a limb: reported" }, p.join(", "));
-                if held {
-                    bad += 1;
-                }
-            }
-        }
-        let kind = match &sh.straight {
-            Some(st) => {
-                let blade = st.segments.iter().filter(|g| g.long()).max_by_key(|g| g.len());
-                format!("straight, redrawn: blade {} long, {} wide", blade.map_or(0, |b| b.len()), blade.map_or(0, |b| b.width()))
-            }
-            None => "turned with cleanEdge".to_string(),
-        };
-        let approved = sh.approved.iter().filter(|&&a| a).count();
-        println!("{}: angle sheet of {} ({}; {} approved): {} of {} angles faithful (length within 1 or 5%, constant width, whole guard, same colours, no loose pixel)", file, name, kind, approved, faithful, sh.n);
+    for (fault, line) in crate::review::held(&s, &file, &names)? {
+        println!("{}", line);
+        bad += fault as usize;
     }
     if watched.is_empty() {
         println!("{}: no bone has visible=, nothing to check", file);
@@ -780,12 +908,6 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
         return Err(String::new());
     }
     Ok(())
-}
-
-/// One linted frame or clip: its label and findings.
-struct Linted {
-    label: String,
-    findings: Vec<crate::sprite::lint::Finding>,
 }
 
 fn json_str(s: &str) -> String {
@@ -863,36 +985,11 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         let file = &shown;
         let mut cx = lint::Ctx::of(&s);
         cx.ground = ground;
-        let mut out: Vec<Linted> = Vec::new();
-        let mut views: Vec<Option<String>> = vec![None];
-        // A stance frame's drawing (`CLIP#I`) is linted with its clip.
-        let mut vn: Vec<&String> = s.views.keys().filter(|v| !v.contains('#')).collect();
-        vn.sort();
-        views.extend(vn.into_iter().map(|v| Some(v.clone())));
-        for v in &views {
-            let f = s.render(v.as_deref(), false)?;
-            let mut findings = lint::frame(&f, &cx);
-            if v.is_none() {
-                findings.extend(lint::head(&s));
-            }
-            out.push(Linted { label: format!("drawing {}", v.as_deref().unwrap_or("main")), findings });
-        }
-        // The odd frame (flicker, sparks; the main drawing again when it has none).
-        {
-            let f = s.render(None, true)?;
-            out.push(Linted { label: "drawing main (odd)".to_string(), findings: lint::frame(&f, &cx) });
-        }
-        if let Some(only) = &clips {
-            let names: Vec<String> = only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
-            for n in &names {
-                let frames = crate::sprite::anim::render_clip_untrailed(&s, n)?;
-                let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
-                for (k, (_, f)) in frames.iter().enumerate() {
-                    out.push(Linted { label: format!("clip {} frame {}", n, k), findings: lint::frame(f, &cx) });
-                }
-                out.push(Linted { label: format!("clip {}", n), findings: lint::clip(&frames, c.looped, n.starts_with("idle"), &cx) });
-            }
-        }
+        let names: Vec<String> = match &clips {
+            None => Vec::new(),
+            Some(only) => only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect()),
+        };
+        let out = crate::review::look(&s, &cx, &names)?;
         let ramps = lint::ramps(&s);
         ramp_total += ramps.len();
         ramp_warns += ramps.iter().filter(|r| !r.warn.is_empty()).count();

@@ -3,9 +3,12 @@
 // Only the command line (`cli`) and `io`'s callers touch files; every other module computes.
 
 mod adapt;
+mod board;
 mod cli;
 mod io;
 mod model;
+mod review;
+mod spec;
 mod sprite;
 
 fn main() {

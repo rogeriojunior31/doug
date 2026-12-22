@@ -1,0 +1,121 @@
+// The language on short cards, one a topic (`doug spec TOPIC`), built into the program so an agent
+// needs no other file. docs/sprites.md is the full reference.
+
+const CARDS: &[(&str, &str)] = &[
+    ("start", include_str!("start.md")),
+    ("model", include_str!("model.md")),
+    ("stance", include_str!("stance.md")),
+    ("clip", include_str!("clip.md")),
+    ("frame", include_str!("frame.md")),
+    ("item", include_str!("item.md")),
+    ("colour", include_str!("colour.md")),
+    ("rows", include_str!("rows.md")),
+    ("rig", include_str!("rig.md")),
+    ("style", include_str!("style.md")),
+];
+
+/// Whole characters `doug new NAME` starts from.
+pub const STARTERS: &[(&str, &str)] = &[
+    ("golem", include_str!("../../skills/doug-sprites/starter/golem.char")),
+    ("alchemist", include_str!("../../examples/artist/alchemist.char")),
+];
+
+/// The card for a topic; `all` is every one.
+pub fn card(topic: &str) -> Option<String> {
+    match topic {
+        "fix" => Some(fixes()),
+        "all" => Some(CARDS.iter().map(|c| c.1.to_string()).chain([fixes()]).collect::<Vec<_>>().join("\n")),
+        _ => CARDS.iter().find(|c| c.0 == topic).map(|c| c.1.to_string()),
+    }
+}
+
+pub fn topics() -> String {
+    CARDS.iter().map(|c| c.0).chain(["fix", "all"]).collect::<Vec<_>>().join(", ")
+}
+
+/// What each check finds and how to fix it, from the checks' own table.
+fn fixes() -> String {
+    let mut out = "# fix: what each fault means\n\n`doug make` lists these; `fix.png` marks the pixels. The same advice serves rows and models\nunless `model:` says otherwise.\n\n".to_string();
+    for (rule, what, rows, model) in crate::review::FIXES {
+        out.push_str(&format!("- `{}`: {}. {}\n", rule, what, rows));
+        if rows != model {
+            out.push_str(&format!("  model: {}\n", model));
+        }
+    }
+    out
+}
+
+/// The card about a line that starts with this word, for an error's advice.
+pub fn about(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "model" | "joint" | "solid" | "cut" | "show" => "model",
+        "stance" | "turn" | "aim" | "reach" | "move" => "stance",
+        "clip" | "frame" | "follow" => "clip",
+        "view" | "set" | "pose" | "shift" | "recolor" | "lamp" | "dissolve" | "afterimage" => "frame",
+        "under" | "back" | "over" | "fx" | "pic" | "piece" => "item",
+        "ramp" | "glow" | "palette" | "ink" | "lint" => "colour",
+        "region" | "rows" | "group" | "glint" | "mark" => "rows",
+        "bone" | "angle" => "rig",
+        "pass" | "style" => "style",
+        "sprite" => "start",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::review;
+    use crate::sprite::lint::{Ctx, Grade};
+
+    /// The text of a card's blocks of a kind.
+    fn blocks(text: &str, kind: &str) -> Vec<String> {
+        text.split(&format!("```{}\n", kind)).skip(1).map(|b| b.split("```").next().unwrap_or("").to_string()).collect()
+    }
+
+    fn passes(name: &str, text: &str) {
+        let s = crate::sprite::format::parse(text, &|_: &str| Err("no files".to_string())).unwrap_or_else(|e| panic!("{}: {}", name, e));
+        let clips: Vec<String> = s.clips.iter().map(|c| c.name.clone()).collect();
+        let cx = Ctx::of(&s);
+        let seen = review::look(&s, &cx, &clips).expect("renders");
+        for t in review::todos(&s, &cx, &seen, &clips).expect("lists") {
+            assert!(t.grade != Grade::Fail, "{}: {} in {:?} {:?}", name, t.rule, t.places, t.notes);
+        }
+    }
+
+    #[test]
+    fn every_whole_file_on_a_card_draws_with_nothing_failing() {
+        let mut n = 0;
+        for (name, text) in CARDS {
+            for b in blocks(text, "char") {
+                passes(name, &b);
+                n += 1;
+            }
+        }
+        assert!(n >= 3);
+        for (name, text) in STARTERS {
+            passes(name, text);
+        }
+    }
+
+    #[test]
+    fn the_guard_takes_the_cards_stances_clip_and_items() {
+        let body = &blocks(card("model").unwrap().as_str(), "char")[0];
+        let stances = &blocks(card("stance").unwrap().as_str(), "text")[0];
+        let clip = &blocks(card("clip").unwrap().as_str(), "text")[0];
+        let item = &blocks(card("item").unwrap().as_str(), "text")[0];
+        let whole = format!("{}{}end\nlint allow motion slash because a lunge\nlint allow motion hit because one frame\n{}clip hit\n{}end\n", body.trim_end().strip_suffix("end").expect("a model's end"), stances, clip, item);
+        passes("guard", &whole);
+        if let Ok(p) = std::env::var("DOUG_GUARD") {
+            let _ = std::fs::write(p, whole);
+        }
+    }
+
+    #[test]
+    fn every_topic_an_error_names_is_there() {
+        for w in ["joint", "stance", "frame", "set", "fx", "ramp", "region", "bone", "pass", "sprite"] {
+            assert!(card(about(w).unwrap()).is_some(), "{}", w);
+        }
+        assert!(topics().split(", ").all(|t| card(t).is_some()));
+    }
+}

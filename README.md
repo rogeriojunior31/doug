@@ -230,6 +230,13 @@ Doug follows the craft of hand-made pixel art, not a filter over a render.
 cargo build --release
 PATH="$PWD/target/release:$PATH"
 mkdir -p out/try && cd out/try
+
+# A whole character, then everything at once: one picture of all views and frames, a GIF a clip,
+# and a list of what to fix. The language is on cards: doug spec start
+doug new golem -o rocky.char
+doug make rocky.char                        # look at out/rocky/look.png, edit, make again
+
+# Or a small drawing made of pixels, one command at a time
 cp ../../skills/doug-sprites/starter/goblin.char imp.char     # a small character to start from
 cp ../../examples/vults/vults.style .                          # the style it names
 doug sprite imp.char -o imp.png --scale 10                     # draw it

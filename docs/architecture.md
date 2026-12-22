@@ -18,7 +18,10 @@ module computes.
 | Module | Holds |
 |---|---|
 | `main.rs` | Entry point |
-| `cli.rs` | The commands: `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint` |
+| `review.rs` | The checks in one place: `look` (lint over drawings and clips), `held` (held items and sheets), `todos` (everything to fix, by rule, with places, materials and the fix), `FIXES` (the advice) |
+| `board.rs` | A board: many labelled pictures on one ground, enlarged alike, cells marked (`doug make`) |
+| `spec/` | The language on cards (`doug spec`), and the starters `doug new` writes |
+| `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint` |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
 | `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
 | `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |

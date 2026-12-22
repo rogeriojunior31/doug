@@ -1,0 +1,24 @@
+# item: effects and things drawn in a frame
+
+`fx ITEM` over everything, no outline (smears, sparks, dust); `over ITEM` over the body, outlined;
+`back ITEM` behind it, outlined; `under ITEM` beneath, no outline. Points are the sprite's pixels.
+
+    dots COLOUR X,Y X,Y ...
+    line X0,Y0 X1,Y1 COLOUR [beside=COLOUR] [offset=N] [every=N]
+    strip X0,Y0 X1,Y1 width=W lanes=C,C,...
+    arc X,Y r=R from=A0 to=A1 COLOUR [width=N] [inner=COLOUR]     a slash; 0 right, 90 down
+    ring X,Y r=R|RX,RY COLOUR [dotted]
+    burst X,Y r=R COLOUR [tip=COLOUR] [core=COLOUR]               a hit
+    puff X,Y r=R COLOUR [inner=COLOUR]                            dust
+    disc X,Y r=R colours=C,C,...
+    pillar X0,Y0 X1,Y1 COLOUR [edge=COLOUR]                       a column of light
+    pic NAME X,Y        piece NAME X,Y [angle=A]        held BONE X,Y [angle=A]
+
+COLOUR is `#rrggbb` or `RAMP:STEP`. Dust goes on the ground beside the body, not over it.
+
+```text
+frame 45 hitstop=80 shake=1
+  stance hit
+  fx burst 48,30 r=5 #ffd27a core=#fff6d8
+  fx puff 46,49 r=2 #8a8490
+```

@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (make and spec)
+
+- `doug make FILE.char`: one picture of every view and every clip's frames, a GIF a clip, the pixels
+  to fix marked, and one list of what to fix, worst first, with where and how (also as JSON).
+- `doug spec [TOPIC]`: the language on short cards built into the program.
+- `doug new golem|alchemist -o NEW.char`: a whole character to change, without the repository.
+
+### Changed
+
+- `doug lint` leaves out `pop` for a clip with `lint allow motion`, as `doug check --motion` does.
+
 ### Added (models, milestone 15)
 
 - A `model` block in a `.char`: a character as joints and simple solids (`ball`, `limb`, `box`,

@@ -347,6 +347,15 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - Acceptance: a **Dead Cells tier** 50-px hooded alchemist with twin daggers, a fast three-hit
   combo of key poses eased next to the keys, normal map per frame.
 
+### M16: easy to create with
+
+- [x] `doug make`: picture, clips and a list of what to fix in one command; `doug spec`: the
+  language on cards inside the program; starters without the repository.
+- [ ] Batches of variants from one file (colourways, sizes, parts) and an MCP server (`doug mcp`)
+  that returns the picture and the report.
+- [ ] The skill rebuilt round models and `doug make`, with creatures, scenery and effects;
+  installers for Windows, Linux and macOS. Done when a fresh agent makes a character with them.
+
 ## Open points (not yet assigned)
 
 - [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are

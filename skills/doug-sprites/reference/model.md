@@ -10,12 +10,15 @@ decision.
 ## Start
 
 ```sh
-cp "$DOUG_REPO/skills/doug-sprites/starter/golem.char" golem.char
-doug sprite golem.char -o golem.png --scale 8
-doug sprite golem.char --view front -o golem_front.png --scale 8
-doug sprite golem.char --clip slam -o golem_slam --scale 4
-doug lint golem.char --clips
+doug spec model
+doug spec stance
+doug new golem -o golem.char
+doug make golem.char
 ```
+
+`doug new alchemist` gives a person with two weapons instead. `make` writes `out/golem/look.png`
+(every view and frame: open it after each change), a GIF a clip and `fix.png` (the pixels it found,
+framed), and prints what to fix, worst first. It exits non-zero while something fails.
 
 ## The order of work
 
