@@ -1,0 +1,55 @@
+# The Wayside Shrine: a starting point for scenery and props, made as a model: one joint, simple
+# solids, a flame that moves between stances, and a small effect as a clip of its own.
+sprite shrine 48x60
+ink #14121a
+pass rim side=right steps=1 ramps=stone,roof
+pass outline mode=selective soften=0.0 tones=1
+glow #ffb84a #fff0b0
+
+ramp stone gen=#6c6a7a steps=5 hue=26 sat=0.3 spread=0.42
+ramp roof gen=#7a4034 steps=5 hue=26 sat=0.4 spread=0.4
+ramp moss gen=#54733a steps=4 hue=28 sat=0.4 spread=0.36
+palette winter roof=gen:#5a6c88 moss=gen:#a8b8c8
+
+slot lit yes
+variant winter palette=winter
+variant ruin lit=no
+
+model foot=24,55 pitch=12
+  joint base 0,0,0
+  joint flame base 0,20,2
+  solid base stone box 0,3,0 size=26,6,20 round=1.4
+  solid base stone box 0,8,0 size=19,5,15 round=1.2
+  solid base stone box 0,21,0 size=16,22,13 round=1.4
+  cut box 0,21,6 size=9,13,11
+  solid base #241c2a box 0,21,-1 size=9.6,13.6,3
+  solid base roof box 0,34,0 size=25,4,20 round=1.6
+  solid base roof box 0,38,0 size=17,5,14 round=1.8
+  solid base roof ball 0,43,0 r=3,3.4,3
+  solid base moss ball -8,6.6,7 r=5,2,3.4 folds=5
+  solid base moss ball 9,36,5 r=4.6,2,5 folds=5
+  solid flame #ffb84a limb 0,17.4,2 0,21,2 0,25,2 r=2.4,2.2,.6 when=${lit}:yes
+  solid flame #fff0b0 ball 0,18.2,4 r=1.4,1.7,1 when=${lit}:yes
+
+  stance rest
+  stance lick from=rest
+  turn flame 0,0,14
+  move flame 0,.8,0
+  stance duck from=rest
+  turn flame 0,0,-12
+  move flame 0,-.6,0
+
+  show main yaw=25
+  show front yaw=0
+end
+
+clip burn loop
+frame 120
+  stance rest yaw=25
+frame 120
+  stance lick
+frame 120
+  stance rest
+frame 120
+  stance duck
+end

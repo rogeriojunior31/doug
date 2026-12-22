@@ -127,6 +127,9 @@ impl Made {
             if !t.places.is_empty() {
                 out.push_str(&format!("   where: {}\n", t.places.join("; ")));
             }
+            if !t.solids.is_empty() {
+                out.push_str(&format!("   on: {}\n", t.solids.join("; ")));
+            }
             for n in t.notes.iter().take(3) {
                 out.push_str(&format!("   found: {}\n", n));
             }
@@ -151,8 +154,8 @@ impl Made {
             .iter()
             .map(|t| {
                 format!(
-                    "{{\"rule\":{},\"grade\":{},\"what\":{},\"where\":{},\"in\":{},\"found\":{},\"fix\":{}}}",
-                    str(t.rule), str(t.grade.word()), str(t.what()), list(&t.places), list(&t.parts), list(&t.notes), str(t.fix(self.model))
+                    "{{\"rule\":{},\"grade\":{},\"what\":{},\"where\":{},\"in\":{},\"on\":{},\"found\":{},\"fix\":{}}}",
+                    str(t.rule), str(t.grade.word()), str(t.what()), list(&t.places), list(&t.parts), list(&t.solids), list(&t.notes), str(t.fix(self.model))
                 )
             })
             .collect();

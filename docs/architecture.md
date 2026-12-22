@@ -20,6 +20,7 @@ module computes.
 | `main.rs` | Entry point |
 | `review.rs` | The checks in one place: `look` (lint over drawings and clips), `held` (held items and sheets), `todos` (everything to fix, by rule, with places, materials and the fix), `FIXES` (the advice) |
 | `make.rs` | A sprite drawn and checked at once: the board, the marked pixels, the GIFs and the report (`doug make`, the MCP server) |
+| `model::Owners` | Which solid each pixel of a drawing comes from, kept on the sprite for `review.rs` |
 | `mcp.rs` | The Model Context Protocol, a line of JSON a message, for clients of both generations; the tools' work is `cli.rs`'s |
 | `board.rs` | A board: many labelled pictures on one ground, enlarged alike, cells marked (`doug make`) |
 | `spec/` | The language on cards (`doug spec`), and the starters `doug new` writes |

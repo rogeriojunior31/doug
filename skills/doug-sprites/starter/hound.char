@@ -1,0 +1,108 @@
+# The Thorn Hound: a starting point for animals on four legs, made as a model: joints, simple
+# solids, stances. Its walk moves the legs in pairs, corner to corner.
+sprite hound 72x48
+ink #14121a
+pass rim side=right steps=1 ramps=pelt,mane
+pass outline mode=selective soften=0.0 tones=1
+glow #ffb84a
+
+ramp pelt gen=#6b4a3c steps=5 hue=26 sat=0.35 spread=0.42
+ramp mane gen=#3f5a48 steps=5 hue=28 sat=0.35 spread=0.42
+ramp bone gen=#b8a888 steps=4 hue=20 sat=0.35 spread=0.36
+palette ash pelt=gen:#5c6070 mane=gen:#7a3a3c
+
+slot size 1
+variant ash palette=ash
+variant pup size=0.8
+
+# x to its left, y up, z the way it faces; pixels, 0,0,0 the ground under its belly.
+model foot=34,43 pitch=8 scale=${size}
+  joint hips 0,17,-10
+  joint chest hips 0,18,-2
+  joint neck chest 0,22,10
+  joint head neck 0,27,15
+  joint jaw head 0,25,17
+  joint tail hips 0,20,-15
+  joint thigh.L hips 4.2,16,-10 mirror
+  joint shin.L thigh.L 4.6,8.5,-12.5 mirror
+  joint paw.L shin.L 4.6,2,-11 steady mirror
+  joint arm.L chest 4.4,17,7 mirror
+  joint wrist.L arm.L 4.6,9,6.5 mirror
+  joint hand.L wrist.L 4.6,2,7.5 steady mirror
+
+  solid hips pelt ball 0,17,-9 r=5.6,6,7
+  solid chest pelt ball 0,18,4 r=6.2,7.2,9
+  solid chest mane ball 0,22,5 r=5.6,5.4,8 folds=6
+  solid thigh.L pelt limb 4.2,16,-10 4.6,8.5,-12.5 r=4,2.4 mirror
+  solid shin.L pelt limb 4.6,8.5,-12.5 4.6,2.6,-11 r=2.1,1.8 mirror
+  solid paw.L pelt box 4.6,1.8,-9.8 size=4,3.6,6 round=1.4 mirror
+  solid arm.L pelt limb 4.4,17,7 4.6,9,6.5 r=3.4,2.3 mirror
+  solid wrist.L pelt limb 4.6,9,6.5 4.6,2.6,7.5 r=2.1,1.9 mirror
+  solid hand.L pelt box 4.6,1.8,8.7 size=4,3.6,6 round=1.4 mirror
+  solid neck mane limb 0,21,8 0,27,14 r=5.6,4.8 folds=5
+  solid head pelt ball 0,28,16 r=5,4.8,5.4
+  solid head pelt limb 0,26.8,19 0,26,24 r=3,2.2
+  solid head #14121a ball 0,27.2,26 r=1.3,1.1,1
+  solid jaw bone limb 0,24.6,18 0,24.2,22.6 r=1.8,1.3
+  solid head mane limb 3,31.5,14.5 4.4,36.5,12.5 r=2.1,1 mirror
+  solid head #ffb84a ball 2.9,29,19.6 r=1.3,1,1.2 mirror
+  solid tail mane limb 0,20,-15 0,24,-20 0,29,-21 r=2.6,2.6,1.2
+
+  stance rest
+  stance breathe from=rest
+  turn chest -4,0,0
+  turn neck 7,0,0
+  turn tail -10,0,0
+  stance walk-a from=rest
+  move hips 0,-.6,0
+  reach hand.L 4.6,2,14
+  reach paw.R -4.6,2,-5
+  reach hand.R -4.6,2,1.5
+  reach paw.L 4.6,2,-17
+  turn neck 6,0,0
+  turn tail 0,10,0
+  stance pass-a from=rest
+  move hips 0,.6,0
+  reach hand.L 4.6,2,7
+  reach paw.R -4.6,2,-11
+  reach hand.R -4.6,5.5,8
+  reach paw.L 4.6,5,-10
+  stance walk-b from=rest
+  move hips 0,-.6,0
+  reach hand.R -4.6,2,14
+  reach paw.L 4.6,2,-5
+  reach hand.L 4.6,2,1.5
+  reach paw.R -4.6,2,-17
+  turn neck 6,0,0
+  turn tail 0,-10,0
+  stance pass-b from=rest
+  move hips 0,.6,0
+  reach hand.R -4.6,2,7
+  reach paw.L 4.6,2,-11
+  reach hand.L 4.6,5.5,8
+  reach paw.R -4.6,5,-10
+
+  show main stance=rest yaw=65
+  show side stance=rest yaw=90
+  show front stance=rest yaw=20
+end
+
+clip idle loop
+frame 140
+  stance rest yaw=65
+frame 260 tween=1
+  stance breathe
+frame 160 tween=1
+  stance rest
+end
+
+clip walk loop
+frame 60 tween=2
+  stance walk-a yaw=65
+frame 60 tween=2
+  stance pass-a
+frame 60 tween=2
+  stance walk-b
+frame 60 tween=2
+  stance pass-b
+end

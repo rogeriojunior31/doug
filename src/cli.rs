@@ -9,7 +9,8 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
   doug mcp                 the same for agents, as a Model Context Protocol server (stdin, stdout)
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
-  doug new golem|alchemist -o NEW.char      a whole character to change
+  doug new golem|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
+                           or person to change
   doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
@@ -720,7 +721,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
         "doug_new" => {
             let (starter, file) = (need("starter")?, char_file(need("file")?)?);
             if !crate::spec::STARTERS.iter().any(|s| s.0 == starter) {
-                return Err(format!("no starter '{}' (golem, alchemist)", starter));
+                return Err(format!("no starter '{}' ({})", starter, crate::spec::starters(", ")));
             }
             cmd_new(&[starter, "-o".to_string(), file.clone()])?;
             let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
@@ -793,7 +794,7 @@ fn cmd_new(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() {
-        return Err("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char, or doug new golem|alchemist -o NEW.char".to_string());
+        return Err(format!("usage: doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char, or doug new {} -o NEW.char", crate::spec::starters("|")));
     }
     // A starter built into the program, renamed after the new file.
     if let Some((name, text)) = crate::spec::STARTERS.iter().find(|s| s.0 == file) {
@@ -1095,7 +1096,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 println!("{}: {}", n, f);
             }
             // A clip whose motion breaks the checks on purpose (a roll turns the whole body).
-            let allowed = s.lint_allow.iter().find(|(rule, clip, _)| rule == "motion" && clip == n);
+            let allowed = s.lint_allow.iter().find(|(rule, clip, _)| matches!(rule.as_str(), "motion" | "effect") && clip == n);
             if let Some((_, _, why)) = allowed {
                 println!("{}: {} faults allowed: {}", n, r.faults.len(), why);
             } else {

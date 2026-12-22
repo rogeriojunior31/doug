@@ -353,18 +353,22 @@ Today the body barely moves in an attack and turned limbs carry their light with
   language on cards inside the program; starters without the repository.
 - [x] Batches of variants from one file (`variant`, `--variant all`, `--each`; colourways, sizes with
   `scale=`, parts with `when=`) and an MCP server (`doug mcp`) that returns the picture and the report.
-- [ ] What a fresh agent tripped on while making a character over `doug mcp` (it made one in 6 makes):
+- [x] What a fresh agent tripped on while making a character over `doug mcp` (it made one in 6 makes):
   `jaggies` and `pillow` do not name the solid at fault, and nothing tells of a solid that is hidden
-  in every view or of eyes narrowed to 1 px by a turned view.
-- [ ] The skill rebuilt round models and `doug make`, with creatures, scenery and effects;
-  installers for Windows, Linux and macOS. Done when a fresh agent makes a character with them.
+  in every view or of eyes narrowed to 1 px by a turned view. Now `make` names the solids, and
+  `hidden` and `narrow` are checks.
+- [x] The skill rebuilt round models and `doug make`, with creatures, scenery and effects;
+  installers for Windows, Linux and macOS. Done when a fresh agent makes a character with them:
+  one made a hermit crab in a teapot, idle and attack, in 5 makes, with the skill alone.
+- [ ] `install.sh` was run on Linux and `install.ps1` on Windows; macOS and the release workflow have
+  not been run yet (the workflow runs on the first `v*` tag).
 
 ## Open points (not yet assigned)
 
 - [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
   (the converted warriors) do not use sheets.
-- [ ] The skill was followed by the agent that wrote it, not by a fresh agent.
+- [x] The skill was followed by the agent that wrote it, not by a fresh agent (done in M16).
 - [x] The skill's idle recipe (`reference/motion.md`, the starter goblin and the imp) holds a pose
   for 700 ms, which `doug lint --clips` now fails as `still` (and a belly pixel boils as the chest
   moves): rewritten as 300 ms / 150 ms beats with `head` lifted before `chest`, gated in

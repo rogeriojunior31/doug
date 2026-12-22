@@ -1,6 +1,7 @@
 // The checks of a sprite gathered in one place: what `doug lint` and `doug check` look at, and for
 // `doug make` one list of what to fix, worst first, with where, in what material and how.
 
+use crate::model::vec::{len, sub, V3};
 use crate::sprite::lint::{self, Grade};
 use crate::sprite::{anim, motion, sheet, Frame, Rgb, Sprite};
 
@@ -17,6 +18,11 @@ pub struct Seen {
 /// Whether `lint allow RULE WHAT because ...` is in the file.
 fn allowed<'a>(s: &'a Sprite, rule: &str, what: &str) -> Option<&'a str> {
     s.lint_allow.iter().find(|a| a.0 == rule && a.1 == what).map(|a| a.2.as_str())
+}
+
+/// Whether the clip's motion is excused: a leap on purpose, or an effect (no body at all).
+fn moves_freely(s: &Sprite, clip: &str) -> bool {
+    allowed(s, "motion", clip).is_some() || allowed(s, "effect", clip).is_some()
 }
 
 /// Lints every drawing and view, then every frame of the clips named, and each clip.
@@ -43,11 +49,20 @@ pub fn look(s: &Sprite, cx: &lint::Ctx, clips: &[String]) -> Result<Vec<Seen>, S
         let frames = anim::render_clip_untrailed(s, n)?;
         let mut whole = lint::clip(&frames, c.looped, n.starts_with("idle"), cx);
         // A clip that leaps on purpose is excused here as in `check --motion`.
-        if allowed(s, "motion", n).is_some() {
+        let effect = allowed(s, "effect", n).is_some();
+        if effect {
+            whole.clear();
+        }
+        if moves_freely(s, n) {
             whole.retain(|f| f.rule != "pop");
         }
         for (k, (_, f)) in frames.into_iter().enumerate() {
-            out.push(Seen { label: format!("clip {} frame {}", n, k), clip: Some((n.clone(), Some(k))), findings: lint::frame(&f, cx), frame: Some(f) });
+            let mut findings = lint::frame(&f, cx);
+            // Fire and smoke have no outline to judge, and few tones as they fade.
+            if effect {
+                findings.retain(|f| matches!(f.rule, "stipple" | "colours"));
+            }
+            out.push(Seen { label: format!("clip {} frame {}", n, k), clip: Some((n.clone(), Some(k))), findings, frame: Some(f) });
         }
         out.push(Seen { label: format!("clip {}", n), clip: Some((n.clone(), None)), frame: None, findings: whole });
     }
@@ -115,7 +130,7 @@ pub const FIXES: &[(&str, &str, &str, &str)] = &[
     ("orphans", "pixels no neighbour shares a colour with", "join each to a cluster of 2 or more, or remove it", "fewer `folds=`, or bigger solids: a detail under 1.5 px breaks into lone pixels"),
     ("specks", "a lone dot in a flat field", "recolour the dot to its field, or make it a `glint` or `glow` if it is meant", "drop the tiny solid or grow it to 1.5 px"),
     ("stipple", "a checker of two colours", "use a flat tone between the two; keep dust (`puff`) off the body", "keep dust (`puff`) off the body and on the ground beside it"),
-    ("speckle", "1-pixel tone islands inside a material", "merge tones into clusters of 2 or more; `pass despeckle`", "fewer ramp steps (4) or `spread=` near 0.35; fewer `folds=`"),
+    ("speckle", "1-pixel tone islands inside a material", "merge tones into clusters of 2 or more; `pass despeckle`", "a bigger or rounder solid there, or two thin ones made one; 4 ramp steps, `spread=` near 0.35, fewer `folds=`"),
     ("jaggies", "a silhouette whose steps grow and shrink unevenly", "redraw the edge so step runs change steadily (1,1,2,2,3)", "nudge the solid or its angle by half a pixel or a few degrees; round a `box`"),
     ("doubles", "corners the outline does not need", "remove the corner pixel of the L", "nudge the solid by half a pixel; `pass outline mode=selective`"),
     ("banding", "tone bands that run beside the outline", "shade by the light, not by the distance to the edge: break or widen the band", "fewer steps, or turn the part so its light is not even along it; a blade may keep it"),
@@ -124,6 +139,8 @@ pub const FIXES: &[(&str, &str, &str, &str)] = &[
     ("flat", "a part all in one tone", "give it a light and a dark side: two tones or more", "more `spread=` in its ramp, or a rounder shape"),
     ("tones", "too few tones to show form", "4 or more steps a material", "4 or more steps a material"),
     ("colours", "too many colours", "share dark steps between ramps, drop a ramp or a step", "fewer `steps=` (4 or 5 a material), share ramps between solids"),
+    ("hidden", "a solid that no view and no frame shows, or barely", "", "move it out of what covers it, or remove it; under clothes it may be meant"),
+    ("narrow", "a small detail (an eye) turned to a sliver 1 pixel wide", "", "move it toward the middle of the face, make it wider, or turn the view less (`yaw=`)"),
     ("head", "the head is too small to hold a face", "draw it 7 px wide or more", "make the head's solids 7 px wide or more"),
     ("silhouette", "the figure is a blob in black", "open space between limbs, weapon and body", "move hands and weapon out of the body (`reach`, `aim`), feet apart"),
     ("ground", "the edge melts into the background", "a lighter edge material, or `pass rim`", "a lighter edge material, or `pass rim`"),
@@ -145,6 +162,8 @@ pub struct Todo {
     pub places: Vec<String>,
     /// The materials the found pixels are in, most first.
     pub parts: Vec<String>,
+    /// In a model: the solids they are on, most first, as the file writes them.
+    pub solids: Vec<String>,
     /// What was measured, where a sentence says more than the rule's name.
     pub notes: Vec<String>,
     /// The worst picture (an index into what `look` saw) and its cells.
@@ -218,7 +237,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
                 all.push(Found { rule: "edge", grade: Grade::Warn, at: (Some(n.clone()), vec![k]), value: cells.len() as f64, cells, seen: first.map(|i| i + k), note: None });
             }
         }
-        if allowed(s, "motion", n).is_none() {
+        if !moves_freely(s, n) {
             for fault in motion::check(s, n)?.faults {
                 let (name, text) = fault.split_once(": ").unwrap_or((&fault, ""));
                 let rule = FIXES.iter().find(|f| f.0 == name).map_or("pop", |f| f.0);
@@ -226,6 +245,16 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
                 all.push(Found { rule, grade: Grade::Fail, seen: at.last().and_then(|k| first.map(|i| i + k)).or(first), at: (Some(n.clone()), at), cells: Vec::new(), value: 0.0, note: Some(format!("{} {}", n, text)) });
             }
         }
+    }
+    for (rule, i, cells, note) in solids_lost(s, seen) {
+        let at = match seen[i].clip.as_ref() {
+            Some((c, k)) => (Some(c.clone()), k.iter().copied().collect()),
+            None => (None, vec![i]),
+        };
+        // A hidden solid is nowhere: only its name says something.
+        let at = if rule == "hidden" { (None, Vec::new()) } else { at };
+        let pic = (rule != "hidden").then_some(i);
+        all.push(Found { rule, grade: Grade::Warn, at, value: cells.len() as f64, cells, seen: pic, note });
     }
     for (_, line) in held(s, &s.name, clips)?.into_iter().filter(|l| l.0) {
         all.push(Found { rule: "held", grade: Grade::Fail, at: (None, Vec::new()), cells: Vec::new(), seen: None, value: 0.0, note: Some(line) });
@@ -243,6 +272,8 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
         }
         let low = lint::RULES.iter().any(|r| r.name == *rule && r.low);
         let mut places: Vec<String> = here.iter().filter(|f| f.at.0.is_none()).flat_map(|f| f.at.1.iter().map(|&i| seen[i].label.clone())).collect();
+        let mut once = std::collections::HashSet::new();
+        places.retain(|p| once.insert(p.clone()));
         for n in clips {
             let mut k: Vec<usize> = here.iter().filter(|f| f.at.0.as_ref() == Some(n)).flat_map(|f| f.at.1.iter().copied()).collect();
             k.sort();
@@ -258,8 +289,15 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             places.retain(|p| p != "drawing main (odd)");
         }
         let mut count: Vec<(String, usize)> = Vec::new();
+        let mut on: Vec<(String, usize)> = Vec::new();
         for f in &here {
             let Some(pic) = f.seen.and_then(|i| seen[i].frame.as_ref()) else { continue };
+            for name in f.seen.map_or(Vec::new(), |i| solids_of(s, &seen[i], &f.cells)) {
+                match on.iter_mut().find(|c| c.0 == name) {
+                    Some(c) => c.1 += 1,
+                    None => on.push((name, 1)),
+                }
+            }
             for &(x, y) in f.cells.iter().filter(|c| c.0 >= 0 && c.1 >= 0 && (c.0 as usize) < pic.w && (c.1 as usize) < pic.h) {
                 if let Some(name) = pic.px[y as usize * pic.w + x as usize].and_then(|c| material(s, cx, c)) {
                     match count.iter_mut().find(|c| c.0 == name) {
@@ -270,6 +308,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             }
         }
         count.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        on.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let better = |a: &Found, b: &Found| (a.grade, if low { -a.value } else { a.value }).partial_cmp(&(b.grade, if low { -b.value } else { b.value })) == Some(std::cmp::Ordering::Greater);
         let mut worst = 0;
         for i in 1..here.len() {
@@ -282,6 +321,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             grade: here[worst].grade,
             places,
             parts: count.into_iter().take(3).map(|c| c.0).collect(),
+            solids: on.into_iter().take(3).map(|c| c.0).collect(),
             notes: here.iter().filter_map(|f| f.note.clone()).collect(),
             worst: here[worst].seen.map(|i| (i, here[worst].cells.clone())),
             value: here.len() as f64,
@@ -290,7 +330,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
     let ramps: Vec<_> = lint::ramps(s).into_iter().filter(|r| !r.warn.is_empty()).collect();
     if !ramps.is_empty() {
         let notes = ramps.iter().map(|r| format!("{}: {}", r.name, r.warn.join("; "))).collect();
-        out.push(Todo { rule: "ramp", grade: Grade::Warn, places: ramps.iter().map(|r| format!("ramp {}", r.name)).collect(), parts: Vec::new(), notes, worst: None, value: 0.0 });
+        out.push(Todo { rule: "ramp", grade: Grade::Warn, places: ramps.iter().map(|r| format!("ramp {}", r.name)).collect(), parts: Vec::new(), solids: Vec::new(), notes, worst: None, value: 0.0 });
     }
     out.sort_by(|a, b| b.grade.cmp(&a.grade).then(b.value.partial_cmp(&a.value).unwrap_or(std::cmp::Ordering::Equal)));
     Ok(out)
@@ -301,6 +341,82 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
 fn cut_off(f: &Frame, cx: &lint::Ctx) -> Vec<(i32, i32)> {
     let body = |c: Rgb| c != cx.ink && cx.tone.get(&c).map_or(true, |t| t.1 > 0);
     (0..f.px.len()).filter(|&j| f.px[j].is_some_and(body)).map(|j| (j % f.w, j / f.w)).filter(|&(x, y)| x == 0 || y == 0 || x + 1 == f.w).map(|(x, y)| (x as i32, y as i32)).collect()
+}
+
+/// The view of the model a picture shows, and where the drawing's corner is on it; None when the
+/// frame's operations moved cells about.
+fn drawing<'a>(s: &'a Sprite, l: &Seen) -> Option<(&'a (f64, Vec<Option<usize>>), i32, i32)> {
+    let own = s.owners.as_ref()?;
+    match &l.clip {
+        None => own.pics.get(match l.label.strip_prefix("drawing ")? {
+            "main" | "main (odd)" => "",
+            v => v,
+        }).map(|p| (p, 0, 0)),
+        Some((c, k)) => {
+            let c = s.clips.iter().find(|x| &x.name == c)?;
+            let f = c.frames.get((*k)?).filter(|f| f.ops.is_empty())?;
+            Some((own.pics.get(f.bare_view.as_ref()?)?, c.origin.0 + f.shift.0, c.origin.1 + f.shift.1))
+        }
+    }
+}
+
+/// The solid each cell is on, or beside (the outline lies next to its solid).
+fn solids_of(s: &Sprite, l: &Seen, cells: &[(i32, i32)]) -> Vec<String> {
+    let (Some(own), Some(((_, pic), dx, dy))) = (s.owners.as_ref(), drawing(s, l)) else { return Vec::new() };
+    let at = |x: i32, y: i32| if x < 0 || y < 0 || x >= s.w as i32 || y >= s.h as i32 { None } else { pic[y as usize * s.w + x as usize] };
+    const NEAR: [(i32, i32); 9] = [(0, 0), (0, 1), (1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
+    cells.iter().filter_map(|&(x, y)| NEAR.iter().find_map(|n| at(x - dx + n.0, y - dy + n.1))).map(|k| own.names[k].clone()).collect()
+}
+
+/// The solids that hardly show in any picture, and the small paired ones (eyes) that a view turned
+/// 60 degrees or less narrows to 1 pixel: the rule, the picture, the cells and what to say.
+fn solids_lost(s: &Sprite, seen: &[Seen]) -> Vec<(&'static str, usize, Vec<(i32, i32)>, Option<String>)> {
+    let mut out = Vec::new();
+    let (Some(own), Some(m)) = (s.owners.as_ref(), s.model.as_ref()) else { return out };
+    let mut most: std::collections::HashMap<&str, (usize, usize)> = std::collections::HashMap::new();
+    for (k, name) in own.names.iter().enumerate() {
+        let n = own.pics.values().map(|p| p.1.iter().filter(|o| **o == Some(k)).count()).max().unwrap_or(0);
+        let e = most.entry(name).or_default();
+        *e = (e.0.max(n), e.1.max(own.alone[k]));
+    }
+    let mut told: Vec<&str> = Vec::new();
+    for name in &own.names {
+        let (n, alone) = most[name.as_str()];
+        if alone > 0 && n * 10 < alone && !told.contains(&name.as_str()) {
+            told.push(name);
+            out.push(("hidden", 0, Vec::new(), Some(format!("{}: {} of its {} pixels show at most", name, n, alone))));
+        }
+    }
+    // An eye: the small paired solids of a joint in the middle that lie on one another (its white,
+    // its light), one group a side.
+    let mut eyes: Vec<(V3, usize, Vec<usize>)> = Vec::new();
+    for (k, solid) in m.solids.iter().enumerate() {
+        let (c, r) = solid.shape.bound();
+        let sided = m.joints[solid.joint].name.ends_with(".L") || m.joints[solid.joint].name.ends_with(".R");
+        if sided || r * m.scale > 2.6 || own.names.iter().filter(|n| **n == own.names[k]).count() != 2 {
+            continue;
+        }
+        match eyes.iter_mut().find(|e| e.1 == solid.joint && len(sub(e.0, c)) < 1.6) {
+            Some(e) => e.2.push(k),
+            None => eyes.push((c, solid.joint, vec![k])),
+        }
+    }
+    let shows = |pic: &[Option<usize>], eye: &[usize]| -> Vec<(i32, i32)> { pic.iter().enumerate().filter(|o| o.1.map_or(false, |k| eye.contains(&k))).map(|(j, _)| ((j % s.w) as i32, (j / s.w) as i32)).collect() };
+    let wide = |c: &[(i32, i32)]| c.iter().map(|c| c.0).max().zip(c.iter().map(|c| c.0).min()).map_or(0, |(b, a)| b - a + 1);
+    for (_, _, eye) in &eyes {
+        if own.pics.values().all(|p| wide(&shows(&p.1, eye)) < 2) {
+            continue;
+        }
+        for (i, l) in seen.iter().enumerate().filter(|l| !l.1.label.ends_with("(odd)")) {
+            let Some(((yaw, pic), dx, dy)) = drawing(s, l) else { continue };
+            let turned = (yaw + 180.0).rem_euclid(360.0) - 180.0;
+            let cells = shows(pic, eye);
+            if turned.abs() <= 60.0 && wide(&cells) == 1 {
+                out.push(("narrow", i, cells.iter().map(|c| (c.0 + dx, c.1 + dy)).collect(), None));
+            }
+        }
+    }
+    out
 }
 
 /// The name of the ramp a colour is in, or `ink`.
@@ -352,6 +468,20 @@ mod tests {
         let t = pop(&format!("{}{}", rows, clip)).expect("a pop");
         assert_eq!(t.places, ["clip jump frames 0-1"]);
         assert!(pop(&format!("{}lint allow motion jump because it leaps\n{}", rows, clip)).is_none());
+    }
+
+    #[test]
+    fn a_model_s_faults_name_their_solid() {
+        let t = |eye: &str| list(&read(&format!(
+            "sprite m 30x30\nramp a gen=#6a6470 steps=4\nmodel foot=15,26\njoint head 0,0,0\nsolid head a ball 0,12,0 r=9\n\
+             solid head a ball 0,12,0 r=3,2,2\nsolid head #ff0000 ball {} r=1.3 mirror\nshow main\nshow turned yaw=50\nend\n", eye)));
+        let find = |t: &[Todo], r: &str| t.iter().find(|t| t.rule == r).map(|t| (t.places.clone(), t.solids.clone(), t.notes.clone()));
+        // The ball inside the head; and an eye far out on it, a sliver when it turns.
+        let far = t("5.5,12,7.2");
+        assert!(find(&far, "hidden").expect("hidden").2[0].starts_with("solid head a ball 0,12,0 r=3,2,2: 0 of"));
+        let narrow = find(&far, "narrow").expect("narrow");
+        assert_eq!((narrow.0, narrow.1), (vec!["drawing turned".to_string()], vec!["solid head #ff0000 ball 5.5,12,7.2 r=1.3".to_string()]));
+        assert!(find(&t("2,12,8.6"), "narrow").is_none());
     }
 
     #[test]

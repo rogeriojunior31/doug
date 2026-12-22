@@ -20,12 +20,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug mcp`: a Model Context Protocol server with `doug_spec`, `doug_new`, `doug_make` (which
   returns the pictures) and `doug_export`.
 
+### Added (creatures, scenery, effects, installers)
+
+- `size JOINT K|X,Y,Z` in a stance: a joint and what it holds bigger, smaller, squashed or gone.
+- Starters `hound` (four legs, a walk), `shrine` (scenery with a flame) and `burst` (a blast).
+- `doug make` names the solids a fault is on, and finds `hidden` solids and `narrow` eyes.
+- `lint allow effect CLIP because ...`: a clip of fire or smoke is not judged as a body.
+- `install.sh` (Linux, macOS) and `install.ps1` (Windows), and a workflow that builds the archives
+  for each system when a `v*` tag is pushed.
+
 ### Fixed
 
 - `doug watch --palette NAME` watched the file in its plain colours.
+- `doug mcp` ended on a fault inside a tool in release builds: it now answers with an error.
 
 ### Changed
 
+- The agent skill is built round models and `doug make`; drawing by hand moved to `reference/rows.md`.
 - `doug lint` leaves out `pop` for a clip with `lint allow motion`, as `doug check --motion` does.
 
 ### Added (models, milestone 15)

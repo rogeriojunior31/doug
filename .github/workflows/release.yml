@@ -1,0 +1,45 @@
+# On a tag `v*`: tests and builds doug on each system, and puts the archives on a draft release.
+# Each archive holds the program, the installers and the agent skill.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    env:
+      # The Windows program needs no runtime installed.
+      RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo test --release
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: pack
+        run: |
+          d=doug-${GITHUB_REF_NAME}-${{ matrix.target }}
+          mkdir -p "$d/skills"
+          cp target/${{ matrix.target }}/release/doug* "$d/" 2>/dev/null || true
+          rm -f "$d"/*.d "$d"/*.pdb
+          ls "$d"/doug*
+          cp -R skills/doug-sprites "$d/skills/"
+          cp install.sh install.ps1 LICENSE README.md "$d/"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$d.zip" "$d"; else tar czf "$d.tar.gz" "$d"; fi
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." || true
+          gh release upload "$GITHUB_REF_NAME" $(ls doug-*.zip doug-*.tar.gz 2>/dev/null) --clobber

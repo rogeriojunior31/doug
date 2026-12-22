@@ -84,9 +84,9 @@ fn facing(s: &Solid, p: V3, light: V3) -> f64 {
     v
 }
 
-/// The model in a pose, seen at `yaw`. `trail`: the blades of these joints smear from where they
+/// The model in a pose, seen at `yaw`, and the solid each pixel met. `trail`: the blades of these joints smear from where they
 /// stood in an earlier pose.
-pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> Vec<Cell> {
+pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Vec<Option<usize>>) {
     let cam = Camera::new(m, yaw);
     let pl = pose.places(&m.joints);
     let light = add(add(mul(cam.right, m.light[0]), mul(cam.up, m.light[1])), mul(cam.eye, m.light[2]));
@@ -98,7 +98,8 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
             let (c, r) = s.shape.bound();
             let p = &pl[s.joint];
             let (x, y, near) = cam.see(p.put(c));
-            (x, y, near, (r + 0.1) * m.scale, p.q.inv().apply(light), p.q.inv().apply(cam.eye))
+            let big = p.size[0].max(p.size[1]).max(p.size[2]);
+            (x, y, near, (r * big + 0.1) * m.scale, p.q.inv().apply(light), p.toward(cam.eye))
         })
         .collect();
     let mut hits: Vec<Option<Hit>> = vec![None; w * h];
@@ -113,6 +114,10 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                 }
                 // March from the ball's near side to its far one, in the solid's rest pose.
                 let p = &pl[s.joint];
+                let small = p.size[0].min(p.size[1]).min(p.size[2]);
+                if small < 0.02 {
+                    continue; // shrunk away
+                }
                 let o = p.back(cam.point(px, py, near + r));
                 let mut t = 0.0;
                 while t * m.scale < 2.0 * r {
@@ -124,7 +129,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                         }
                         break;
                     }
-                    t += (d * 0.85).max(0.03);
+                    t += (d * 0.85 * small).max(0.03);
                 }
             }
             hits[y * w + x] = best.map(|(k, near, q)| Hit { solid: k, near, v: facing(&m.solids[k], q, seen[k].4) });
@@ -149,7 +154,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
     if let Some((from, joints)) = trail {
         smear(m, &cam, from, pose, joints, steps, w, h, &hits, &mut out);
     }
-    out
+    (out, hits.iter().map(|h| h.map(|h| h.solid)).collect())
 }
 
 /// A tone alone among its material's takes its neighbours' middle one: tones stay in clusters.

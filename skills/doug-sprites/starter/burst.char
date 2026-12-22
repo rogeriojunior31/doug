@@ -1,0 +1,247 @@
+# The Ember Burst: a starting point for effects, made as a model: balls of fire on joints of their
+# own that a stance moves, grows and shrinks (`size`), then smoke. Lay it over a scene.
+sprite burst 72x72
+ink #2a1420
+glow #fff6d8 #ffd27a #ff9a3c
+
+ramp fire from=#6a2024,#c04a24,#ff9a3c,#ffd27a steps=5
+ramp smoke gen=#5c4e58 steps=4 hue=20 sat=0.2 spread=0.36
+palette venom fire=#1c4a34,#2f7038,#5ca83e,#a4dc56,#e0ff9a smoke=gen:#4a5648
+
+variant venom palette=venom
+
+# 0,0,0 is the middle of the blast.
+model foot=36,38 pitch=0 light=-.3,.6,.75
+  joint core 0,0,0
+  joint a -9,3,3
+  joint b 9,4,2
+  joint c 0,10,-1
+  joint d -5,-6,4
+  joint e 6,-6,3
+  joint f 0,1,5
+  joint as -9,3,0
+  joint bs 9,4,-1
+  joint cs 0,10,-4
+  joint ds -5,-6,1
+  joint es 6,-6,0
+  joint fs 0,1,2
+  solid core #fff6d8 ball 0,0,9 r=9
+  solid a fire ball -9,3,3 r=7
+  solid b fire ball 9,4,2 r=7.5
+  solid c fire ball 0,10,-1 r=8
+  solid d fire ball -5,-6,4 r=6.5
+  solid e fire ball 6,-6,3 r=6.5
+  solid f fire ball 0,1,5 r=7.5
+  solid as smoke ball -9,3,0 r=6.5
+  solid bs smoke ball 9,4,-1 r=7.0
+  solid cs smoke ball 0,10,-4 r=7.5
+  solid ds smoke ball -5,-6,1 r=6.0
+  solid es smoke ball 6,-6,0 r=6.0
+  solid fs smoke ball 0,1,2 r=7.0
+  stance spark
+  size core 0.45
+  size a 0.00
+  move a 0.0,0.0,0
+  size as 0.00
+  move as 0.0,0.0,0
+  size b 0.00
+  move b 0.0,0.0,0
+  size bs 0.00
+  move bs 0.0,0.0,0
+  size c 0.00
+  move c 0.0,0.0,0
+  size cs 0.00
+  move cs 0.0,0.0,0
+  size d 0.00
+  move d 0.0,0.0,0
+  size ds 0.00
+  move ds 0.0,0.0,0
+  size e 0.00
+  move e 0.0,0.0,0
+  size es 0.00
+  move es 0.0,0.0,0
+  size f 0.00
+  move f 0.0,0.0,0
+  size fs 0.00
+  move fs 0.0,0.0,0
+  stance flash
+  size core 1.5
+  size a 0.77
+  move a 2.7,-0.9,0
+  size as 0.00
+  move as 0.0,0.0,0
+  size b 0.90
+  move b -2.7,-1.2,0
+  size bs 0.00
+  move bs 0.0,0.0,0
+  size c 0.77
+  move c -0.0,-3.0,0
+  size cs 0.00
+  move cs 0.0,0.0,0
+  size d 0.90
+  move d 1.5,1.8,0
+  size ds 0.00
+  move ds 0.0,0.0,0
+  size e 0.77
+  move e -1.8,1.8,0
+  size es 0.00
+  move es 0.0,0.0,0
+  size f 0.90
+  move f -0.0,-0.3,0
+  size fs 0.00
+  move fs 0.0,0.0,0
+  stance ball
+  size core 0.7
+  size a 1.06
+  move a -0.5,0.2,0
+  size as 0.48
+  move as 0.0,0.0,0
+  size b 1.25
+  move b 0.5,0.2,0
+  size bs 0.60
+  move bs 0.0,0.0,0
+  size c 1.06
+  move c 0.0,0.5,0
+  size cs 0.48
+  move cs 0.0,0.0,0
+  size d 1.25
+  move d -0.3,-0.3,0
+  size ds 0.60
+  move ds 0.0,0.0,0
+  size e 1.06
+  move e 0.3,-0.3,0
+  size es 0.48
+  move es 0.0,0.0,0
+  size f 1.25
+  move f 0.0,0.1,0
+  size fs 0.60
+  move fs 0.0,0.0,0
+  stance bloom
+  size core 0
+  size a 0.85
+  move a -4.5,3.5,0
+  size as 0.88
+  move as -4.5,4.7,0
+  size b 1.00
+  move b 4.5,4.0,0
+  size bs 1.10
+  move bs 4.5,5.2,0
+  size c 0.85
+  move c 0.0,7.0,0
+  size cs 0.88
+  move cs 0.0,8.2,0
+  size d 1.00
+  move d -2.5,-1.0,0
+  size ds 1.10
+  move ds -2.5,0.2,0
+  size e 0.85
+  move e 3.0,-1.0,0
+  size es 0.88
+  move es 3.0,0.2,0
+  size f 1.00
+  move f 0.0,2.5,0
+  size fs 1.10
+  move fs 0.0,3.7,0
+  stance smoke
+  size core 0
+  size a 0.34
+  move a -6.3,7.1,0
+  size as 0.76
+  move as -7.7,10.6,0
+  size b 0.40
+  move b 6.3,7.8,0
+  size bs 0.95
+  move bs 7.7,11.4,0
+  size c 0.34
+  move c 0.0,12.0,0
+  size cs 0.76
+  move cs 0.0,16.5,0
+  size d 0.40
+  move d -3.5,0.8,0
+  size ds 0.95
+  move ds -4.2,2.9,0
+  size e 0.34
+  move e 4.2,0.8,0
+  size es 0.76
+  move es 5.1,2.9,0
+  size f 0.40
+  move f 0.0,5.7,0
+  size fs 0.95
+  move fs 0.0,8.8,0
+  stance thin
+  size core 0
+  size a 0.00
+  move a -7.2,10.4,0
+  size as 0.48
+  move as -9.9,16.1,0
+  size b 0.00
+  move b 7.2,11.2,0
+  size bs 0.60
+  move bs 9.9,17.2,0
+  size c 0.00
+  move c 0.0,16.0,0
+  size cs 0.48
+  move cs 0.0,23.8,0
+  size d 0.00
+  move d -4.0,3.2,0
+  size ds 0.60
+  move ds -5.5,6.2,0
+  size e 0.00
+  move e 4.8,3.2,0
+  size es 0.48
+  move es 6.6,6.2,0
+  size f 0.00
+  move f 0.0,8.8,0
+  size fs 0.60
+  move fs 0.0,13.9,0
+  stance gone
+  size core 0
+  size a 0.00
+  move a -8.1,13.7,0
+  size as 0.20
+  move as -11.2,21.4,0
+  size b 0.00
+  move b 8.1,14.6,0
+  size bs 0.25
+  move bs 11.2,22.6,0
+  size c 0.00
+  move c 0.0,20.0,0
+  size cs 0.20
+  move cs 0.0,30.1,0
+  size d 0.00
+  move d -4.5,5.6,0
+  size ds 0.25
+  move ds -6.2,10.1,0
+  size e 0.00
+  move e 5.4,5.6,0
+  size es 0.20
+  move es 7.5,10.1,0
+  size f 0.00
+  move f 0.0,11.9,0
+  size fs 0.25
+  move fs 0.0,18.9,0
+  show main stance=ball
+end
+
+lint allow effect burst because fire and smoke have no outline and jump on purpose
+
+clip burst
+frame 40
+  stance spark
+  fx burst 36,38 r=12 #ffd27a core=#fff6d8
+frame 50 hitstop=30
+  stance flash
+  fx burst 36,38 r=30 #ff9a3c tip=#c04a24 core=#fff6d8
+frame 60
+  stance ball
+  fx ring 36,38 r=27 #ffd27a
+frame 60 tween=2 ease=out
+  stance bloom
+  fx dots #ffd27a 7,24 8,24 64,22 65,22 12,60 13,60 58,61 59,61
+frame 70 tween=2
+  stance smoke
+frame 80 tween=2
+  stance thin
+frame 80
+  stance gone
+end

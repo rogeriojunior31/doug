@@ -146,7 +146,7 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
             let (dw, dh) = (((p.2 - p.0) - (q.2 - q.0)).abs(), (p.1 - q.1).abs());
             if dw > POP_W || dh > POP_H {
                 r.pops += 1;
-                r.faults.push(format!("pop: frame {} to {}: the trunk's box changes {} wide, its top {} (at most {}, {})", a, b, dw, dh, POP_W, POP_H));
+                r.faults.push(format!("pop: frame {} to {}: the trunk's box (the figure without its thin parts) changes {} wide, its top {} (at most {}, {})", a, b, dw, dh, POP_W, POP_H));
             }
         }
         // A piece appearing from nowhere.
@@ -172,7 +172,7 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
     let get = |rule: &str| lin.iter().find(|f| f.rule == rule).map_or(0.0, |f| f.value);
     r.still = get("still");
     if r.still > STILL {
-        r.faults.push(format!("still: the idle holds one picture {} ms (at most {})", r.still, STILL));
+        r.faults.push(format!("still: the idle holds one picture {} ms (fails over {}; aim for 300)", r.still, STILL));
     }
     let h = holds(&frames);
     r.cadence = uneven(&h);

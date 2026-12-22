@@ -3,6 +3,9 @@
 
 use super::vec::*;
 
+/// A joint's own turn, move and size.
+type Own = (Quat, V3, V3);
+
 /// A joint: where it stands at rest, and its parent (always an earlier joint).
 #[derive(Clone, Debug)]
 pub struct Joint {
@@ -33,47 +36,54 @@ pub struct Stance {
     pub shift: Vec<(usize, V3)>,
     pub reach: Vec<(usize, Reach)>,
     pub aim: Vec<(usize, V3)>,
+    /// How many times its size at rest, along the rest pose's axes.
+    pub size: Vec<(usize, V3)>,
 }
 
 /// A solved stance: each joint's own turn and move, and the points its planted joints keep.
 #[derive(Clone, Debug)]
 pub struct Pose {
-    own: Vec<(Quat, V3)>,
+    own: Vec<Own>,
     pins: Vec<(usize, V3)>,
 }
 
-/// Where a joint is: a point `p` of the rest pose goes to `at + q(p - rest)`.
+/// Where a joint is: a point `p` of the rest pose goes to `at + q(size * (p - rest))`.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
     pub q: Quat,
     pub at: V3,
     pub rest: V3,
+    pub size: V3,
 }
 
 impl Place {
     pub fn put(&self, p: V3) -> V3 {
-        add(self.at, self.q.apply(sub(p, self.rest)))
+        add(self.at, self.q.apply(times(sub(p, self.rest), self.size)))
     }
     pub fn back(&self, p: V3) -> V3 {
-        add(self.rest, self.q.inv().apply(sub(p, self.at)))
+        add(self.rest, self.toward(sub(p, self.at)))
+    }
+    /// A direction, turned and sized back into the rest pose.
+    pub fn toward(&self, d: V3) -> V3 {
+        times(self.q.inv().apply(d), self.size.map(|k| 1.0 / k.max(1e-6)))
     }
 }
 
 /// Every joint's place, from its own turn and move and its parents'.
-fn places(js: &[Joint], own: &[(Quat, V3)]) -> Vec<Place> {
+fn places(js: &[Joint], own: &[Own]) -> Vec<Place> {
     let mut out: Vec<Place> = Vec::with_capacity(js.len());
-    for (j, (q, mv)) in js.iter().zip(own) {
-        let (pq, at) = match j.parent {
-            Some(p) => (out[p].q, out[p].put(add(j.at, *mv))),
-            None => (Quat::ID, add(j.at, *mv)),
+    for (j, (q, mv, k)) in js.iter().zip(own) {
+        let (pq, at, size) = match j.parent {
+            Some(p) => (out[p].q, out[p].put(add(j.at, *mv)), times(out[p].size, *k)),
+            None => (Quat::ID, add(j.at, *mv), *k),
         };
-        out.push(Place { q: if j.steady { *q } else { pq.then(*q) }, at, rest: j.at });
+        out.push(Place { q: if j.steady { *q } else { pq.then(*q) }, at, rest: j.at, size });
     }
     out
 }
 
 /// Turns a joint so it stands at `q` in the model.
-fn set(js: &[Joint], pl: &[Place], own: &mut [(Quat, V3)], j: usize, q: Quat) {
+fn set(js: &[Joint], pl: &[Place], own: &mut [Own], j: usize, q: Quat) {
     own[j].0 = match js[j].parent {
         Some(p) if !js[j].steady => pl[p].q.inv().then(q),
         _ => q,
@@ -82,7 +92,7 @@ fn set(js: &[Joint], pl: &[Place], own: &mut [(Quat, V3)], j: usize, q: Quat) {
 
 /// Puts joint `end` on `to` by turning its parent and grandparent; out of reach, it stretches
 /// straight toward the point.
-fn reach(js: &[Joint], own: &mut [(Quat, V3)], end: usize, to: V3, bend: Option<V3>) {
+fn reach(js: &[Joint], own: &mut [Own], end: usize, to: V3, bend: Option<V3>) {
     let (Some(mid), Some(top)) = (js[end].parent, js[end].parent.and_then(|m| js[m].parent)) else { return };
     let pl = places(js, own);
     let (s, e, h) = (pl[top].at, pl[mid].at, pl[end].at);
@@ -111,12 +121,15 @@ fn reach(js: &[Joint], own: &mut [(Quat, V3)], end: usize, to: V3, bend: Option<
 
 impl Pose {
     pub fn of(js: &[Joint], st: &Stance) -> Pose {
-        let mut own = vec![(Quat::ID, [0.0; 3]); js.len()];
+        let mut own = vec![(Quat::ID, [0.0; 3], [1.0; 3]); js.len()];
         for (j, t) in &st.turn {
             own[*j].0 = Quat::turn(*t);
         }
         for (j, m) in &st.shift {
             own[*j].1 = *m;
+        }
+        for (j, k) in &st.size {
+            own[*j].2 = *k;
         }
         let mut pins = Vec::new();
         // In joint order, so a hand carried by an arm finds that arm already placed.
@@ -142,7 +155,7 @@ impl Pose {
         if e >= 1.0 {
             return to.clone();
         }
-        let mut own: Vec<(Quat, V3)> = self.own.iter().zip(&to.own).map(|(a, b)| (a.0.slerp(b.0, e), lerp(a.1, b.1, e))).collect();
+        let mut own: Vec<Own> = self.own.iter().zip(&to.own).map(|(a, b)| (a.0.slerp(b.0, e), lerp(a.1, b.1, e), lerp(a.2, b.2, e))).collect();
         let mut pins = Vec::new();
         for (j, a) in &self.pins {
             if let Some((_, b)) = to.pins.iter().find(|(k, b)| k == j && len(sub(*a, *b)) < 1.0) {
@@ -189,6 +202,16 @@ mod tests {
             let pl = a.blend(&b, k as f64 / 10.0, &js).places(&js);
             assert!(len(sub(pl[3].at, [4.0, 4.0, 3.0])) < 1e-3, "{}: {:?}", k, pl[3].at);
         }
+    }
+
+    #[test]
+    fn a_size_carries_to_what_the_joint_holds_and_undoes_itself() {
+        let js = leg();
+        let pl = Pose::of(&js, &Stance { size: vec![(1, [2.0, 0.5, 1.0])], ..Stance::default() }).places(&js);
+        // The shin stands half as far below the thigh, and is itself half as tall.
+        assert!((pl[2].at[1] - 15.0).abs() < 1e-9 && pl[2].size == [2.0, 0.5, 1.0]);
+        let p = [4.0, 7.0, 2.0];
+        assert!(len(sub(pl[2].back(pl[2].put(p)), p)) < 1e-9);
     }
 
     #[test]

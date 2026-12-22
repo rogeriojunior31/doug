@@ -23,6 +23,8 @@ pub enum Shape {
 /// A solid: its joint, its material (an index into the model's), its shape and what is cut out.
 #[derive(Clone, Debug)]
 pub struct Solid {
+    /// Its line in the file, up to its place: what a report calls it.
+    pub name: String,
     pub joint: usize,
     pub mat: usize,
     pub shape: Shape,

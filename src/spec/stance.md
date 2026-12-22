@@ -3,7 +3,9 @@
 Inside the `model` block, below the solids:
 
     stance NAME [from=OTHER]            starts a pose, from a copy of another
-    turn JOINT LEAN,TWIST,TILT          degrees: lean forward, twist about the vertical, tilt sideways
+    turn JOINT LEAN,TWIST,TILT          degrees: lean forward, twist about the vertical, tilt sideways;
+                                        above 0: forward, toward its left, its left side up
+    size JOINT K|X,Y,Z                  the joint and all it holds, K times as big; 0 hides it
     move JOINT X,Y,Z                    from its rest place (hips down to crouch)
     reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]
         puts a hand or foot on a point; the two joints above it bend; bend: which way the elbow
@@ -13,6 +15,9 @@ Inside the `model` block, below the solids:
 - Feet first: `reach` both, apart and one ahead. A foot on the same point in two stances stays put.
 - Then hips, then the lean and twist of the chest, then turn the head back so it faces the foe.
 - Then the hands, then `aim` the weapon. Give an elbow that enters the body a `bend=` outward.
+- `mirror` is for joints and solids: a stance names both sides. The other side's numbers are the same
+  with X, twist and tilt negated.
+- Weight: in a landing `size hips 1.1,.88,1.1`, in a leap `size hips .94,1.1,.94`: squash, stretch.
 - A strike is three stances: wind-up (twist away, weapon back, weight back), hit (twist through,
   arm long, front foot out), and the guard it returns to. Push them further than feels right.
 

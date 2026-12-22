@@ -104,6 +104,8 @@ pub struct Sprite {
     /// Lint rules waived on purpose, with the reason (`lint allow RULE TARGET because ...`): (rule,
     /// target, reason).
     pub lint_allow: Vec<(String, String, String)>,
+    /// Which solid of the model each pixel of its drawings comes from.
+    pub owners: Option<std::sync::Arc<crate::model::Owners>>,
     /// Angle sheets of the bones with `angles=N`, by bone index (built when the file is read).
     pub sheets: HashMap<usize, sheet::Sheet>,
     /// Approved `angle` blocks as read: (bone, degrees, cells), applied when the sheets are built.

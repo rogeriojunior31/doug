@@ -105,8 +105,13 @@ mistake in the file is shown with its line and the card to read.
 `stance`, `clip`, `frame`, `item`, `colour`, `rows`, `rig`, `style`, `fix` (what each fault means), or
 `all`. The whole files on the cards are drawn and checked by the unit tests.
 
-`doug new golem -o NEW.char` and `doug new alchemist -o NEW.char` write a whole character built into
-the program, named after the new file.
+`doug new STARTER -o NEW.char` writes a whole file built into the program, named after the new file:
+`golem` (a creature, with variants), `hound` (an animal on four legs, walking), `shrine` (scenery, with
+a flame), `burst` (an effect: a blast that turns to smoke) or `alchemist` (a person with two weapons).
+
+For a model, `make` names the solids each fault is on (`on:`, as the file writes them) and adds two
+checks: `hidden` (a solid of which no picture shows a tenth) and `narrow` (an eye that a view turned
+60 degrees or less narrows to 1 pixel).
 
 ```sh
 doug spec start
@@ -172,6 +177,7 @@ files the agent names, with the rights of whoever starts it.
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
+| `lint allow effect CLIP because REASON` | The clip is an effect (fire, smoke), with no body: the outline, tone and motion checks leave it out |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a
@@ -203,9 +209,10 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `mirror` on a `NAME.L` or `.R` joint makes its twin |
 | `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
-| `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the four lines below fill it |
+| `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the five lines below fill it |
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
 | `move JOINT X,Y,Z` | Moves a joint from its rest place |
+| `size JOINT K\|X,Y,Z` | Draws the joint and all it holds K times as big (0 to 20; 0 hides it), or so many times along each axis of the rest pose: squash and stretch, a flame that grows, smoke that thins |
 | `reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points |
 | `aim JOINT X,Y,Z` | Points the joint's `axis` in a direction |
 | `show VIEW [stance=NAME] [yaw=DEG]` | Makes a drawing: `main` is the main one, any other name a view. Yaw 0 faces the viewer, 90 the right, 180 away |

@@ -249,7 +249,7 @@ impl Model {
                     Some(r) => self.mat(r)?,
                     None => mat,
                 };
-                let s = Solid { joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, smear };
+                let s = Solid { name: words[..words.len().min(6)].join(" "), joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, smear };
                 // when=VALUE:A,B keeps the solid (and its cuts) only while VALUE is A or B.
                 let keep = match l.kv.get("when").map(|w| w.split_once(':').ok_or("when is VALUE:A,B (a slot's value and those that keep it)")).transpose()? {
                     Some((v, among)) => among.split(',').any(|a| a == v),
@@ -295,6 +295,23 @@ impl Model {
                 st.name = name.to_string();
                 self.stances.push(st);
             }
+            "size" => {
+                // size JOINT K|X,Y,Z: the joint and what it holds, K times as big; 0 hides it.
+                l.known(&[])?;
+                let [name, by] = l.bare[..] else { return Err("size JOINT K|X,Y,Z".to_string()) };
+                let (j, k) = (self.joint(name)?, nums(by)?);
+                let k = match k[..] {
+                    [k] => [k; 3],
+                    [x, y, z] => [x, y, z],
+                    _ => return Err("size JOINT K|X,Y,Z".to_string()),
+                };
+                if k.iter().any(|k| *k < 0.0 || *k > 20.0) {
+                    return Err("a size is from 0 to 20".to_string());
+                }
+                let Some(st) = self.stances.last_mut() else { return Ok(()) };
+                st.size.retain(|x| x.0 != j);
+                st.size.push((j, k));
+            }
             "turn" | "move" | "reach" | "aim" => {
                 l.known(if words[0] == "reach" { &["on", "bend"] } else { &[] })?;
                 let [name, at] = l.bare[..] else { return Err(format!("{} JOINT X,Y,Z", words[0])) };
@@ -326,7 +343,7 @@ impl Model {
                 let stance = l.kv.get("stance").map(|s| self.stance(s)).transpose()?;
                 self.shows.push(Show { view: view.to_string(), stance, yaw: l.num("yaw", 0.0)? });
             }
-            w => return Err(format!("unknown model line '{}' (joint, solid, cut, stance, turn, move, reach, aim, show)", w)),
+            w => return Err(format!("unknown model line '{}' (joint, solid, cut, stance, turn, move, size, reach, aim, show)", w)),
         }
         Ok(())
     }

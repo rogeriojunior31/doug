@@ -18,8 +18,16 @@ const CARDS: &[(&str, &str)] = &[
 /// Whole characters `doug new NAME` starts from.
 pub const STARTERS: &[(&str, &str)] = &[
     ("golem", include_str!("../../skills/doug-sprites/starter/golem.char")),
+    ("hound", include_str!("../../skills/doug-sprites/starter/hound.char")),
+    ("shrine", include_str!("../../skills/doug-sprites/starter/shrine.char")),
+    ("burst", include_str!("../../skills/doug-sprites/starter/burst.char")),
     ("alchemist", include_str!("../../examples/artist/alchemist.char")),
 ];
+
+/// The starters' names, with `sep` between.
+pub fn starters(sep: &str) -> String {
+    STARTERS.iter().map(|s| s.0).collect::<Vec<_>>().join(sep)
+}
 
 /// The card for a topic; `all` is every one.
 pub fn card(topic: &str) -> Option<String> {
@@ -50,7 +58,7 @@ fn fixes() -> String {
 pub fn about(word: &str) -> Option<&'static str> {
     Some(match word {
         "model" | "joint" | "solid" | "cut" | "show" => "model",
-        "stance" | "turn" | "aim" | "reach" | "move" => "stance",
+        "stance" | "turn" | "aim" | "reach" | "move" | "size" => "stance",
         "clip" | "frame" | "follow" => "clip",
         "view" | "set" | "pose" | "shift" | "recolor" | "lamp" | "dissolve" | "afterimage" => "frame",
         "under" | "back" | "over" | "fx" | "pic" | "piece" => "item",

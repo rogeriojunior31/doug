@@ -83,3 +83,9 @@ CHANGELOG. Frames that come from the reference app are never re-recorded from Do
 - LF line endings. For scripted edits on Windows, write with `newline=''` (Python) so files don't
   turn CRLF.
 - Small commits whose message says what changed and how it was checked.
+
+## Releases
+
+A pushed tag `v*` runs `.github/workflows/release.yml`: tests and builds on Windows, Linux and macOS,
+and a draft release with an archive a system (the program, the installers, the agent skill). The
+installers use what lies beside them: the program of an archive, or the checkout, built with cargo.

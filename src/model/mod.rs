@@ -69,6 +69,17 @@ impl Posed {
     }
 }
 
+/// Which solid each pixel of a drawing made from the model comes from, for the checks that name it.
+#[derive(Debug, Default)]
+pub struct Owners {
+    /// Each solid's line in the file.
+    pub names: Vec<String>,
+    /// How many pixels each solid would show with nothing before it, in the `show` where it is biggest.
+    pub alone: Vec<usize>,
+    /// By view (the main drawing's name is empty): its yaw and each pixel's solid.
+    pub pics: HashMap<String, (f64, Vec<Option<usize>>)>,
+}
+
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /// Draws the model's shows and the clips' stances into the sprite's drawings.
@@ -90,8 +101,16 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     let at = |p: &Posed| poses[p.from].blend(&poses[p.to], p.e, &m.joints);
     // Every picture, then the chars they need, so a file's regions come out in one order.
     let mut made: Vec<(Option<String>, Vec<render::Cell>)> = Vec::new();
+    let mut own = Owners { names: m.solids.iter().map(|x| x.name.clone()).collect(), alone: vec![0; m.solids.len()], pics: HashMap::new() };
     for v in &m.shows {
-        let g = render::draw(&m, s.w, s.h, v.stance.map_or(&rest, |i| &poses[i]), v.yaw, &steps, None);
+        let pose = v.stance.map_or(&rest, |i| &poses[i]);
+        let (g, o) = render::draw(&m, s.w, s.h, pose, v.yaw, &steps, None);
+        for (k, solid) in m.solids.iter().enumerate() {
+            let one = Model { solids: vec![solid.clone()], ..m.clone() };
+            let n = render::draw(&one, s.w, s.h, pose, v.yaw, &steps, None).1.iter().flatten().count();
+            own.alone[k] = own.alone[k].max(n);
+        }
+        own.pics.insert(if v.view == "main" { String::new() } else { v.view.clone() }, (v.yaw, o));
         made.push(((v.view != "main").then(|| v.view.clone()), g));
     }
     let mut known: HashMap<String, String> = HashMap::new();
@@ -110,7 +129,9 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
                     .entry(key)
                     .or_insert_with(|| {
                         let name = format!("{}#{}{}", c.name, i, tag);
-                        made.push((Some(name.clone()), render::draw(&m, s.w, s.h, &pose, p.yaw, &steps, trail.map(|t| (t, &p.trail[..])))));
+                        let (g, o) = render::draw(&m, s.w, s.h, &pose, p.yaw, &steps, trail.map(|t| (t, &p.trail[..])));
+                        own.pics.insert(name.clone(), (p.yaw, o));
+                        made.push((Some(name.clone()), g));
                         name
                     })
                     .clone()
@@ -157,6 +178,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         }
     }
     s.model = Some(m);
+    s.owners = Some(std::sync::Arc::new(own));
     Ok(())
 }
 

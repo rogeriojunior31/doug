@@ -16,6 +16,9 @@
 
 COLOUR is `#rrggbb` or `RAMP:STEP`. Dust goes on the ground beside the body, not over it.
 
+A big effect (fire, smoke, magic) reads better as a model: balls on joints of their own that stances
+`move` and `size`: `doug new burst`. Its clip says `lint allow effect CLIP because ...`: no body to judge.
+
 ```text
 frame 45 hitstop=80 shake=1
   stance hit

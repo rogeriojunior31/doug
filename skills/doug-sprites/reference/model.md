@@ -9,6 +9,8 @@ decision.
 
 ## Start
 
+Whole files to start from: `golem` (below), `hound`, `shrine`, `burst`, `alchemist`.
+
 ```sh
 doug spec model
 doug spec stance
@@ -39,11 +41,26 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
    file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.
 
+## Clips of a model
+
+| Clip | Stances and timing |
+|---|---|
+| Idle, `loop` | rest, breathe: 140 ms, 260 `tween=1`, 160 back. Chest and head move against each other; one loose part (tail, cloth) as well |
+| Walk, `loop` | contact A, passing A, contact B, passing B, 60 ms with `tween=2` each, the first too. Hips lowest in contact, highest in passing; four legs move corner to corner (`hound`) |
+| Strike | wind-up away from the target held 100 to 160 ms, 2 frames of 35 `ease=in` with `trail=`, contact with `hitstop=`, follow-through held 80, recovery `tween=4` or more (`golem`, `alchemist`) |
+| Hurt | the head and chest thrown back at once with `recolor`, held 80, recovery `tween=3` |
+| Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |
+| Effect | joints of their own that `move` and `size`; the biggest change first, then slower (`burst`) |
+
+Look at a new stance alone, with a `show` line, before putting it in a clip.
+
 ## What goes wrong
 
 - **A pale, noisy surface**: too many ramp steps on a small part. Use 4 steps and `spread=` near 0.35.
 - **`pillow` on a dark material** seen from the lit side: raise its base colour or turn the body.
 - **`boil` in an idle**: slow turns move a tone's edge pixel by pixel. Use fewer in-betweens
   (`tween=1` or 2) and a slightly bigger move.
+- **`hidden`**: a solid under others that no picture shows: remove it, or move it out.
+- **`narrow`**: an eye turned to a sliver: bring it toward the middle of the face.
 - **A limb through the body**: give `reach` a `bend=` that points the elbow outward.
 - **Two weapons merge into one shape**: aim them at different heights.

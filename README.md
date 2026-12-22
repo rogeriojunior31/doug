@@ -227,8 +227,8 @@ Doug follows the craft of hand-made pixel art, not a filter over a render.
 ## In five minutes
 
 ```sh
-cargo build --release
-PATH="$PWD/target/release:$PATH"
+./install.sh                                # Linux, macOS (Windows: .\install.ps1 -AddPath); add --skill
+                                            # (-Skill) for the agent skill; builds with cargo
 mkdir -p out/try && cd out/try
 
 # A whole character, then everything at once: one picture of all views and frames, a GIF a clip,
@@ -236,6 +236,7 @@ mkdir -p out/try && cd out/try
 doug new golem -o rocky.char
 doug make rocky.char                        # look at out/rocky/look.png, edit, make again
 doug make rocky.char --variant all          # every version of it side by side: out/rocky/cast.png
+doug new hound -o fox.char                  # or shrine (scenery), burst (an effect), alchemist (a person)
 claude mcp add doug -- doug mcp             # or: an agent draws and sees the picture in the chat
 
 # Or a small drawing made of pixels, one command at a time
@@ -259,7 +260,7 @@ doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-cond
 ```
 
 To draw with an AI agent, the [agent skill](skills/doug-sprites/SKILL.md) gives the same workflow
-step by step, with recipes for idle, attack, hurt, death and hop, and the common pitfalls.
+step by step: a starter, the make-and-look loop, clips, versions and export.
 
 ## What is in the repo
 
