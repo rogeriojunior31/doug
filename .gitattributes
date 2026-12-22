@@ -1,0 +1,4 @@
+# The cards, starters and skill are compiled into the program as they are: LF on every system.
+* text=auto eol=lf
+*.png binary
+*.gif binary

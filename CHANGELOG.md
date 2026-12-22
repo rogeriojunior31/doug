@@ -25,6 +25,11 @@ The first release, with archives for Windows, Linux and macOS.
   between leaning and closing up to join them. The friar's and the pilgrim's attacks use it: the
   torso used to slide over a skirt that stood still, up to 6 px, as if cut in two.
 
+### Fixed (a clone on Windows)
+
+- `.gitattributes` keeps LF everywhere. With `core.autocrlf` on, the cards built into the program had
+  CRLF, and the examples on them were not found.
+
 ### Added (easier with an agent)
 
 - `doug setup claude`: the agent skill (now inside the program) and the MCP server in Claude Code, with
