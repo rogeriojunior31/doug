@@ -11,6 +11,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   scenes of a folder as they change. Clips play at their times and step frame by frame with onion skin;
   every version is kept, compared side by side and gone back to; a brush painted over what is
   wrong, on one frame, several or the whole clip, leaves a note.
+- `lint allow tile DRAWING because REASON`: a tile that covers the ground is not judged as a figure.
+- The live page fits the figure itself, not the empty canvas round it: a small character on a wide
+  canvas shows larger (the duelist at 8x, was 5x).
+- The goblin starter and the skill's imp carry their own look: where the skill is installed, they no longer
+  ask for a style file that is not there.
+- The castellan's halberd blow spreads its weight over more frames, and the rig example's idle no
+  longer holds one picture for 750 ms. No example fails its checks, and `regress.sh` keeps it so.
 - `doug look FILE.char [--clip NAME] [--frames 4-7] [--view NAME] [--area X0,Y0,X1,Y1]` and the MCP tool
   `doug_look`: up to 4 frames large, with rulers, what moved since the frame before, and what the
   checks found in each. The skill and the server ask an agent to go through every clip with it.

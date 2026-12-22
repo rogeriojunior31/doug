@@ -25,6 +25,11 @@ fn moves_freely(s: &Sprite, clip: &str) -> bool {
     allowed(s, "motion", clip).is_some() || allowed(s, "effect", clip).is_some()
 }
 
+/// What still counts on a tile: it fills its canvas, so it has no outline, figure or edge to judge.
+fn of_a_tile(f: &lint::Finding) -> bool {
+    !matches!(f.rule, "gaps" | "silhouette" | "edge" | "tones" | "head")
+}
+
 /// Lints every drawing and view, then every frame of the clips named, and each clip.
 pub fn look(s: &Sprite, cx: &lint::Ctx, clips: &[String]) -> Result<Vec<Seen>, String> {
     let mut out: Vec<Seen> = Vec::new();
@@ -39,11 +44,18 @@ pub fn look(s: &Sprite, cx: &lint::Ctx, clips: &[String]) -> Result<Vec<Seen>, S
         if v.is_none() {
             findings.extend(lint::head(s));
         }
+        if allowed(s, "tile", v.unwrap_or("main")).is_some() {
+            findings.retain(of_a_tile);
+        }
         out.push(Seen { label: format!("drawing {}", v.unwrap_or("main")), clip: None, frame: Some(f), findings });
     }
     // The odd frame (flicker, sparks; the main drawing again when it has none).
     let f = s.render(None, true)?;
-    out.push(Seen { label: "drawing main (odd)".to_string(), clip: None, findings: lint::frame(&f, cx), frame: Some(f) });
+    let mut findings = lint::frame(&f, cx);
+    if allowed(s, "tile", "main").is_some() {
+        findings.retain(of_a_tile);
+    }
+    out.push(Seen { label: "drawing main (odd)".to_string(), clip: None, findings, frame: Some(f) });
     for n in clips {
         let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
         let frames = anim::render_clip_untrailed(s, n)?;
@@ -481,6 +493,18 @@ fn material(s: &Sprite, cx: &lint::Ctx, c: Rgb) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tile_is_not_judged_as_a_figure() {
+        let of = |allow: &str| {
+            let rows = "aaaabbbb\n".repeat(8);
+            let s = crate::sprite::format::parse(&format!("sprite t 8x8\nink #101010\n{}region a #405030\nregion b #607040\nrows\n{}end\n", allow, rows), &|p: &str| Err(p.to_string())).unwrap();
+            let cx = lint::Ctx::of(&s);
+            look(&s, &cx, &[]).unwrap().iter().flat_map(|p| p.findings.iter().map(|f| f.rule)).collect::<Vec<_>>()
+        };
+        assert!(of("").contains(&"gaps"));
+        assert!(!of("lint allow tile main because it covers the ground\n").iter().any(|r| matches!(*r, "gaps" | "silhouette" | "edge" | "tones")));
+    }
 
     fn read(text: &str) -> Sprite {
         crate::sprite::format::parse(text, &|_: &str| Err("none".to_string())).expect("parses")

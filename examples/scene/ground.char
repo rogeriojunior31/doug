@@ -2,6 +2,9 @@
 # Written by tools/artist/ground.py: change it there.
 sprite ground 64x64
 ink #12121a
+lint allow tile main because it covers the ground edge to edge
+lint allow tile b because it covers the ground edge to edge
+lint allow tile c because it covers the ground edge to edge
 region a #35483e
 region b #435c44
 region c #5b7a50

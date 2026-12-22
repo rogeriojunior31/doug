@@ -70,7 +70,7 @@ out = """# Wet grass, seen from above, for `ground` in a scene: three tiles of 6
 # Written by tools/artist/ground.py: change it there.
 sprite ground 64x64
 ink #12121a
-region a #35483e
+""" + "".join(f"lint allow tile {v} because it covers the ground edge to edge\n" for v in VIEWS) + """region a #35483e
 region b #435c44
 region c #5b7a50
 region d #7c985c

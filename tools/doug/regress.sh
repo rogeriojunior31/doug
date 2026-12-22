@@ -162,6 +162,16 @@ cmp -s examples/scene/ground.char "$tmp/ground.char" || { cp "$tmp/ground.char" 
 "$exe" scene examples/scene/cloister.scene -o "$tmp/cloister.gif"
 cmp -s "$tmp/cloister.gif" docs/media/cloister.gif || { echo "FAIL: the cloister scene differs from docs/media/cloister.gif (look at it, then: doug scene examples/scene/cloister.scene -o docs/media/cloister.gif)"; exit 1; }
 "$exe" lint examples/asked/cat.char --clips > "$tmp/asked.txt" || { echo "FAIL: examples/asked/cat.char fails lint"; exit 1; }
+echo "== examples (doug make: no example a person opens has a fail)"
+mkdir "$tmp/made"
+for f in examples/artist/*.char examples/asked/*.char examples/rig/*.char examples/scene/*.char skills/doug-sprites/starter/*.char skills/doug-sprites/examples/*.char; do
+  id=$(basename "$f" .char)
+  { "$exe" make "$f" -o "$tmp/made/$id" > "$tmp/made/$id.log" 2>&1 || echo "FAIL: doug make $f" >> "$tmp/made/$id.log"; } &
+  while [ "$(jobs -r | wc -l)" -ge 4 ]; do wait -n || true; done
+done
+wait
+if grep -E "^[0-9]+\. fail|^FAIL|^error" "$tmp"/made/*.log; then echo "FAIL: an example fails its own checks (doug make names what and where)"; exit 1; fi
+echo "ok: doug make finds no fail in $(ls "$tmp"/made/*.log | wc -l) examples"
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

@@ -19,12 +19,11 @@ Pick one:
 | A humanoid warrior quickly (helm or species head, cape, weapon) | `doug new` on the humanoid template ([templates.md](templates.md)) |
 | An existing sheet in the app format | `doug import SHEET.json -o NAME.char` ([export.md](export.md)) |
 
-The starter is an 18x22 goblin with a rig and an idle clip; its `style` line names `vults.style`,
-so copy that beside it:
+The starter is an 18x22 goblin with a rig and an idle clip; its `pass` lines
+are its look (a `style FILE` line reads them from a file several characters share):
 
 ```sh
 cp "$DOUG_REPO/skills/doug-sprites/starter/goblin.char" imp.char
-cp "$DOUG_REPO/examples/vults/vults.style" .
 ```
 
 From the template instead (a plain file you then edit; its paths already point into the repo):

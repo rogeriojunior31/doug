@@ -1,7 +1,14 @@
 # A small character to start from: a drawing, its materials, a rig and an idle clip.
-# Copy it beside a style file (`style` below names one), rename it, then change everything.
+# Copy it, rename it, then change everything. The `pass` lines are its look.
 sprite goblin 18x22
-style vults.style
+ink #15141a
+pass shade weights=0.45,0.55 cuts=0.3,0.75 light=top-left
+pass despeckle times=2
+pass lamp near=0.55 mix=0.42 mix-odd=0.5 far=0.3
+pass lift-dark below=0.13
+pass glints color=#f6f8fb
+pass sparks color=#ffd25a
+pass outline mode=selective soften=0.2
 
 # Materials: ramps are tones dark to light (4 suit the shade pass); a region gives a char its look.
 ramp skin  #23361f #3b5a2c #5f8a3c #8fbf5a

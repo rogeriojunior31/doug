@@ -383,6 +383,7 @@ Today the body barely moves in an attack and turned limbs carry their light with
   several, that reach the agent with the solids and materials in it.
 - [x] `doug look` (`doug_look`): an agent goes through a clip up close, with rulers and what moved. On the
   friar's old attack it shows the torso moving and the skirt standing still, which `look.png` hid.
+- [ ] A tile is not checked for its seams: `lint allow tile` only leaves out what does not concern it.
 - [ ] What an agent finds with `doug look` is not marked on the live page for the user.
 - [ ] The live page shows a file as it is written: no choice of slots, `palette` or `variant` yet. Its
   words are English only. A scene's checks are not listed.

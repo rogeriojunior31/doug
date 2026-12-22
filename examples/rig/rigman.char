@@ -88,7 +88,7 @@ region Z smear
 # Idle: the body leans a little forward and back, the head nods a pixel a beat late, the sword
 # arm and the far arm sway; the feet stay planted by IK.
 clip idle canvas=36x40 at=3,2 loop
-frame 600
+frame 150
   reach shin to=15,32 bend=+
   reach fshin to=11,32 bend=+
 frame 150 tween=3 ease=in-out
@@ -104,7 +104,7 @@ frame 150
   pose farm angle=5
   reach shin to=15,32 bend=+
   reach fshin to=11,32 bend=+
-frame 400
+frame 150
   pose hips angle=3
   pose head by=0,1
   pose arm angle=-6

@@ -13,9 +13,8 @@ cargo build --release
 PATH="$PWD/target/release:$PATH"          # in Git Bash on Windows too; or call target/release/doug
 mkdir -p out/try && cd out/try
 
-# 1. A small character to start from, and the style it names
+# 1. A small character to start from
 cp ../../skills/doug-sprites/starter/goblin.char imp.char
-cp ../../examples/vults/vults.style .
 
 # 2. Draw it, 10 times enlarged, and open imp.png
 doug sprite imp.char -o imp.png --scale 10
@@ -235,6 +234,7 @@ files the agent names, with the rights of whoever starts it.
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
 | `lint allow effect CLIP because REASON` | The clip is an effect (fire, smoke), with no body: the outline, tone and motion checks leave it out |
+| `lint allow tile DRAWING because REASON` | The drawing (`main` or a view) is a tile that fills its canvas: the outline, silhouette, edge and tone-count checks leave it out |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a

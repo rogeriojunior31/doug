@@ -15,6 +15,7 @@ let pin = null; // what a note is about: { key, frame, to, cells: Set of "x,y", 
 let hover = null; // the pixel under the brush
 let playing = !calm, left = 0, last = 0, zoom = 0; // zoom 0 fits
 let shown = 8; // the enlargement in use
+let win = { x: 0, y: 0, w: 1, h: 1 }; // the part of the canvas on the stage
 
 const key = (s) => (s.drawing ? "d:" : "c:") + s.name;
 const strips = () => state?.drawn?.strips ?? [];
@@ -176,6 +177,12 @@ function frames() {
   }));
   current();
 }
+// The part of the canvas on the stage: what the strip draws on, and a little room.
+function part(s, then) {
+  const same = then && then.w === s.w && then.h === s.h ? [s, then] : [s], m = 3;
+  const x = Math.max(0, Math.min(...same.map((t) => t.box[0])) - m), y = Math.max(0, Math.min(...same.map((t) => t.box[1])) - m);
+  return { x, y, w: Math.min(s.w, Math.max(...same.map((t) => t.box[0] + t.box[2])) + m) - x, h: Math.min(s.h, Math.max(...same.map((t) => t.box[1] + t.box[3])) + m) - y };
+}
 function fits(s, two) {
   const v = $("view"), w = (v.clientWidth - 32 - (two ? 24 : 0)) / (two ? 2 : 1), h = v.clientHeight - 32 - (two ? 28 : 0);
   return Math.max(1, Math.floor(Math.min(w / s.w, h / s.h, 16)));
@@ -186,16 +193,18 @@ function stage() {
   $("now").firstElementChild.hidden = !old;
   $("now").hidden = !s;
   if (!s) return;
-  shown = zoom || fits(s, !!old);
+  win = part(s, then);
+  const was = then && (then.w === s.w && then.h === s.h ? win : part(then));
+  shown = zoom || Math.min(fits(win, !!old), was ? fits(was, true) : 16);
   $("fit").textContent = shown + "x";
-  const size = (c, t) => { c.width = t.w; c.height = t.h; c.style.width = t.w * shown + "px"; c.style.height = t.h * shown + "px"; };
-  const art = $("now").querySelector(".art"), c = (size(art, s), art.getContext("2d"));
+  const size = (c, t) => { c.width = t.w; c.height = t.h; c.style.width = t.w * shown + "px"; c.style.height = t.h * shown + "px"; c.getContext("2d").translate(-t.x, -t.y); };
+  const art = $("now").querySelector(".art"), c = (size(art, win), art.getContext("2d"));
   if ($("onion").checked && at.frame > 0) paint(c, s, at.frame - 1, 0.35);
   paint(c, s, at.frame);
   if (old) {
     const a = $("old").querySelector(".art");
     $("old").firstElementChild.textContent = then ? `Version ${old.version}` : `Version ${old.version}: no ${s.name} yet`;
-    size(a, then ?? s);
+    size(a, was ?? win);
     if (then) paint(a.getContext("2d"), then, Math.min(at.frame, then.frames.length - 1));
   }
   over(s);
@@ -206,8 +215,9 @@ function stage() {
 // Faults, notes and the pin, over the picture at the screen's own pixels.
 function over(s) {
   const o = $("now").querySelector(".over"), d = devicePixelRatio || 1, z = shown * d;
-  o.width = s.w * z; o.height = s.h * z; o.style.width = s.w * shown + "px"; o.style.height = s.h * shown + "px";
-  const c = o.getContext("2d");
+  o.width = win.w * z; o.height = win.h * z; o.style.width = win.w * shown + "px"; o.style.height = win.h * shown + "px";
+  const c = o.getContext("2d"), X0 = win.x * z, Y0 = win.y * z;
+  c.translate(-X0, -Y0);
   const box = (x, y, color, grow = 0) => {
     const r = [x * z - grow * d, y * z - grow * d, z + 2 * grow * d, z + 2 * grow * d];
     c.lineWidth = 3 * d; c.strokeStyle = "#000"; c.strokeRect(...r);
@@ -233,7 +243,7 @@ function over(s) {
   for (const n of waiting().filter((n) => here(n) && count(n))) {
     area(new Set(n.area.flatMap(([y, a, b]) => Array.from({ length: b - a + 1 }, (_, i) => `${a + i},${y}`))), "#63e6c0");
     const top = n.area.reduce((a, r) => (r[0] < a[0] || (r[0] === a[0] && r[2] > a[2]) ? r : a));
-    const r = 9 * d, x = Math.min(o.width - r - 1, (top[2] + 1) * z + r), y = Math.max(r + 1, top[0] * z - r);
+    const r = 9 * d, x = Math.min(X0 + o.width - r - 1, (top[2] + 1) * z + r), y = Math.max(Y0 + r + 1, top[0] * z - r);
     c.fillStyle = "#0d3b30"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
     c.fillStyle = "#fff"; c.font = `600 ${11 * d}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(n.id, x, y + d * 0.5);
   }
@@ -307,7 +317,7 @@ function dab(x, y, s) {
 }
 let stroke = null; // the pixels this stroke added, and where the brush was last
 const board = $("now").querySelector(".over");
-const pixel = (e) => { const r = board.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / shown), Math.floor((e.clientY - r.top) / shown)]; };
+const pixel = (e) => { const r = board.getBoundingClientRect(); return [win.x + Math.floor((e.clientX - r.left) / shown), win.y + Math.floor((e.clientY - r.top) / shown)]; };
 function brushTo([x, y]) {
   const s = strip(), [px, py] = stroke.at ?? [x, y], n = Math.max(1, Math.abs(x - px), Math.abs(y - py));
   // A quick hand leaves no gaps.

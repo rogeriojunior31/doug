@@ -56,7 +56,7 @@ frame 300
   reach ffore to=halberd
   reach shin to=28,63
   reach fshin to=20,63
-frame anticipation tween=2
+frame anticipation tween=3
   pose hips by=-1,1
   pose chest angle=-2 by=0,0
   reach fore to=31,17 bend=-
@@ -65,22 +65,22 @@ frame anticipation tween=2
   reach shin to=28,63
   reach fshin to=20,63
 frame anticipation 300 from=previous
-  pose hips by=-2,1
+  pose hips by=-1,1
   pose chest angle=-4 by=0,0
   reach fore to=30,15 bend=-
   pose halberd angle=-68
 frame stretch 50 from=previous
-  pose hips by=0,1
+  pose hips by=0,2
   pose chest angle=0 by=0,0
   reach fore to=37,15 bend=+
   pose halberd angle=24 smear=ŝ depth=0.15
 frame stretch 50 from=previous
-  pose hips by=2,2
-  pose chest angle=3 by=0,0
-  reach fore to=41,26
+  pose hips by=1,2
+  pose chest angle=2 by=0,0
+  reach fore to=40,24
   pose halberd angle=88 smear=ŝ depth=0.15
 frame contact 90 hitstop=100 shake=1 from=previous
-  pose hips by=4,3
+  pose hips by=3,3
   pose chest angle=6 by=0,0
   reach fore to=45,34
   pose halberd angle=124
@@ -91,7 +91,7 @@ frame hold 300 from=previous
   reach fore to=45,35
   pose halberd angle=128
   fx puff 63,61 r=4 #6c6672 inner=#9a94a0
-frame recovery tween=6 ease=out
+frame recovery tween=7 ease=out
   reach fore to=36,36
   pose halberd angle=8
   reach ffore to=halberd

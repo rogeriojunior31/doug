@@ -2,7 +2,14 @@
 # redrawn with horns and a pitchfork. Every clip block of motion.md is in this file as written;
 # tools/doug/skill_check.sh checks that and renders every clip.
 sprite imp 21x22
-style ../../../examples/vults/vults.style
+ink #15141a
+pass shade weights=0.45,0.55 cuts=0.3,0.75 light=top-left
+pass despeckle times=2
+pass lamp near=0.55 mix=0.42 mix-odd=0.5 far=0.3
+pass lift-dark below=0.13
+pass glints color=#f6f8fb
+pass sparks color=#ffd25a
+pass outline mode=selective soften=0.2
 
 ramp skin  #4a1416 #7a2224 #b83a34 #e0604c
 ramp horn  #6b6250 #a39a80 #d4ccb2 #f2ecdc

@@ -66,8 +66,10 @@ app step by step, where the files are, and what to do when something fails.
 Say "open the live page", or run `doug live` in the folder. It follows the agent from the first sketch
 to the last clip: play and step through frames, put any earlier version beside the present one, and
 paint over what is wrong to leave a note, on one frame or several. The agent gets the clip, the frames,
-the area and the materials in it,
-and its answer shows on the page. It runs on your computer only.
+the area and the materials in it, and its answer shows on the page. It runs on your computer only.
+
+The agent looks closely too: `doug look` shows it a few frames large, with what moved between them, so
+it can find a body that comes apart before you do.
 
 <p align="center">
   <img src="docs/media/live.png" width="860" alt="The live page: a friar's attack stopped on frame 10 with a note on his belt, the frames below with their times, and three versions of the file">
