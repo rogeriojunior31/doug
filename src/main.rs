@@ -11,6 +11,7 @@ mod mcp;
 mod model;
 mod review;
 mod scene;
+mod setup;
 mod spec;
 mod sprite;
 

@@ -672,12 +672,19 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], snap: &[(usize, usize)], (l
                 owned[k] = cells.len();
                 (cells, false)
             }
+            None if b.planted => (planted(&own(k), (ox, oy), |x, y| src[(y * w + x) as usize] != EMPTY), false),
             None => (rotate::rotate_with(&own(k), pivot, posed[k].world, b.method), rotate::quarter(posed[k].world).is_none()),
         };
+        // A planted part's cells are already where they belong.
+        let (ox, oy) = if b.planted { (0, 0) } else { (ox, oy) };
         for (x, y, ch) in cells {
             let (x, y) = (x + ox, y + oy);
             if s.sheets.contains_key(&k) {
                 drawn[k].push((x, y, ch));
+            }
+            // What lies over a planted part and is not posed (a lantern on a belt) stays over it.
+            if b.planted && x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) as usize] != EMPTY && !hole((y * w + x) as usize) {
+                continue;
             }
             if x >= 0 && y >= 0 && x < w && y < h && !(behind && g.cells[(y * w + x) as usize] != EMPTY) {
                 g.cells[(y * w + x) as usize] = ch;
@@ -696,6 +703,81 @@ fn apply_bones(s: &Sprite, g: &mut Grid, ops: &[Op], snap: &[(usize, usize)], (l
         }
     }
     Tracked { who, owned, drawn }
+}
+
+/// A planted part whose top went by `(dx, dy)`: its lowest row stays, the rows above lean by
+/// their share of `dx`. For `dy` the part gets shorter or taller by whole rows: those most like the row
+/// above them, one from each stretch of its height, so trims and hems keep their pixels. `drawn`:
+/// whether the drawing has anything at a cell (what covers the part, not a gap between two feet).
+fn planted(cells: &[rotate::Cell], (dx, dy): (i32, i32), drawn: impl Fn(i32, i32) -> bool) -> Vec<rotate::Cell> {
+    let (Some(top), Some(low)) = (cells.iter().map(|c| c.1).min(), cells.iter().map(|c| c.1).max()) else {
+        return Vec::new();
+    };
+    let mut rows: Vec<Vec<(i32, char)>> = vec![Vec::new(); (low - top + 1) as usize];
+    for &(x, y, ch) in cells {
+        rows[(y - top) as usize].push((x, ch));
+    }
+    // Under what covers it as drawn, the part goes on as beside it.
+    for (y, row) in (top..).zip(&mut rows) {
+        row.sort_unstable();
+        for i in 1..row.len() {
+            let ((a, ch), (b, _)) = (row[i - 1], row[i]);
+            row.extend((a + 1..b).filter(|&x| drawn(x, y)).map(|x| (x, ch)));
+        }
+    }
+    let n = rows.len();
+    // The first and the last row always stay.
+    let count = (dy.unsigned_abs() as usize).min(n.saturating_sub(2));
+    // How many cells differ between row `a`, moved `by` across, and row `b`.
+    let differ = |a: usize, by: i32, b: usize| {
+        let gone = rows[a].iter().filter(|&&(x, c)| !rows[b].contains(&(x + by, c))).count();
+        gone + rows[b].iter().filter(|&&(x, c)| !rows[a].contains(&(x - by, c))).count()
+    };
+    let picked: Vec<usize> = (0..count)
+        .filter_map(|k| {
+            let (from, to) = (1 + k * (n - 2) / count, 1 + (k + 1) * (n - 2) / count);
+            (from..to).min_by_key(|&y| differ(y - 1, 0, y))
+        })
+        .collect();
+    let mut order: Vec<usize> = Vec::with_capacity(n + count);
+    for y in 0..n {
+        match (picked.contains(&y), dy > 0) {
+            (true, true) => {}
+            (true, false) => order.extend([y, y]),
+            (false, _) => order.push(y),
+        }
+    }
+    let last = order.len() as i32 - 1;
+    // The lean goes up in steps of a pixel, spread evenly; each falls, near its place, between the
+    // two rows whose folds it breaks least.
+    let (across, each) = (dx.signum(), last as f64 / dx.unsigned_abs().max(1) as f64);
+    let steps: Vec<i32> = (0..dx.abs())
+        .map(|k| {
+            let (at, near) = ((each * (k as f64 + 0.5)) as i32, (each / 3.0) as i32);
+            // `i`: the first row below the step.
+            let cost = |i: i32| (differ(order[i as usize - 1], across, order[i as usize]), (i - at).abs());
+            ((at - near).max(1)..=(at + near).min(last)).min_by_key(|&i| cost(i)).unwrap_or(1)
+        })
+        .collect();
+    let mut out = Vec::with_capacity(cells.len());
+    for (i, &y) in order.iter().enumerate() {
+        let up = last - i as i32;
+        let lean = across * steps.iter().filter(|&&s| s > i as i32).count() as i32;
+        out.extend(rows[y].iter().map(|&(x, ch)| (x + lean, low - up, ch)));
+    }
+    // A cell the lean cut off from its fold joins the cell below or above it.
+    let alone = |at: &HashMap<(i32, i32), char>, x: i32, y: i32, ch: char| {
+        ![(0, 1), (0, -1), (1, 0), (-1, 0)].iter().any(|(ox, oy)| at.get(&(x + ox, y + oy)) == Some(&ch))
+    };
+    let before: HashMap<(i32, i32), char> = rows.iter().zip(top..).flat_map(|(r, y)| r.iter().map(move |&(x, ch)| ((x, y), ch))).collect();
+    let after: HashMap<(i32, i32), char> = out.iter().map(|&(x, y, ch)| ((x, y), ch)).collect();
+    let drawn_at = order.iter().flat_map(|&y| rows[y].iter().map(move |&(x, _)| (x, top + y as i32)));
+    for (c, (x, y)) in out.iter_mut().zip(drawn_at) {
+        if !alone(&before, x, y, c.2) && alone(&after, c.0, c.1, c.2) {
+            c.2 = *after.get(&(c.0, c.1 + 1)).or_else(|| after.get(&(c.0, c.1 - 1))).unwrap_or(&c.2);
+        }
+    }
+    out
 }
 
 /// Fills the empty cells a part swept turning from `from` to `to` degrees about `pivot` with `ch`:
@@ -1657,6 +1739,26 @@ mod tests {
     }
 
     #[test]
+    fn a_planted_part_keeps_its_foot_and_follows_with_its_top() {
+        // Three columns, ten rows; row 6 is a trim unlike the rest.
+        let cells: Vec<rotate::Cell> = (0..10).flat_map(|y| (4..7).map(move |x| (x, y, if y == 6 { 't' } else { 'a' }))).collect();
+        for (dx, dy) in [(0, 0), (4, 3), (-5, -2), (3, 0), (0, 4)] {
+            let out = planted(&cells, (dx, dy), |_, _| true);
+            let row = |y: i32| -> Vec<i32> { out.iter().filter(|c| c.1 == y).map(|c| c.0).collect() };
+            assert_eq!(row(dy), vec![4 + dx, 5 + dx, 6 + dx], "the top goes with the parent");
+            assert_eq!(row(9), vec![4, 5, 6], "the foot stays");
+            for y in dy..9 {
+                assert_eq!(row(y).len(), 3, "no row is lost at {}", y);
+                assert!((row(y)[0] - row(y + 1)[0]).abs() <= 1, "no step at {}", y);
+            }
+            assert_eq!(out.iter().filter(|c| c.2 == 't').count(), 3, "the trim is there once");
+        }
+        let covered: Vec<rotate::Cell> = cells.iter().copied().filter(|c| (c.0, c.1) != (5, 3)).collect();
+        assert_eq!(planted(&covered, (4, 0), |_, _| true).len(), cells.len(), "no hole where something lay over it");
+        assert_eq!(planted(&covered, (4, 0), |_, _| false).len(), covered.len(), "a gap in the drawing stays a gap");
+    }
+
+    #[test]
     fn a_moved_head_leaves_the_neck_below() {
         let mut g = grid(&[".h.", ".h.", ".b."]);
         shift_cells(&mut g, |_, _, c| c == 'h', Some((0, -1)), &Fill::Below, false);
@@ -1824,7 +1926,7 @@ mod tests {
         let m = tween(&a, &b, 0.5, &[]);
         assert_eq!(m.fx, vec![dot(4.0)]);
         // A hand that takes a grip: from its own point to the grip, not at once.
-        let bone = |name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)| Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None };
+        let bone = |name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)| Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, planted: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None };
         let rig = vec![bone("grip", (10.0, 0.0), None, (10.0, 4.0)), bone("up", (0.0, 0.0), None, (0.0, 5.0)), bone("lo", (0.0, 5.0), Some(1), (0.0, 10.0))];
         let a = ClipFrame { ms: 50.0, ops: vec![Op::Reach { bone: 2, to: (0.0, 10.0), onto: None, bend: None, smear: None, behind: false }], ..ClipFrame::default() };
         let b = ClipFrame { ms: 50.0, ops: vec![Op::Reach { bone: 2, to: (0.0, 0.0), onto: Some(0), bend: None, smear: None, behind: false }], ..ClipFrame::default() };
@@ -1885,7 +1987,7 @@ clip die canvas=6x6 at=0,0\nframe 100\nframe 100\n  dissolve 0.5 edge=#ffffff\ne
     #[test]
     fn spring_bone_follower_swings_when_parent_bone_turns_and_moves() {
         let mk_bone = |name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)| Bone {
-            name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
+            name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, planted: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
         };
         // Chest pivots at (20, 30) pointing up; cape hangs from shoulder (18, 20) down to (10, 50).
         let rig = vec![
@@ -1923,7 +2025,7 @@ clip die canvas=6x6 at=0,0\nframe 100\nframe 100\n  dissolve 0.5 edge=#ffffff\ne
     #[test]
     fn spring_group_follower_tracks_turning_bone_and_turn_op() {
         let mk_bone = |name: &str, pivot: (f64, f64), tip: (f64, f64)| Bone {
-            name: name.into(), sel: Sel::default(), pivot, parent: None, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
+            name: name.into(), sel: Sel::default(), pivot, parent: None, tip, fill: Fill::None, behind: false, steady: false, planted: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None,
         };
         // Chest pivots at (20, 30); plume attaches at helm crest (20, 6) — 24 px above pivot.
         let rig = vec![mk_bone("chest", (20.0, 30.0), (20.0, 6.0))];

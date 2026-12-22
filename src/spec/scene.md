@@ -20,6 +20,9 @@ A `.scene` file puts `.char` files on one picture and plays their clips on one c
   spark on `glow` colours), a small `shake`. `doug new burst` is an effect to start from.
 - `to=` moves the foot there over that `play`. The last `play` with no length goes on: a loop round
   and round, another clip held on its last picture.
+- A ground tile, a moon, a tree far off: small drawings by hand (`doug spec rows`). A tile fills its
+  whole canvas, so its own checks (`gaps`, `silhouette`, `tones`) mean nothing: judge it in the scene.
+  What is far or in the sky is `put ... flat`.
 - Colours of a `glow` line keep their light in the dark. Give everything one `pitch`.
 
 `doug scene FILE.scene -o OUT.gif` draws it. `-o OUT.png` is twelve moments on one picture, to look

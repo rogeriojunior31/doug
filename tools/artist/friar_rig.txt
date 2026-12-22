@@ -4,6 +4,7 @@
 # chain hung from the fist so it curves and whips naturally in world angles, carrying the great
 # bronze bell as a `steady` relit angle-sheet bone (`angles=32`, `visible=0.5`, `light=key`).
 bone hips chars=@body@head rows=0-35 pivot=24,35 fill=below
+bone skirt chars=@body@cord rows=36-90 pivot=24,35 parent=hips tip=24,67 planted
 bone head head pivot=24,15.5 parent=hips fill=below
 bone arm arm pivot=29.5,21.5 parent=hips tip=33.5,29.5 angles=32 light=key
 bone fore fore pivot=33.5,29.5 parent=arm tip=45.5,35 angles=32 light=key

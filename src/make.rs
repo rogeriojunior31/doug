@@ -143,6 +143,10 @@ impl Made {
         if !self.clips.is_empty() {
             let each: Vec<String> = self.clips.iter().map(|c| format!("{} ({} frames, {:.0} ms)", c.name, c.frames, c.ms)).collect();
             out.push_str(&format!("  {}: {}\n", if at.is_some() { "a GIF each" } else { "clips" }, each.join(", ")));
+            // One whole path, to give to whoever asked for the drawing.
+            if let Some(at) = at {
+                out.push_str(&format!("  as       {}\n", at(&self.clips[0].file())));
+            }
         }
         for (n, _) in &self.ways {
             if let Some(at) = at {

@@ -21,7 +21,8 @@ the floor. A point `X,Y` is then pixels from there.
 COLOUR is `#rrggbb` or `RAMP:STEP`. Dust goes on the ground beside the body, not over it.
 
 A big effect (fire, smoke, magic) reads better as a model: balls on joints of their own that stances
-`move` and `size`: `doug new burst`. Its clip says `lint allow effect CLIP because ...`: no body to judge.
+`move` and `size`: `doug new burst`. A line of its own above the clip, `lint allow effect CLIP because ...`,
+says there is no body to judge.
 
 ```text
 frame 45 hitstop=80 shake=1

@@ -39,7 +39,6 @@ end
 # lunges forward; a floor impact with hit-stop, screen shake, stone dust and bronze sparks; a
 # held follow-through with a resonant ring; and a two-beat eased recovery back to ready.
 clip attack canvas=136x116 at=32,36 room=32,36,42,4 loop
-follow cord to=hips f=2.2 z=0.35 slack=3 fill=below behind
 # Frame 0: ready
 frame 300
   reach fore to=45,35

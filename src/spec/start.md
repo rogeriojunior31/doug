@@ -17,21 +17,22 @@ ink #14121a
 pass outline mode=selective soften=0.0 tones=1
 ramp jelly gen=#3f9a6a steps=5 hue=30 sat=0.4 spread=0.44
 
-model foot=12,17 pitch=10
+model foot=12,16 pitch=10
   joint body 0,0,0
   joint face body 0,6,4
-  solid body jelly ball 0,4.8,0 r=8.2,5.2,7
-  solid face #14121a box 2.8,5.6,5.8 size=1.8,3,2.4 mirror
+  solid body jelly ball 0,4.4,0 r=8.2,6.4,7
+  cut box 0,-2,0 size=30,4,30
+  solid face #14121a limb 2.6,4.8,6.6 2.6,6.4,6.4 r=1 mirror
   stance rest
   stance tall from=rest
   move face 0,1,0
   move body 0,1,0
-  show main stance=rest yaw=25
+  show main stance=rest yaw=12
 end
 
 clip idle loop
 frame 200
-  stance rest yaw=25
+  stance rest yaw=12
 frame 200
   stance tall
 end

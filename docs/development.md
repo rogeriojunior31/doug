@@ -60,7 +60,9 @@ rendering shared by every warrior, and before a release.
 9. **Scene:** `examples/scene/`: the enemy, the ruins and the effects pass `doug lint --clips`, the enemy passes
    `doug check --motion`, `tools/artist/ground.py` writes the ground as it is, and
    `cloister.scene` draws `docs/media/cloister.gif`, byte for byte.
-10. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
+10. **Setup:** a unit test holds that every file of `skills/doug-sprites/` is in `src/setup.rs` (the program
+   carries the skill): a new file there needs its line.
+11. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
    `skills/doug-sprites/SKILL.md`, `reference/export.md`, `reference/templates.md` and `reference/quality.md` as written,
    in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files
    the walkthrough writes and that it has no magenta pixel; then that every ```` ```char ```` block

@@ -39,7 +39,7 @@ if ! (cd "$work/w" && bash "$work/walk.sh" > "$work/walk.log" 2>&1); then
   echo "FAIL: a command of the skill failed"; tail -5 "$work/walk.log"; exit 1
 fi
 grep -q '^Commands: doug sprite' "$work/walk.log" || { echo "FAIL: doug help has no Commands line"; exit 1; }
-for f in imp.png imp.txt imp.grid.txt imp_idle.png imp_idle.json imp_idle.gif imp_sheet.json imp_sheet.png imp_app.json hero.char fox.char fox.json fox.png out/fox/cast.png; do
+for f in imp.png imp.txt imp.grid.txt imp_idle.png imp_idle.json imp_idle.gif imp_sheet.json imp_sheet.png imp_app.json hero.char fox.char fox.json fox.png out/fox/cast.png night.png night.gif; do
   [ -s "$work/w/$f" ] || { echo "FAIL: the walkthrough did not write $f"; exit 1; }
 done
 if grep -qi "#ff00ff" "$work/w/imp.txt"; then echo "FAIL: the starter has magenta pixels"; exit 1; fi

@@ -835,13 +835,17 @@ fn piece(bare: &[&str], kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
     })
 }
 
-/// A `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N]` line.
+/// A `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [planted] [visible=F] [method=M] [angles=N]` line.
 fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
     let name = words.first().ok_or("bone: missing name")?.to_string();
     let (bare, kv) = split_words(&words[1..]);
     let behind = bare.contains(&"behind");
     let steady = bare.contains(&"steady");
-    let bare: Vec<&str> = bare.into_iter().filter(|w| *w != "behind" && *w != "steady").collect();
+    let planted = bare.contains(&"planted");
+    if planted && (!kv.contains_key("parent") || kv.contains_key("angles")) {
+        return Err(format!("bone {}: planted goes with parent=BONE (its top follows it) and without angles=", name));
+    }
+    let bare: Vec<&str> = bare.into_iter().filter(|w| !["behind", "steady", "planted"].contains(w)).collect();
     let sel = sel(&bare, &kv, &["pivot", "parent", "tip", "fill", "method", "visible", "angles", "light", "limit", "from"]).map_err(|e| format!("bone {}: {}", name, e))?;
     let view = kv.get("from").map(|v| v.to_string());
     if view.is_some() && !kv.contains_key("angles") {
@@ -913,6 +917,7 @@ fn bone(s: &Sprite, words: &[&str]) -> Result<Bone, String> {
         fill: fill(kv.get("fill"))?,
         behind,
         steady,
+        planted,
         visible,
         method: kv.get("method").map_or(Ok(Method::default()), |m| Method::parse(m))?,
         angles,

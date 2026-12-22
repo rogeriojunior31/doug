@@ -4,7 +4,7 @@ A sprite is a text file (`.char`) holding a drawing as a **region grid**, one ch
 naming the part it belongs to, and a **style** (`.style`) that turns the grid into pixels. The
 plan behind it is in [engine-v2.md](engine-v2.md). An AI agent should read the skill,
 [`skills/doug-sprites/SKILL.md`](../skills/doug-sprites/SKILL.md), which walks the same steps with
-checks, recipes and pitfalls.
+checks, recipes and pitfalls. New to Doug? [getting-started.md](getting-started.md) comes first.
 
 ## Start in five minutes
 
@@ -138,11 +138,24 @@ only for some values.
 
 ### For agents: the MCP server
 
-`doug mcp` serves the same work over the Model Context Protocol on stdin and stdout, so an agent
-writes a character and sees the picture in one call. Add it to a client by its command, for example
-`claude mcp add doug -- doug mcp`. Tools: `doug_spec` (the cards), `doug_new` (a starter),
-`doug_make` (the picture, the list and the marked pixels; `text` previews a character without
-writing anything) and `doug_export` (an Aseprite-style sheet). It speaks protocol 2026-07-28 and the
+`doug mcp [--dir DIR]` serves the same work over the Model Context Protocol on stdin and stdout, so an
+agent writes a character and sees the picture in one call, with no other tool. `doug setup claude`
+connects Claude Code (it writes the agent skill, which is inside the program, to
+`~/.claude/skills/doug-sprites`, and runs `claude mcp add`); `doug setup` prints what to paste for
+other apps ([getting-started.md](getting-started.md)). `--dir` is the folder relative names are in,
+made when it is not there, for an app with no project folder.
+
+| Tool | Work |
+|---|---|
+| `doug_spec` | The cards |
+| `doug_new` | A starter written to a file, and its text |
+| `doug_make` | The picture, the list and the marked pixels. `edits` (each `old` text, there exactly once, becomes `new`) or `text` changes the file first; edits that would break it write nothing. `text` with no `file` is a preview |
+| `doug_scene` | A scene's twelve moments, or the one `at` a time, and its GIF; `edits` and `text` as above |
+| `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
+| `doug_export` | An Aseprite-style sheet |
+
+It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
+`/mcp__doug__draw` and so on. It speaks protocol 2026-07-28 and the
 earlier ones that open with `initialize` (2025-11-25 back to 2024-11-05). It reads and writes the
 files the agent names, with the rights of whoever starts it.
 
@@ -428,7 +441,11 @@ frame 70 tween=3 ease=out
   `move`). `behind`: it only lands on empty cells (a far arm or leg). `steady`: it goes where its
   parent takes it but keeps its own angle on screen (a foot flat on the ground; a held weapon whose
   angle is written as it shows: 0 as drawn, 90 a quarter clockwise). `method=`: its rotation, as
-  for `turn`. `visible=F`: a held item that must show (see Checking held items). `limit=A0,A1`:
+  for `turn`. `planted`: its lowest row stays on the ground and its top goes with the parent, the
+  rows between leaning and closing up, or stretching, to join them: a robe or a long skirt under a
+  body that leans or lunges (`bone skirt chars=@body rows=36-90 pivot=24,35 parent=hips planted`).
+  Without it the torso slides over the skirt and the figure looks cut in two at the belt.
+  `visible=F`: a held item that must show (see Checking held items). `limit=A0,A1`:
   the joint's range, degrees from its parent (an elbow or a knee that bends one way only); a
   `reach` takes the side asked for (or as drawn) if both joints stay in range, else the other
   side, else clamps. Set it where the IK would bend a joint backwards, not on every joint: a

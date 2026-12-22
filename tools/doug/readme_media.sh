@@ -42,6 +42,11 @@ for f in castellan hunter pilgrim friar courier monk rider warden; do
   "$exe" sprite "examples/artist/$f.char" -o "$tmp/$f.png" --scale 4
 done
 mkdir -p docs/media
+# The slime of `doug spec start`, and the scene as `doug scene` draws it.
+"$exe" spec start | awk '/^```char/ { on = 1; next } /^```/ { on = 0 } on' > "$tmp/slime.char"
+"$exe" sprite "$tmp/slime.char" --clip idle -o docs/media/slime.gif --scale 10
+for c in idle walk; do "$exe" sprite examples/asked/cat.char --clip "$c" -o "docs/media/cat_$c.gif" --scale 5; done
+"$exe" scene examples/scene/cloister.scene -o docs/media/cloister.gif
 if python -c "import PIL" 2>/dev/null; then
   python tools/doug/readme_media.py "$tmp" docs/media
 elif command -v uv >/dev/null 2>&1; then

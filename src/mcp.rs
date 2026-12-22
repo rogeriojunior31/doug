@@ -8,7 +8,7 @@ use crate::adapt::json::{self, Json};
 const NOW: &str = "2026-07-28";
 const EARLIER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "Doug draws pixel-art characters and animations from text (.char files). Read doug_spec `start` first. Write or change a file, call doug_make, look at the picture it returns, fix what it lists, and again until nothing fails and it looks right.";
+const INSTRUCTIONS: &str = "Doug draws pixel-art characters, animals, props, effects and whole scenes from text files, and animates them. The user talks about the picture they want; the file format is yours to handle. How to work: 1. doug_spec `start`, then the `model` and `stance` cards (`clip` before animating, `scene` for a scene). 2. doug_new with the nearest starter. 3. Change it with doug_make and `edits`, a few lines at a time; LOOK at the picture each call returns, say to yourself what is wrong with it, and fix that and what the list says. 4. Repeat until nothing fails and it looks like what was asked. Then tell the user what you made and give the full path of the GIF or picture to open. Ask before starting only when the request could mean two very different things; otherwise choose, and offer changes after. The user's existing files: doug_read.";
 
 /// What a tool returns: words and pictures.
 pub enum Content {
@@ -18,14 +18,36 @@ pub enum Content {
 
 /// The tools, as `tools/list` gives them.
 const TOOLS: &str = r##"[
-{"name":"doug_spec","title":"Read the sprite language","description":"The language on short cards: start, model (shapes and joints), stance (poses), clip, frame, item (effects), colour, rows (pixels by hand), rig, style, cast (variants), fix (what each fault means), all.","inputSchema":{"type":"object","properties":{"topic":{"type":"string","description":"A card's name; start when left out"}}},"annotations":{"readOnlyHint":true}},
-{"name":"doug_new","title":"Start from a whole character","description":"Writes a whole character to change: golem (a creature with variants), duelist (a person with a bare face, hair and a cape), hound (an animal on four legs that walks), shrine (scenery), burst (an effect), alchemist (a hooded person with two weapons). Never replaces a file.","inputSchema":{"type":"object","properties":{"starter":{"type":"string","enum":["golem","duelist","hound","shrine","burst","alchemist"]},"file":{"type":"string","description":"The .char file to write"}},"required":["starter","file"]},"annotations":{"destructiveHint":false}},
-{"name":"doug_make","title":"Draw and check a character","description":"Draws a character and returns one picture of every view and every clip's frames, a list of what to fix (worst first, with how), and the pixels to fix marked. Give `file` (a .char), or `text` (a whole .char) to preview without writing, or both to write the text to the file first, replacing it. With a file it also writes look.png, a GIF a clip and report.json in out/NAME beside it.","inputSchema":{"type":"object","properties":{"file":{"type":"string","description":"A .char file"},"text":{"type":"string","description":"A whole .char file's text"},"clips":{"type":"array","items":{"type":"string"},"description":"Only these clips"},"set":{"type":"object","additionalProperties":{"type":"string"},"description":"Slot values"},"palette":{"type":"string"},"variant":{"type":"string","description":"One of the file's variants, or all: every one, with a picture of the cast"}}}},
+{"name":"doug_spec","title":"Read the sprite language","description":"The language on short cards: start, model (shapes and joints), stance (poses), clip, frame, item (effects), colour, rows (pixels by hand), rig, style, cast (variants), scene (many characters on one picture), fix (what each fault means), all.","inputSchema":{"type":"object","properties":{"topic":{"type":"string","description":"A card's name; start when left out"}}},"annotations":{"readOnlyHint":true}},
+{"name":"doug_new","title":"Start from a whole character","description":"Writes a whole character to change, and returns its text: golem (a creature with variants), duelist (a person with a bare face, hair and a cape; clips from 4 sides), hound (an animal on four legs that walks), shrine (scenery), burst (an effect), alchemist (a hooded person with two weapons). Never replaces a file.","inputSchema":{"type":"object","properties":{"starter":{"type":"string","enum":["golem","duelist","hound","shrine","burst","alchemist"]},"file":{"type":"string","description":"The .char file to write, as fox.char"}},"required":["starter","file"]},"annotations":{"destructiveHint":false}},
+{"name":"doug_make","title":"Draw and check a character","description":"Draws a character and returns one picture of every view and every clip's frames, a list of what to fix (worst first, with how), and the pixels to fix marked. Give `file` (a .char); with `edits` to change it first (the usual way to work), or with `text` to write the whole file first, replacing it. `text` alone is a preview that writes nothing. With a file it also writes look.png, a GIF a clip and report.json in out/NAME beside it.","inputSchema":{"type":"object","properties":{"file":{"type":"string","description":"A .char file"},"edits":{"type":"array","description":"Changes to the file: each `old` text, which must be there exactly once, becomes `new`. Nothing is written when the result does not read.","items":{"type":"object","properties":{"old":{"type":"string"},"new":{"type":"string"}},"required":["old","new"]}},"text":{"type":"string","description":"A whole .char file's text"},"clips":{"type":"array","items":{"type":"string"},"description":"Only these clips"},"set":{"type":"object","additionalProperties":{"type":"string"},"description":"Slot values"},"palette":{"type":"string"},"variant":{"type":"string","description":"One of the file's variants, or all: every one, with a picture of the cast"}}}},
+{"name":"doug_scene","title":"Play a scene","description":"Characters, scenery and effects on one picture, playing on one clock (doug_spec scene is the language). Give `file` (a .scene), with `edits` or a whole `text` to write it first. Returns twelve moments on one picture and writes the GIF in out/NAME beside the file.","inputSchema":{"type":"object","properties":{"file":{"type":"string","description":"A .scene file; the .char files it uses are named from its folder"},"edits":{"type":"array","description":"Changes to the file: each `old` text, which must be there exactly once, becomes `new`. Nothing is written when the result does not read.","items":{"type":"object","properties":{"old":{"type":"string"},"new":{"type":"string"}},"required":["old","new"]}},"text":{"type":"string","description":"The whole .scene file's text"},"at":{"type":"number","description":"Return only this moment, in ms, enlarged"}},"required":["file"]}},
+{"name":"doug_read","title":"Read or list the user's files","description":"The text of a .char, .scene, .style or .parts file; with no file, the ones in the working folder and the folders in it.","inputSchema":{"type":"object","properties":{"file":{"type":"string"}}},"annotations":{"readOnlyHint":true}},
 {"name":"doug_export","title":"Export a sheet for a game","description":"Writes every clip as one PNG sheet with an Aseprite-style JSON beside it (frame tags, durations).","inputSchema":{"type":"object","properties":{"file":{"type":"string","description":"A .char file"},"out":{"type":"string","description":"The .json to write; the .png goes beside it"},"clips":{"type":"array","items":{"type":"string"}},"set":{"type":"object","additionalProperties":{"type":"string"}},"palette":{"type":"string"},"variant":{"type":"string","description":"One of the file's variants, or all: a sheet each"},"normals":{"type":"boolean","description":"Also a normal map sheet"}},"required":["file","out"]}}
 ]"##;
 
+/// Ready requests a user picks in their app (Claude Code: `/mcp__doug__draw`): name, title, what it
+/// does, the argument, what it says about it, and the words sent with `{}` as the argument.
+const PROMPTS: &[(&str, &str, &str, &str, &str, &str)] = &[
+    ("draw", "Draw a character", "A pixel-art character, animal, prop or effect from a few words", "what", "What to draw, as: a fat orange cat with a crown", "Draw this in pixel art with doug: {}. Give it an idle clip. Follow doug's instructions: read the cards, start from the nearest starter, look at every picture, and stop when nothing fails and it looks right. Then show me what you made and where the GIF is."),
+    ("animate", "Animate a character", "A new clip for a character you have", "what", "The file and the movement, as: fox.char, a jump", "Add this clip to a doug character: {}. Read the file with doug_read and the `clip` and `stance` cards first. Look at every frame, and check that a loop closes. Then tell me where the GIF is."),
+    ("scene", "Make a scene", "Characters and scenery playing together", "what", "What happens, as: the fox meets the golem by the shrine at night", "Make a scene with doug: {}. Read the `scene` card. Use my .char files where they fit (doug_read lists them) and make what is missing. Look at the twelve moments and time the blows. Then tell me where the GIF is."),
+];
+
 fn obj(kv: Vec<(&str, Json)>) -> Json {
     Json::Obj(kv.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn abilities() -> Json {
+    obj(vec![("tools", obj(vec![])), ("prompts", obj(vec![]))])
+}
+
+fn prompts() -> Json {
+    let one = |p: &(&str, &str, &str, &str, &str, &str)| {
+        let arg = obj(vec![("name", text(p.3)), ("description", text(p.4)), ("required", Json::Bool(true))]);
+        obj(vec![("name", text(p.0)), ("title", text(p.1)), ("description", text(p.2)), ("arguments", Json::Arr(vec![arg]))])
+    };
+    Json::Arr(PROMPTS.iter().map(one).collect())
 }
 
 fn text(s: &str) -> Json {
@@ -85,7 +107,7 @@ impl<'a> Server<'a> {
             self.earlier = true;
             let asked = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or("");
             let version = EARLIER.iter().find(|v| **v == asked).unwrap_or(&EARLIER[0]);
-            return Ok(obj(vec![("protocolVersion", text(version)), ("capabilities", obj(vec![("tools", obj(vec![]))])), ("serverInfo", me), ("instructions", text(INSTRUCTIONS))]));
+            return Ok(obj(vec![("protocolVersion", text(version)), ("capabilities", abilities()), ("serverInfo", me), ("instructions", text(INSTRUCTIONS))]));
         }
         if method == "ping" {
             return Ok(obj(vec![]));
@@ -116,9 +138,19 @@ impl<'a> Server<'a> {
         match method {
             "server/discover" if now => {
                 let known = [NOW].iter().chain(&EARLIER).map(|v| text(v)).collect();
-                Ok(done(vec![("supportedVersions", Json::Arr(known)), ("capabilities", obj(vec![("tools", obj(vec![]))])), ("instructions", text(INSTRUCTIONS))], true))
+                Ok(done(vec![("supportedVersions", Json::Arr(known)), ("capabilities", abilities()), ("instructions", text(INSTRUCTIONS))], true))
             }
             "tools/list" => Ok(done(vec![("tools", json::parse(TOOLS).unwrap_or(Json::Arr(Vec::new())))], true)),
+            "prompts/list" => Ok(done(vec![("prompts", prompts())], true)),
+            "prompts/get" => {
+                let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let Some(p) = PROMPTS.iter().find(|p| p.0 == name) else { return Err((-32602, format!("Unknown prompt: {}", name), None)) };
+                let Some(what) = params.get("arguments").and_then(|a| a.get(p.3)).and_then(|v| v.as_str()).filter(|v| !v.trim().is_empty()) else {
+                    return Err((-32602, format!("{}: '{}' is required: {}", p.0, p.3, p.4), None));
+                };
+                let said = obj(vec![("role", text("user")), ("content", obj(vec![("type", text("text")), ("text", Json::Str(p.5.replacen("{}", what, 1)))]))]);
+                Ok(done(vec![("description", text(p.2)), ("messages", Json::Arr(vec![said]))], false))
+            }
             "tools/call" => {
                 let name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
                 if !TOOLS.contains(&format!("\"name\":\"{}\"", name)) || name.is_empty() {
@@ -183,7 +215,7 @@ mod tests {
         assert_eq!(r.get("supportedVersions").unwrap().as_arr().unwrap()[0].as_str(), Some(NOW));
         assert_eq!(r.get("resultType").unwrap().as_str(), Some("complete"));
         let l = ask(&mut s, &format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{{{}}}}}"#, META));
-        assert_eq!(l.get("result").unwrap().get("tools").unwrap().as_arr().unwrap().len(), 4);
+        assert_eq!(l.get("result").unwrap().get("tools").unwrap().as_arr().unwrap().len(), 6);
         let c = ask(&mut s, &format!(r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"doug_spec","arguments":{{}},{}}}}}"#, META));
         let c = c.get("result").unwrap();
         assert_eq!(c.get("isError").unwrap().as_bool(), Some(false));
@@ -192,6 +224,18 @@ mod tests {
         assert_eq!(code(&ask(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#)), -32602);
         assert_eq!(code(&ask(&mut s, &format!(r#"{{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{{{}}}}}"#, META.replace("2026-07-28", "1900-01-01")))), -32022);
         assert_eq!(code(&ask(&mut s, &format!(r#"{{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{{"name":"rm",{}}}}}"#, META))), -32602);
+    }
+
+    #[test]
+    fn a_ready_request_carries_the_users_words() {
+        let mut s = Server::new(&tool);
+        ask(&mut s, r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+        let l = ask(&mut s, r#"{"jsonrpc":"2.0","id":1,"method":"prompts/list"}"#);
+        assert_eq!(l.get("result").unwrap().get("prompts").unwrap().as_arr().unwrap().len(), PROMPTS.len());
+        let g = ask(&mut s, r#"{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"draw","arguments":{"what":"a red owl"}}}"#);
+        let m = g.get("result").unwrap().get("messages").unwrap().as_arr().unwrap()[0].get("content").unwrap().get("text").unwrap().as_str().unwrap().to_string();
+        assert!(m.contains("a red owl") && !m.contains("{}"));
+        assert_eq!(code(&ask(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"draw"}}"#)), -32602);
     }
 
     #[test]

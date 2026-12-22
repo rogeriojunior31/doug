@@ -15,6 +15,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `effect NAME CLIP X,Y at=MS [up=N]` and `shake at=MS [by=N] [for=MS]` in a scene: what a blow
   leaves. `examples/scene/blows.char` has a spark, chips, dust and a fall.
 
+### Fixed (robes that came apart at the belt)
+
+- `bone ... planted`: the part's hem stays on the ground and its top goes with its parent, the rows
+  between leaning and closing up to join them. The friar's and the pilgrim's attacks use it: the
+  torso used to slide over a skirt that stood still, up to 6 px, as if cut in two.
+
+### Added (easier with an agent)
+
+- `doug setup claude`: the agent skill (now inside the program) and the MCP server in Claude Code, with
+  one command and no checkout. `doug setup` prints what to paste for Claude Desktop, Cursor, VS Code,
+  Codex and others.
+- MCP: `doug_scene`, `doug_read`, and `edits` on `doug_make` and `doug_scene`, so an agent with no file
+  tools can do everything; ready requests `draw`, `animate` and `scene`; `doug mcp --dir DIR` for apps
+  with no project folder; results give full paths, and a file name needs no `.char`.
+- `examples/asked/cat.char`: what a fresh agent made over the MCP server from one line, in about a
+  minute. What it tripped on is clearer now: the face row at fault, where `lint allow` goes, tiles.
+- `docs/getting-started.md`; the README opens with how to start.
+
 ### Changed (GIF)
 
 - A GIF whose frames have no empty pixel (a scene) stores only what changed since the frame before:

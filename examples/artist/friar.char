@@ -258,6 +258,7 @@ end
 # chain hung from the fist so it curves and whips naturally in world angles, carrying the great
 # bronze bell as a `steady` relit angle-sheet bone (`angles=32`, `visible=0.5`, `light=key`).
 bone hips chars=abcdefghijklmnopqrstuvwxyzABCFGHIJKLMN rows=0-35 pivot=24,35 fill=below
+bone skirt chars=abcdefghijklmnopqrstuvwxyzABCDE rows=36-90 pivot=24,35 parent=hips tip=24,67 planted
 bone head head pivot=24,15.5 parent=hips fill=below
 bone arm arm pivot=29.5,21.5 parent=hips tip=33.5,29.5 angles=32 light=key
 bone fore fore pivot=33.5,29.5 parent=arm tip=45.5,35 angles=32 light=key
@@ -314,7 +315,6 @@ end
 # lunges forward; a floor impact with hit-stop, screen shake, stone dust and bronze sparks; a
 # held follow-through with a resonant ring; and a two-beat eased recovery back to ready.
 clip attack canvas=136x116 at=32,36 room=32,36,42,4 loop
-follow cord to=hips f=2.2 z=0.35 slack=3 fill=below behind
 # Frame 0: ready
 frame 300
   reach fore to=45,35

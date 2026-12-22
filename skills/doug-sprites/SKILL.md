@@ -1,6 +1,6 @@
 ---
 name: doug-sprites
-description: Make, animate, check and export pixel-art characters, creatures, animals, props, scenery and effects with Doug (.char text files; doug make, spec, new, export, mcp). Use when asked to draw a sprite or pixel art, give one clips (idle, walk, attack, hurt, death), make versions of one (colours, sizes, gear), make an explosion or a flame, or export a sheet for a game engine or Aseprite.
+description: Make, animate, check and export pixel art with Doug - characters, creatures, animals, props, scenery, effects and whole scenes (.char and .scene text files; doug make, scene, spec, new, export, mcp). Use when the user asks for a sprite, pixel art, a game character or enemy, an animation (idle, walk, attack, hurt, death), versions of one (colours, sizes, gear), an explosion or a flame, a scene or GIF with several characters, or a sheet for a game engine or Aseprite, even when they do not name Doug.
 ---
 
 # Making pixel art with Doug
@@ -10,10 +10,25 @@ A character is a `.char` text file. You describe a body as **joints and simple s
 your colours, and lists what an artist would fix. You **look at the picture** and change the file.
 The picture is the only real check of how it looks: a report with nothing failing can still be ugly.
 
-`doug help` must answer. If it does not, run `install.sh` or `install.ps1` from the Doug checkout or
-download (or `cargo build --release` there, and call `target/release/doug`). With the `doug` MCP
-server, use `doug_spec`, `doug_new`, `doug_make` and `doug_export` in place of the commands below:
-`doug_make` returns the picture itself.
+## With the user
+
+The user wants a picture, not a file format.
+
+- "Draw me a fox" is enough to begin. Choose the size, colours and clips yourself (a character for a
+  game: about 48 pixels tall, an idle and a walk) and say what you chose in one line. Ask first only
+  when the request could mean two very different things.
+- Talk about the drawing ("the tail now swings behind the body"), not about joints and stances.
+- After the first version that reads well, show it: the full path of the GIF, and an offer of two or
+  three changes. Then change what they ask and show it again.
+
+## Which way in
+
+- The `doug_make` tool is there (the `doug` MCP server): use `doug_spec`, `doug_new`, `doug_make`,
+  `doug_scene`, `doug_read` and `doug_export` in place of the commands below. `doug_make` with
+  `edits` changes the file and returns the picture in one call.
+- `doug help` answers in a terminal: use the commands below, and open the pictures they write.
+- Neither: run `install.sh` or `install.ps1` from the Doug checkout or download (or `cargo build
+  --release` there, and call `target/release/doug`), then `doug setup` for the MCP server.
 
 ## 1. Read the cards
 
@@ -23,8 +38,8 @@ doug spec model
 doug spec stance
 ```
 
-Read `clip` before animating, `item` for effects, `colour` for ramps, `cast` for versions, and `fix`
-when a message is unclear. The cards are the language; do not guess a line that is not on one.
+Read `clip` before animating, `item` for effects, `colour` for ramps, `cast` for versions, `scene` for
+several characters on one picture, and `fix` when a message is unclear. The cards are the language; do not guess a line that is not on one.
 
 **Done when** you can say which joints and solids your subject needs, and its size in pixels.
 
@@ -106,17 +121,30 @@ a version, `--normals` a normal map. More: [export.md](reference/export.md).
 To see it in its place, with others and scenery, write a `.scene` file (`doug spec scene`):
 
 ```sh
-doug spec scene
+doug new shrine -o shrine.char
+cat > night.scene <<'END'
+scene night 160x90
+back #2c3a34
+use fox fox.char
+use shrine shrine.char
+put shrine 110,50 clip=burn shadow=12
+actor fox 40,76 shadow=12
+  play walk-right times=3 to=100,76
+dusk #7080a8
+lamp 110,50 r=70 #ffe2ac
+END
+doug scene night.scene -o night.png
+doug scene night.scene -o night.gif
 ```
 
-`doug scene FILE.scene -o OUT.png` shows twelve moments, `-o OUT.gif` plays it. Give every file in it
-one `pitch`.
+The PNG is twelve moments to look over, the GIF plays it. Give every file in it one `pitch`.
 
 **Done when** the figures stand apart from the ground at a glance, and a blow and its hurt land on
 the same frame.
 
 ## More
 
+- `doug setup` prints how to connect Claude, Cursor, VS Code, Codex or another app to the MCP server.
 - [reference/model.md](reference/model.md): bodies from solids, in order, and what goes wrong.
 - [reference/motion.md](reference/motion.md): timing and clip recipes for drawings made by hand (groups, bones).
 - [reference/quality.md](reference/quality.md): each check and the pixel-art rule behind it.

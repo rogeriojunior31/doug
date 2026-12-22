@@ -63,6 +63,10 @@ light and shadow, and a great bronze bell on a two-bone iron chain (`steady`, `a
 2.4 s kneeling vigil `idle` and a 20-frame overhead `attack` with long anticipation, smears,
 `hitstop=110`, `shake=1`, dust, sparks, resonant ring and two-beat recovery.
 
+Seen later and fixed: in the attack the torso slid up to 6 px over a skirt that stood still. The
+skirt is now a `planted` bone. No check finds a body that comes apart like that yet: `check --motion`
+could compare the edges of neighbouring rows from frame to frame.
+
 - [x] lint passes on every clip frame;
 - [x] `doug check` and `doug check --motion` pass;
 - [x] the fixtures are in `tests/sprites/artist/`;
@@ -368,6 +372,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] Models: drawn faces, locks of hair, pleats that open to the hem, loose joints that swing by
   themselves (`duelist`), and a hero's whole set from 4 sides, level and from above; even blade
   slopes, even silhouette steps, steady loops.
+- [x] One command to connect an agent (`doug setup claude`), the skill inside the program, and an MCP
+  server that is enough by itself (edits, scenes, reading, ready requests).
 - [ ] `install.sh` was run on Linux and `install.ps1` on Windows; macOS and the release workflow have
   not been run yet (the workflow runs on the first `v*` tag).
 

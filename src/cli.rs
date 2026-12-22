@@ -7,7 +7,9 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
       everything at once: one picture of all views and frames, a GIF a clip, and what to fix
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
-  doug mcp                 the same for agents, as a Model Context Protocol server (stdin, stdout)
+  doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, so you only ask for a drawing
+  doug setup claude        does it for Claude Code: the agent skill and the MCP server
+  doug mcp [--dir DIR]     the MCP server an app starts (stdin, stdout); its files go in DIR
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
   doug new golem|duelist|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
                            or person to change
@@ -25,7 +27,7 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | mcp | spec | new | export | import | diff | check | lint | watch | scene (each alone prints its usage)
+Commands: doug sprite | make | setup | mcp | spec | new | export | import | diff | check | lint | watch | scene (each alone prints its usage)
 ";
 
 /// How a file is read: its slots' values, the colourway and the file's own variant.
@@ -91,6 +93,7 @@ pub fn run() {
         Some("lint") => cmd_lint(&args[2..]),
         Some("watch") => cmd_watch(&args[2..]),
         Some("scene") => cmd_scene(&args[2..]),
+        Some("setup") => cmd_setup(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -675,8 +678,13 @@ fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Ve
 /// `doug mcp`: serves the tools of `mcp.rs` on stdin and stdout until stdin ends.
 fn cmd_mcp(args: &[String]) -> Result<(), String> {
     use std::io::{BufRead, Write};
-    if !args.is_empty() {
-        return Err("usage: doug mcp (an agent's program starts it: claude mcp add doug -- doug mcp)".to_string());
+    match args {
+        [] => {}
+        // An app with no project folder starts it anywhere: its files go here.
+        [k, dir] if k == "--dir" => {
+            std::fs::create_dir_all(dir).and_then(|_| std::env::set_current_dir(dir)).map_err(|e| format!("{}: {}", dir, e))?;
+        }
+        _ => return Err("usage: doug mcp [--dir DIR] (an app starts it; to connect yours: doug setup)".to_string()),
     }
     let mut server = crate::mcp::Server::new(&mcp_tool);
     let mut input = std::io::stdin().lock();
@@ -718,7 +726,27 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
         palette: word("palette"),
         variant: word("variant"),
     };
-    let char_file = |f: String| if f.ends_with(".char") { Ok(f) } else { Err(format!("'{}' is not a .char file", f)) };
+    let kind = |f: String, ext: &str| match std::path::Path::new(&f).extension() {
+        None => Ok(format!("{}.{}", f, ext)),
+        Some(e) if e == ext => Ok(f),
+        _ => Err(format!("'{}' is not a .{} file", f, ext)),
+    };
+    let char_file = |f: String| kind(f, "char");
+    let whole = |f: &str| std::path::absolute(f).map_or(f.to_string(), |p| shown(&p, "").trim_end_matches('/').to_string());
+    let room = |f: &str| match std::path::Path::new(f).parent() {
+        Some(p) if !p.as_os_str().is_empty() => std::fs::create_dir_all(p).map_err(|e| format!("{}: {}", p.display(), e)),
+        _ => Ok(()),
+    };
+    // The file's text with the call's `edits` made or its `text` in its place, when it has either.
+    let asked = |f: &str| match (args.get("edits").and_then(|v| v.as_arr()).filter(|e| !e.is_empty()), args.get("text").and_then(|v| v.as_str())) {
+        (Some(_), Some(_)) => Err(format!("{}: give 'edits' or 'text', not both", name)),
+        (Some(e), None) => {
+            let now = std::fs::read_to_string(f).map_err(|e| format!("{}: {}", f, e))?;
+            let pairs = e.iter().map(|e| e.get("old").and_then(|v| v.as_str()).zip(e.get("new").and_then(|v| v.as_str()))).collect::<Option<Vec<_>>>().ok_or("each of 'edits' has 'old' and 'new' text")?;
+            edited(&now, &pairs).map(Some).map_err(|e| format!("{}: {}; nothing was written", f, e))
+        }
+        (None, t) => Ok(t.map(|t| t.to_string())),
+    };
     match name {
         "doug_spec" => {
             let t = word("topic").unwrap_or_else(|| "start".to_string());
@@ -729,9 +757,10 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             if !crate::spec::STARTERS.iter().any(|s| s.0 == starter) {
                 return Err(format!("no starter '{}' ({})", starter, crate::spec::starters(", ")));
             }
+            room(&file)?;
             cmd_new(&[starter, "-o".to_string(), file.clone()])?;
             let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
-            Ok(vec![Text(format!("{} written:\n\n{}", file, text))])
+            Ok(vec![Text(format!("{} written. Next: doug_make with this file, to see it. Its text:\n\n{}", whole(&file), text))])
         }
         "doug_make" => {
             let job = Job { pick: pick(), clips: list("clips"), scale: None };
@@ -749,9 +778,16 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 }
                 (Some(f), t) => {
                     let f = char_file(f)?;
-                    if let Some(t) = t {
-                        std::fs::write(&f, t).map_err(|e| format!("{}: {}", f, e))?;
+                    if let Some(new) = asked(&f)? {
+                        if t.is_none() {
+                            // An edit that breaks the file leaves it as it was.
+                            let (_, load) = file_and_loader(&f)?;
+                            parse_pick(&new, &load, &Pick { variant: None, ..job.pick.clone() }).map_err(|e| format!("not written, {} is as it was: {}", f, explain(&new, &load, &Pick::default(), e)))?;
+                        }
+                        room(&f)?;
+                        std::fs::write(&f, new).map_err(|e| format!("{}: {}", f, e))?;
                     }
+                    let f = whole(&f);
                     let dir = std::path::Path::new(&f).parent().unwrap_or(std::path::Path::new("")).join("out").join(folder(&f, &job));
                     if job.pick.variant.as_deref() == Some("all") {
                         let all = make_cast(&f, &dir, &cast_jobs(&f, &job, &[])?)?;
@@ -773,6 +809,36 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             }
             Ok(out)
         }
+        "doug_scene" => {
+            let f = kind(need("file")?, "scene")?;
+            if let Some(new) = asked(&f)? {
+                crate::scene::parse(&new).map_err(|e| format!("not written: {}: {}", f, e))?;
+                room(&f)?;
+                std::fs::write(&f, new).map_err(|e| format!("{}: {}", f, e))?;
+            }
+            let f = whole(&f);
+            let (s, frames) = scene_frames(&f)?;
+            let look = match args.get("at").and_then(|v| v.as_f64()) {
+                Some(ms) => return Ok(vec![Text(format!("{} at {:.0} ms", s.name, ms)), Png(crate::io::frame_png(&moment(&frames, ms), 4))]),
+                None => crate::io::frame_png(&moments(&frames), 2),
+            };
+            let dir = std::path::Path::new(&f).parent().unwrap_or(std::path::Path::new("")).join("out").join(stem(&f));
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+            let gif = dir.join("scene.gif");
+            std::fs::write(&gif, crate::io::gif(&frames, 3)).map_err(|e| format!("{}: {}", gif.display(), e))?;
+            let long: f64 = frames.iter().map(|f| f.0).sum();
+            Ok(vec![Text(format!("{} {}x{}, {:.0} ms. The GIF, for the user to open: {}\nTwelve moments, left to right, top to bottom, {:.0} ms apart:", s.name, s.w, s.h, long, shown(&dir, "scene.gif"), long / 12.0)), Png(look)])
+        }
+        "doug_read" => match word("file") {
+            Some(f) if [".char", ".scene", ".style", ".parts"].iter().any(|e| f.ends_with(e)) => std::fs::read_to_string(&f).map(|t| vec![Text(t)]).map_err(|e| format!("{}: {}", f, e)),
+            Some(f) => Err(format!("'{}' is not a .char, .scene, .style or .parts file", f)),
+            None => {
+                let here = std::env::current_dir().map_err(|e| e.to_string())?;
+                let found = our_files(&here);
+                let list = if found.is_empty() { "no .char or .scene file yet: doug_new writes one".to_string() } else { found.join("\n") };
+                Ok(vec![Text(format!("in {}:\n{}", shown(&here, "").trim_end_matches('/'), list))])
+            }
+        },
         "doug_export" => {
             let (file, out) = (char_file(need("file")?)?, need("out")?);
             if !out.ends_with(".json") {
@@ -780,10 +846,83 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             }
             let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), ..Export::default() };
             let wrote = export_all(&file, &out, &pick(), &opts)?;
-            Ok(vec![Text(format!("written: {} (each with its .png beside it)", wrote.join(", ")))])
+            Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
         }
         _ => Err(format!("no tool '{}'", name)),
     }
+}
+
+/// A text with each `old` made `new`, in order; each `old` must be there once.
+fn edited(text: &str, edits: &[(&str, &str)]) -> Result<String, String> {
+    // A file with Windows line ends is matched by, and keeps, the plain ones.
+    let mut out = text.replace("\r\n", "\n");
+    for (i, (old, new)) in edits.iter().enumerate() {
+        let old = old.replace("\r\n", "\n");
+        match if old.is_empty() { 0 } else { out.matches(&old).count() } {
+            1 => out = out.replacen(&old, new, 1),
+            0 => return Err(format!("edit {}: this 'old' text is not in the file (doug_read shows it): {}", i + 1, old.lines().next().unwrap_or("(empty)"))),
+            n => return Err(format!("edit {}: this 'old' text is in the file {} times; add a line beside it: {}", i + 1, n, old.lines().next().unwrap_or(""))),
+        }
+    }
+    Ok(out)
+}
+
+/// The .char and .scene files in a folder and the folders in it.
+fn our_files(dir: &std::path::Path) -> Vec<String> {
+    let list = |d: &std::path::Path| std::fs::read_dir(d).map_or(Vec::new(), |r| r.flatten().map(|e| e.path()).collect::<Vec<_>>());
+    let ours = |p: &std::path::PathBuf| p.extension().map_or(false, |e| e == "char" || e == "scene");
+    let top = list(dir);
+    let below = top.iter().filter(|p| p.is_dir()).flat_map(|p| list(p));
+    let mut out: Vec<String> = top.iter().cloned().chain(below).filter(ours).filter_map(|p| p.strip_prefix(dir).ok().map(|p| p.to_string_lossy().replace('\\', "/"))).collect();
+    out.sort();
+    out.truncate(200);
+    out
+}
+
+/// `doug setup [claude]`: how to connect an app to doug, or Claude Code connected: the skill's files
+/// written from inside the program, and `claude mcp add` run.
+fn cmd_setup(args: &[String]) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+    let home = std::env::var("USERPROFILE").or(std::env::var("HOME")).map_err(|_| "no home folder (HOME is not set)")?;
+    let home = std::path::Path::new(&home);
+    match args.iter().map(|a| a.as_str()).collect::<Vec<_>>()[..] {
+        [] => {
+            print!("{}", crate::setup::guide(&exe, &home.join("doug").to_string_lossy()));
+            Ok(())
+        }
+        ["claude"] => {
+            let base = std::env::var("CLAUDE_CONFIG_DIR").map_or(home.join(".claude"), std::path::PathBuf::from);
+            let to = base.join("skills").join("doug-sprites");
+            write_skill(&to)?;
+            println!("skill       {}", shown(&to, "SKILL.md"));
+            let add = ["mcp", "add", "--scope", "user", "doug", "--", exe.as_str(), "mcp"];
+            // On Windows it is claude.exe or, from npm, claude.cmd.
+            let ran = ["claude", "claude.cmd"].iter().find_map(|c| std::process::Command::new(c).args(add).output().ok());
+            let by_hand = format!("claude mcp add --scope user doug -- \"{}\" mcp", exe);
+            match ran {
+                Some(o) if o.status.success() => println!("MCP server  added to Claude Code, for every project"),
+                Some(o) if String::from_utf8_lossy(&o.stderr).contains("already exists") => println!("MCP server  was there already (claude mcp get doug shows it)"),
+                Some(o) => return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
+                None => return Err(format!("the skill is in place, but no `claude` command was found to add the MCP server\n  with Claude Code installed, run: {}", by_hand)),
+            }
+            println!("\nOpen a new Claude Code session and ask: \"draw me a fox in pixel art, with a walk\".");
+            Ok(())
+        }
+        _ => Err("usage: doug setup [claude]".to_string()),
+    }
+}
+
+/// The agent skill's files, written from inside the program over an earlier copy of the same skill.
+fn write_skill(to: &std::path::Path) -> Result<(), String> {
+    if to.exists() && !std::fs::read_to_string(to.join("SKILL.md")).map_or(false, |t| crate::setup::is_ours(&t)) {
+        return Err(format!("not touched: {} is there and is not this skill", to.display()));
+    }
+    for (name, text) in crate::setup::SKILL {
+        let p = to.join(name);
+        let dir = p.parent().unwrap_or(to);
+        std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&p, text.replace("\r\n", "\n"))).map_err(|e| format!("{}: {}", p.display(), e))?;
+    }
+    Ok(())
 }
 
 /// `doug new TEMPLATE.char [--set SLOT=VALUE ...] -o NEW.char`: writes a plain character file from
@@ -1539,6 +1678,31 @@ fn watch_render_once(opts: &WatchOpts) -> Result<(String, Vec<std::path::PathBuf
 /// [--bones] [--set SLOT=VALUE ...]`: polls FILE.char and the files it reads (`style`, `parts`,
 /// `extends`, `include`); on every save writes the PNG (or GIF with `--clip`), prints a one-line
 /// lint summary, and keeps running on parse errors.
+/// A scene file and its frames, each with its time.
+fn scene_frames(file: &str) -> Result<(crate::scene::Scene, Vec<(f64, crate::sprite::Frame)>), String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
+    let named = |e: String| format!("{}: {}", file, e);
+    let s = crate::scene::parse(&text).map_err(named)?;
+    // The characters' files are named from the scene's folder.
+    let dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let load = |u: &crate::scene::Use| read_explained(&dir.join(&u.file).to_string_lossy(), &Pick { sets: u.sets.clone(), palette: u.palette.clone(), variant: u.variant.clone() });
+    let frames = crate::scene::play(&s, &load).map_err(named)?;
+    Ok((s, frames))
+}
+
+/// The picture that shows at a time.
+fn moment(frames: &[(f64, crate::sprite::Frame)], ms: f64) -> crate::sprite::Frame {
+    let mut t = 0.0;
+    frames.iter().find(|f| { t += f.0; t > ms }).unwrap_or(&frames[frames.len() - 1]).1.clone()
+}
+
+/// Twelve moments of a scene, evenly spaced, on one picture.
+fn moments(frames: &[(f64, crate::sprite::Frame)]) -> crate::sprite::Frame {
+    let (n, long) = (frames.len().min(12), frames.iter().map(|f| f.0).sum::<f64>());
+    let some: Vec<crate::sprite::Frame> = (0..n).map(|k| moment(frames, long * (k as f64 + 0.5) / n as f64)).collect();
+    crate::io::tile(&some.iter().collect::<Vec<_>>(), 3, 2, Some([10, 10, 14]))
+}
+
 /// `doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]`: a scene as a GIF, as one moment
 /// (`--at`), or as a PNG of twelve moments, to look over.
 fn cmd_scene(args: &[String]) -> Result<(), String> {
@@ -1560,26 +1724,14 @@ fn cmd_scene(args: &[String]) -> Result<(), String> {
     if file.is_empty() || out.is_empty() {
         return Err(USE.to_string());
     }
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
-    let named = |e: String| format!("{}: {}", file, e);
-    let s = crate::scene::parse(&text).map_err(named)?;
-    // The characters' files are named from the scene's folder.
-    let dir = std::path::Path::new(&file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    let load = |u: &crate::scene::Use| read_explained(&dir.join(&u.file).to_string_lossy(), &Pick { sets: u.sets.clone(), palette: u.palette.clone(), variant: u.variant.clone() });
-    let frames = crate::scene::play(&s, &load).map_err(named)?;
+    let (s, frames) = scene_frames(&file)?;
     let long: f64 = frames.iter().map(|f| f.0).sum();
-    let moment = |ms: f64| {
-        let mut t = 0.0;
-        frames.iter().find(|f| { t += f.0; t > ms }).unwrap_or(&frames[frames.len() - 1]).1.clone()
-    };
     let bytes = if let Some(ms) = at {
-        crate::io::frame_png(&moment(ms), scale.unwrap_or(4))
+        crate::io::frame_png(&moment(&frames, ms), scale.unwrap_or(4))
     } else if out.ends_with(".gif") {
         crate::io::gif(&frames, scale.unwrap_or(3))
     } else if out.ends_with(".png") {
-        let n = frames.len().min(12);
-        let some: Vec<crate::sprite::Frame> = (0..n).map(|k| moment(long * (k as f64 + 0.5) / n as f64)).collect();
-        crate::io::frame_png(&crate::io::tile(&some.iter().collect::<Vec<_>>(), 3, 2, Some([10, 10, 14])), scale.unwrap_or(2))
+        crate::io::frame_png(&moments(&frames), scale.unwrap_or(2))
     } else {
         return Err(USE.to_string());
     };
@@ -1683,6 +1835,57 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("doug_watch_test_{}_{}_{}", tag, std::process::id(), n));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// A tool called with these arguments: its words, or its error, and how many pictures.
+    fn call(name: &str, args: &str) -> (Result<String, String>, usize) {
+        use crate::mcp::Content;
+        let args = crate::adapt::json::parse(args).expect("json");
+        match mcp_tool(name, &args) {
+            Err(e) => (Err(e), 0),
+            Ok(c) => {
+                let words = c.iter().filter_map(|c| if let Content::Text(t) = c { Some(t.as_str()) } else { None }).collect::<Vec<_>>().join("\n");
+                (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
+            }
+        }
+    }
+
+    #[test]
+    fn an_agent_with_no_file_tools_starts_edits_reads_and_plays_a_scene() {
+        let dir = temp_dir("mcp");
+        let at = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        // A name with no ending, in a folder that is not there yet.
+        let fire = at("art/fire");
+        assert!(call("doug_new", &format!(r#"{{"starter":"burst","file":"{}"}}"#, fire)).0.expect("written").contains("sprite fire 72x72"));
+        let edit = |old: &str, new: &str| call("doug_make", &format!(r#"{{"file":"{}","edits":[{{"old":"{}","new":"{}"}}]}}"#, fire, old, new));
+        let (words, pictures) = edit("ink #2a1420", "ink #101020");
+        assert!(words.expect("made").contains("art/out/fire") && pictures >= 1);
+        let read = || call("doug_read", &format!(r#"{{"file":"{}.char"}}"#, fire)).0.expect("reads");
+        assert!(read().contains("ink #101020"));
+        // What is not there, there twice, or breaks the file leaves it as it was.
+        let before = read();
+        assert!(edit("ink #ffffff", "x").0.expect_err("absent").contains("not in the file"));
+        assert!(edit("stance spark", "x").0.expect_err("twice").contains("2 times"));
+        assert!(edit("ink #101020", "inc #101020").0.expect_err("broken").contains("not written"));
+        assert_eq!(read(), before);
+        let (words, pictures) = call("doug_scene", &format!(r##"{{"file":"{}","text":"scene s 80x80\nuse f fire.char\nactor f 40,60\n  play burst\n"}}"##, at("art/show.scene")));
+        assert!(words.expect("plays").contains("art/out/show/scene.gif") && pictures == 1);
+        assert!(dir.join("art/out/show/scene.gif").exists());
+        assert_eq!(our_files(&dir), ["art/fire.char", "art/show.scene"]);
+        assert!(call("doug_read", r#"{"file":"secrets.txt"}"#).0.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_skill_is_written_over_itself_and_over_nothing_else() {
+        let dir = temp_dir("skill");
+        let to = dir.join("doug-sprites");
+        write_skill(&to).expect("new");
+        write_skill(&to).expect("again");
+        assert!(to.join("reference/model.md").exists());
+        std::fs::write(to.join("SKILL.md"), "name: other\n").expect("writes");
+        assert!(write_skill(&to).expect_err("not ours").contains("not touched"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

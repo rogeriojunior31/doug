@@ -2,11 +2,12 @@
 
 (A model has joints already: see `stance`.)
 
-    bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F]
-         [angles=N] [limit=A0,A1]
+    bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [planted]
+         [visible=F] [angles=N] [limit=A0,A1]
         owns the cells SEL picks and turns about pivot, its children with it. tip: what `reach`
-        puts on a point; steady: keeps its angle on screen (a foot); visible=0.6: a weapon that
-        must show; angles=16: drawn from a sheet of 16 clean angles (a held weapon)
+        puts on a point; steady: keeps its angle on screen (a foot); planted: its hem stays on the
+        ground, its top goes with the parent (a robe's skirt under a torso that moves);
+        visible=0.6: a weapon that must show; angles=16: drawn from a sheet of 16 clean angles (a held weapon)
 
 In a frame: `pose BONE angle=A by=DX,DY`, `reach BONE to=X,Y bend=+`. Angles are degrees clockwise
 from the parent. `pivot` is in pixel corners: `13.5,10` is the middle of column 13, top of row 10.

@@ -31,6 +31,9 @@ pub struct Bone {
     /// Keeps its own angle on screen: its pivot goes where the parent takes it, but the parent's
     /// turn is not added to its angle (a foot flat on the ground, a shield held level).
     pub steady: bool,
+    /// Its lowest row stays where it is drawn and its top goes with the parent: the rows between
+    /// lean and close up (or stretch) to join them (a long skirt under a body that lunges).
+    pub planted: bool,
     /// A held item that must show: the least share of its cells visible in a frame that poses
     /// bones (`doug check`).
     pub visible: Option<f64>,
@@ -239,7 +242,7 @@ mod tests {
     use super::*;
 
     fn bone(name: &str, pivot: (f64, f64), parent: Option<usize>, tip: (f64, f64)) -> Bone {
-        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None }
+        Bone { name: name.into(), sel: Sel::default(), pivot, parent, tip, fill: Fill::None, behind: false, steady: false, planted: false, visible: None, method: Method::CleanEdge, angles: 0, light: false, limit: None, view: None }
     }
 
     /// A straight arm pointing right: shoulder at 0, elbow at 10, wrist at 20, hand tip at 25.

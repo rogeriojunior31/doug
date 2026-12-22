@@ -166,6 +166,7 @@ end
 # as it shows: 0 up as drawn, 90 forward, 180 down) and drawn from its angle sheet. The lantern
 # and the belt's cords belong to no bone: they follow the hips late, and swing.
 bone hips chars=defghijklmnopqrstuxyzABCDEFGH rows=0-35 pivot=24,35 fill=below
+bone skirt chars=defghijklmnopqrstu rows=36-90 pivot=24,35 parent=hips tip=24,67 planted
 bone farm farm pivot=17,21 parent=hips behind
 bone arm chars=OPQRST rows=0-29 pivot=29.5,21 parent=hips
 bone fore chars=OPQRST rows=30-40 pivot=31.5,30 parent=arm tip=35,35.5

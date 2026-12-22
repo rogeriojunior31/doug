@@ -398,7 +398,7 @@ mod tests {
         let e = read(&format!("{}face none\nend\n", head)).err().expect("fails");
         assert!(e.contains("no face 'none' (has: calm, shut)"), "{}", e);
         let e = read(&HEAD.replace("stance rest", "face f hips 0,8,3 front=kk/k k=#00ff00\nstance rest")).err().expect("fails");
-        assert!(e.contains("every row is as long as the first"), "{}", e);
+        assert!(e.contains("every row is as long as the first") && e.contains("row 2"), "{}", e);
     }
 
     #[test]

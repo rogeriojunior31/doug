@@ -23,9 +23,10 @@ module computes.
 | `model::Owners` | Which solid each pixel of a drawing comes from, kept on the sprite for `review.rs` |
 | `scene.rs` | Scenes: ground, things and actors on one picture and one clock, with depth, shadows and lamps (`doug scene`); reads no files |
 | `mcp.rs` | The Model Context Protocol, a line of JSON a message, for clients of both generations; the tools' work is `cli.rs`'s |
+| `setup.rs` | The agent skill inside the program, and how each app starts the MCP server (`doug setup`) |
 | `board.rs` | A board: many labelled pictures on one ground, enlarged alike, cells marked (`doug make`) |
 | `spec/` | The language on cards (`doug spec`), and the starters `doug new` writes |
-| `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `scene` |
+| `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `scene`, `setup`, `mcp` |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
 | `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
 | `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |

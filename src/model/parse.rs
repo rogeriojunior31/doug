@@ -338,8 +338,8 @@ impl Model {
                         .split('/')
                         .map(|r| r.chars().map(|c| if c == '.' { Ok(None) } else { keys.get(&c).map(|k| Some(*k)).ok_or(format!("{}: no colour for '{}' (give {}=RAMP:STEP)", k, c, c)) }).collect())
                         .collect::<Result<_, _>>()?;
-                    if rows.iter().any(|r| r.len() != rows[0].len()) {
-                        return Err(format!("{}: every row is as long as the first ({})", k, rows[0].len()));
+                    if let Some(i) = rows.iter().position(|r| r.len() != rows[0].len()) {
+                        return Err(format!("{}: every row is as long as the first ({}); row {}, '{}', has {}", k, rows[0].len(), i + 1, v.split('/').nth(i).unwrap_or(""), rows[i].len()));
                     }
                     Ok(Some(rows))
                 };

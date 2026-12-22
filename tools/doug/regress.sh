@@ -158,6 +158,7 @@ py=python3; command -v "$py" > /dev/null || py=python
 cmp -s examples/scene/ground.char "$tmp/ground.char" || { cp "$tmp/ground.char" examples/scene/ground.char; echo "FAIL: ground.char is not what tools/artist/ground.py writes"; exit 1; }
 "$exe" scene examples/scene/cloister.scene -o "$tmp/cloister.gif"
 cmp -s "$tmp/cloister.gif" docs/media/cloister.gif || { echo "FAIL: the cloister scene differs from docs/media/cloister.gif (look at it, then: doug scene examples/scene/cloister.scene -o docs/media/cloister.gif)"; exit 1; }
+"$exe" lint examples/asked/cat.char --clips > "$tmp/asked.txt" || { echo "FAIL: examples/asked/cat.char fails lint"; exit 1; }
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

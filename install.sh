@@ -43,6 +43,6 @@ if [ -n "$skill" ]; then
   echo "installed: $skill"
 fi
 case ":$PATH:" in
-  *":$to:"*) echo "try: doug new golem -o rocky.char && doug make rocky.char" ;;
+  *":$to:"*) echo "next: doug setup (connect Claude or another agent), or: doug new golem -o rocky.char && doug make rocky.char" ;;
   *) echo "add it to your PATH: export PATH=\"$to:\$PATH\"" ;;
 esac

@@ -43,7 +43,7 @@ if ($Skill) {
 }
 $user = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($env:Path -split ';') -contains $To -or ($user -split ';') -contains $To) {
-    Write-Output "try: doug new golem -o rocky.char; doug make rocky.char"
+    Write-Output "next: doug setup (connect Claude or another agent), or: doug new golem -o rocky.char; doug make rocky.char"
 } elseif ($AddPath) {
     [Environment]::SetEnvironmentVariable('Path', (@($user.TrimEnd(';'), $To) | Where-Object { $_ }) -join ';', 'User')
     Write-Output "added to your PATH; open a new terminal"

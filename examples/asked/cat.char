@@ -1,0 +1,115 @@
+# A fat orange cat with a crown: what an agent made with only `doug mcp`, asked in one line for "a fat
+# orange cat with a crown, standing and walking". Five makes, about a minute; names put in English,
+# and the idle held a little less long.
+sprite cat 60x56
+ink #2a1420
+pass outline mode=selective soften=0.0 tones=1
+
+ramp fur gen=#e8862c steps=4 hue=18 sat=0.3 spread=0.34
+ramp cream gen=#f4d6a6 steps=3 hue=14 sat=0.25 spread=0.26
+ramp stripe gen=#a94a18 steps=3 hue=14 sat=0.25 spread=0.24
+ramp gold #a8521c #d98a1e #f5b820 #ffd83a #fff08a
+lint allow hue gold because a warm gold, with no green in its shade
+
+model foot=28,50 pitch=8
+  joint hips 0,11,-6
+  joint chest hips 0,12,1
+  joint head chest 0,20,8
+  joint tail hips 0,14,-13
+  joint tip tail 0,24,-18
+  joint leg.L chest 5.5,8,5 mirror
+  joint hand.L leg.L 5.5,2,6 steady mirror
+  joint thigh.L hips 6,8,-9 mirror
+  joint paw.L thigh.L 6,2,-9 steady mirror
+
+  solid hips fur ball 0,13,-6 r=10.5,10,10
+  solid chest fur ball 0,13,1 r=10,10,9
+  solid chest cream ball 0,10.5,4.5 r=7.8,7.5,7.2
+  solid hips stripe limb -10,16,-5 -7,21.5,-5 0,23.4,-5 7,21.5,-5 10,16,-5 r=1.3
+  solid hips stripe limb -9,16,-11 -6,20.5,-11.5 0,22,-11.5 6,20.5,-11.5 9,16,-11 r=1.3
+
+  solid leg.L fur limb 5.5,9,5 5.5,2.5,6 r=3.4,3 mirror
+  solid hand.L cream ball 5.5,2,7.5 r=3.4,2.3,3.6 mirror
+  solid thigh.L fur limb 6,10,-9 6,2.5,-9 r=4.2,3 mirror
+  solid paw.L cream ball 6,2,-7.8 r=3.4,2.3,3.6 mirror
+
+  solid tail fur limb 0,13,-14 0,17,-20 0,24,-18 r=3.2,3.2
+  solid tip fur limb 0,24,-18 0,29,-15 r=3.2,3
+  solid tip cream ball 0,29.5,-14.6 r=3
+
+  solid head fur ball 0,26,11 r=11,9.4,9
+  solid head fur limb 5.5,31,10 9,38.5,9 r=3.8,0.8 mirror
+  solid head cream ball 0,22.2,18 r=5.4,3.4,2.8
+  face happy head 0,24.5,18 front=.KK.....KK./.KW.....KW./.KK.....KK./.....P...../....K.K.... quarter=KK...KK/KW...KW/KK...KK/....P../...K.K. side=KK../KW../KK../...P/..K. K=#2a1420 W=#ffffff P=#e8566c
+  face shut head 0,24.5,18 front=.........../.........../KKK.....KKK/.....P...../....K.K.... quarter=......./......./KK...KK/....P../...K.K. side=..../..../KKK./...P/..K. K=#2a1420 P=#e8566c
+
+  # a crown of three points
+  solid head gold drum 0,35.8,10 r=5.4 tall=3.4
+  solid head gold limb 0,36,14.6 0,43,14.6 r=1.9,0.7
+  solid head gold limb 4.8,36,11 6,42,11 r=1.9,0.7 mirror
+  solid head #e0304a ball 0,36,15.6 r=1.4
+
+  stance rest
+  stance breathe from=rest
+  size chest 1.04,1.05,1.02
+  move head 0,0.6,0
+  turn tail 0,0,10
+  turn tip 0,0,14
+  stance blink from=breathe
+  face shut
+
+  stance walk-a from=rest
+  move hips 0,-.5,0
+  reach hand.L 5.5,2,8.5
+  reach paw.R -6,2,-7
+  reach hand.R -5.5,2,3.5
+  reach paw.L 6,2,-11.5
+  turn head 0,0,4
+  turn tail 0,0,8
+  turn tip 0,0,10
+  stance pass-a from=rest
+  move hips 0,.8,0
+  reach hand.R -5.5,5,7
+  reach paw.L 6,4.5,-8
+  stance walk-b from=rest
+  move hips 0,-.5,0
+  reach hand.R -5.5,2,8.5
+  reach paw.L 6,2,-7
+  reach hand.L 5.5,2,3.5
+  reach paw.R -6,2,-11.5
+  turn head 0,0,-4
+  turn tail 0,0,-8
+  turn tip 0,0,-10
+  stance pass-b from=rest
+  move hips 0,.8,0
+  reach hand.L 5.5,5,7
+  reach paw.R -6,4.5,-8
+
+  show main stance=rest yaw=40
+  show front stance=rest yaw=0
+  show side stance=rest yaw=90
+end
+
+clip idle loop
+frame 200
+  stance rest yaw=40
+frame 140 tween=2
+  stance breathe
+frame 200
+  stance breathe
+frame 110
+  stance blink
+frame 140 tween=2
+  stance rest
+end
+
+clip walk loop
+frame 65 tween=2
+  stance walk-a yaw=45
+frame 65 tween=2
+  stance pass-a
+frame 65 tween=2
+  stance walk-b
+frame 65 tween=2
+  stance pass-b
+end
