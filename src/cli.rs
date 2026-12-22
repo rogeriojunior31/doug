@@ -1215,7 +1215,7 @@ fn cmd_import(args: &[String]) -> Result<(), String> {
 /// `doug check FILE.char [--clips A,B,...]`: in every clip (or the ones listed), each frame that
 /// poses bones must show at least the `visible=` share of every bone that has one (a held weapon
 /// hidden behind the body is a mistake). Lists the frames that do not and fails if any. With
-/// `--motion`, the motion checks instead (`sprite::motion`: pop, eye, prop, still, cadence, wrap).
+/// `--motion`, the motion checks instead (`sprite::motion`: pop, eye, prop, torn, still, cadence, wrap).
 fn cmd_check(args: &[String]) -> Result<(), String> {
     let mut file = String::new();
     let mut only: Option<Vec<String>> = None;
@@ -1253,7 +1253,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 bad += r.faults.len();
             }
             println!(
-                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}: {}",
+                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}, torn {} px: {}",
                 n,
                 r.pops,
                 r.eye,
@@ -1261,6 +1261,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 r.still,
                 if r.cadence { "uneven" } else { "even" },
                 r.wrap,
+                r.torn,
                 if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
         }

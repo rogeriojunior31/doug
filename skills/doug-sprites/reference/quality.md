@@ -37,6 +37,7 @@ value passes its fail level.
 | `head` | the head's smaller side, in pixels | under 7 a face cannot hold an eye, a brow and a nose |
 | `boil` | in a loop, a ramp-tone pixel that changes and comes back within 2 frames while nothing round it moves | shading that flickers on parts that should be still |
 | `pop` | a step where the figure's box jumps (width by over 4, height by over 3) | a jump that is not motion; an attack's smears may cause a few |
+| `torn` | in a clip's frame, how far most of a row slid over the row under it (over 2 px fails) | a body cut in two at the belt; give the robe's skirt a `planted` bone, so its hem stays and its top follows |
 | `still` | in a looping idle, the longest time nothing changes (ms) | an idle frozen for over a third of a second looks paused |
 | `wrap` | in a loop, the step from the last frame to the first over the biggest inner step | a loop must close without a jump |
 

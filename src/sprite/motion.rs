@@ -9,6 +9,8 @@
 //   whole body's travel (`shift`) left out;
 // - prop: a piece of 4 pixels or more appears more than 5 px from everything of the frame before
 //   (a prop popping in from nowhere);
+// - torn: in a frame, most of a row of the drawing lands over 2 px across from the row under it: a
+//   body cut in two at the belt, its torso moved over a skirt that stood still (`anim::torn`);
 // all measured on the body alone: afterimages, smears and effects (`fx`) are left out.
 // - still: a looping idle (a clip whose name has `idle`) holds one picture more than 350 ms (the
 //   333 ms "never still" of the references, with a frame's rounding);
@@ -30,6 +32,7 @@ pub struct Report {
     pub still: f64,
     pub cadence: bool,
     pub wrap: f64,
+    pub torn: i32,
     pub faults: Vec<String>,
 }
 
@@ -37,6 +40,7 @@ pub const POP_W: i32 = 4;
 pub const POP_H: i32 = 3;
 pub const EYE: f64 = 4.0;
 pub const PROP: i32 = 5;
+pub const TORN: i32 = 2;
 pub const STILL: f64 = 350.0;
 /// The last step may be this many times the biggest inside: a tenth more is pixel rounding.
 pub const WRAP: f64 = 1.1;
@@ -159,6 +163,15 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
             }
         }
     }
+    // A body cut in two: said once, at its worst frame.
+    let torn = clip.frames.iter().map(|f| anim::torn(s, f)).collect::<Result<Vec<_>, _>>()?;
+    let bad = torn.iter().filter(|t| t.0 > TORN).count();
+    if let Some((k, (px, row))) = torn.iter().enumerate().max_by_key(|(k, t)| (t.0, std::cmp::Reverse(*k))) {
+        r.torn = *px;
+        if bad > 0 {
+            r.faults.push(format!("torn: frame {}: the body above row {} of the drawing slides {} px over the row under it (at most {}; {} frames do)", k, row, px, TORN, bad));
+        }
+    }
     if let Some(hs) = heads(s, clip)? {
         for &(a, b) in &steps {
             if let (Some(p), Some(q)) = (hs[a], hs[b]) {
@@ -219,5 +232,20 @@ clip idle canvas=40x40 at=14,12 loop\nframe 200\nframe 200\n  move head by=0,1\n
         let i = check(&s, "idle").unwrap();
         assert!(i.faults.is_empty(), "{:?}", i);
         assert_eq!(i.still, 200.0);
+    }
+
+    #[test]
+    fn a_torso_that_slides_over_its_skirt_is_torn_and_a_planted_skirt_is_not() {
+        let robe = |skirt: &str, by: i32| {
+            let rows = "12b\n".repeat(24);
+            let text = format!("sprite a 12x24\nregion b #808080\ngroup all chars=b\nrows\n{}end\nbone hips all rows=0-11 pivot=6,12 fill=below\n{}clip hit canvas=40x40 at=14,12\nframe 100\nframe 100\n  pose hips by={},0\nend\n", rows, skirt, by);
+            check(&super::super::format::parse(&text, &|_| Err(String::new())).unwrap(), "hit").unwrap()
+        };
+        let cut = robe("", -5);
+        assert_eq!(cut.torn, 5);
+        assert!(cut.faults.iter().any(|f| f.starts_with("torn: frame 1: the body above row 12 ")), "{:?}", cut.faults);
+        assert!(!robe("", 2).faults.iter().any(|f| f.starts_with("torn")), "a small lean passes");
+        let whole = robe("bone skirt all rows=12-23 pivot=6,12 parent=hips planted\n", -5);
+        assert!(whole.torn <= 1, "{:?}", whole);
     }
 }

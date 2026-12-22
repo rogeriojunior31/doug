@@ -64,8 +64,10 @@ light and shadow, and a great bronze bell on a two-bone iron chain (`steady`, `a
 `hitstop=110`, `shake=1`, dust, sparks, resonant ring and two-beat recovery.
 
 Seen later and fixed: in the attack the torso slid up to 6 px over a skirt that stood still. The
-skirt is now a `planted` bone. No check finds a body that comes apart like that yet: `check --motion`
-could compare the edges of neighbouring rows from frame to frame.
+skirt is now a `planted` bone, and `check --motion` finds a body that comes apart (`torn`). Over all
+the examples it names two more clips, both converted from Vults and kept as they are there: the
+mobster's `stumble` (the falling gun leaves a gap across the body) and the gunslinger's `fail` (a hat
+blown off, on purpose). Models are not measured: their parts are solids.
 
 - [x] lint passes on every clip frame;
 - [x] `doug check` and `doug check --motion` pass;

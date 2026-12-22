@@ -617,12 +617,13 @@ afterimages, smears and effects left out) and lists what an animator would call 
 | pop | the trunk's box changes more than 4 px wide or its top moves more than 3 px in one step |
 | eye | the head (group `eyes`, else `head`) jumps more than 4 px in one step, travel (`shift`) left out |
 | prop | a piece of 4 pixels or more appears more than 5 px from everything of the frame before |
+| torn | most of a row of the drawing lands over 2 px across from the row under it: a torso that slides over a skirt standing still (rows only; a `planted` bone cures it) |
 | still | a looping idle holds one picture more than 350 ms |
 | cadence | holds alternate n and n+1 sixtieths of a second (n up to 5) over four steps |
 | wrap | a loop's last step changes over 1.1 times the pixels of its biggest step inside |
 
 The numbers come from the references (see `docs/references.md` and the roadmap). It is a report,
-not yet a gate in `regress.sh`: the fast frames of a strike may snap on purpose (the castellan's
+not a gate in `regress.sh`, but for `torn` on the artist characters: the fast frames of a strike may snap on purpose (the castellan's
 lunge jumps the head 6.7 px in a 50 ms frame), so read its faults by eye.
 
 ### Smears

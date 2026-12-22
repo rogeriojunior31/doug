@@ -55,8 +55,8 @@ rendering shared by every warrior, and before a release.
    artist quality rule is printed as a report, and the run fails if a hand-made drawing passes a
    rule's fail level (the levels must let hand-made art pass; see sprites.md, Lint).
 8. **Artist:** `examples/artist/*.char` (original characters for milestone 9): `doug lint --clips`
-   must pass on every drawing and every clip frame, `doug check` must pass, and their drawings and
-   clips must match `tests/sprites/artist/` (re-record only after looking at the frames).
+   must pass on every drawing and every clip frame, `doug check` must pass, no clip may tear a
+   body in two (`torn` of `doug check --motion`), and their drawings and clips must match `tests/sprites/artist/` (re-record only after looking at the frames).
 9. **Scene:** `examples/scene/`: the enemy, the ruins and the effects pass `doug lint --clips`, the enemy passes
    `doug check --motion`, `tools/artist/ground.py` writes the ground as it is, and
    `cloister.scene` draws `docs/media/cloister.gif`, byte for byte.

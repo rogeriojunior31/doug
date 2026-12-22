@@ -149,6 +149,7 @@ pub const FIXES: &[(&str, &str, &str, &str)] = &[
     ("pop", "the trunk jumps between two frames", "add an in-between (`tween=N`) or a smaller move; if it is a leap on purpose, `lint allow motion CLIP because ...`", "add an in-between (`tween=N`) or a nearer stance; if it is a lunge on purpose, `lint allow motion CLIP because ...`"),
     ("eye", "the head jumps", "smaller head moves, or an in-between; `lint allow motion` for a roll", "turn the head against the chest so it stays level, or add an in-between"),
     ("prop", "something appears from nowhere", "start it beside the body the frame before, or as `fx`", "start it beside the body the frame before, or as `fx`"),
+    ("torn", "the body comes apart: its upper half slides over the lower", "make the lower part (a robe's skirt) a bone with `planted` under the one that moves, or move both; if a part flies off on purpose, `lint allow motion CLIP because ...`", "move both, or make the lower part `planted`"),
     ("still", "the idle holds one picture too long", "hold a picture 300 ms at most, the loop's last and first together: add a small move (cloth, eyes)", "hold a picture 300 ms at most; equal pictures in a row count as one, the loop's last and first too"),
     ("cadence", "frame times alternate and judder", "give the in-betweens one time", "give the in-betweens one time"),
     ("wrap", "the loop does not close", "end on a pose one step from the first", "end on the first stance with `tween=`"),
@@ -241,7 +242,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             for fault in motion::check(s, n)?.faults {
                 let (name, text) = fault.split_once(": ").unwrap_or((&fault, ""));
                 let rule = FIXES.iter().find(|f| f.0 == name).map_or("pop", |f| f.0);
-                let at: Vec<usize> = text.strip_prefix("frame ").map_or(Vec::new(), |t| t.split([' ', ':']).filter_map(|w| w.parse().ok()).take(2).collect());
+                let at: Vec<usize> = text.strip_prefix("frame ").map_or(Vec::new(), |t| t.split(':').next().unwrap_or("").split(' ').filter_map(|w| w.parse().ok()).take(2).collect());
                 all.push(Found { rule, grade: Grade::Fail, seen: at.last().and_then(|k| first.map(|i| i + k)).or(first), at: (Some(n.clone()), at), cells: Vec::new(), value: 0.0, note: Some(format!("{} {}", n, text)) });
             }
         }

@@ -392,6 +392,76 @@ pub fn pose(s: &Sprite, f: &ClipFrame, room: (i32, i32, i32, i32)) -> Result<Gri
     Ok(pose_tracked(s, f, room)?.0)
 }
 
+/// How far a frame's pose slides a row of the drawing over the row under it, across the body: the
+/// biggest such step in pixels, and the row under it. Each cell is followed from the drawing
+/// through the bones, moves and turns; a step counts where 8 cells or more, and most of the
+/// row, make it, so a limb, a head or a held item that moves by itself is none. (0, 0) for a model's
+/// frame, whose parts are solids.
+pub fn torn(s: &Sprite, f: &ClipFrame) -> Result<(i32, i32), String> {
+    if f.stance.is_some() {
+        return Ok((0, 0));
+    }
+    let g = s.grid(f.view.as_deref())?;
+    let (w, h) = (g.w as i32, g.h as i32);
+    let asks = asks(&f.ops);
+    let owner = if s.bones.is_empty() || asks.is_empty() { vec![None; g.cells.len()] } else { owners(s, &g, (0, 0)) };
+    let posed = bones::solve(&s.bones, &asks);
+    // The lowest row of each planted part, which stays.
+    let foot = |k: usize| (0..g.cells.len()).filter(|&i| owner[i] == Some(k)).map(|i| i as i32 / w).max().unwrap_or(0) as f64;
+    let feet: Vec<f64> = s.bones.iter().enumerate().map(|(k, b)| if b.planted { foot(k) } else { 0.0 }).collect();
+    let across: Vec<Option<f64>> = (0..g.cells.len())
+        .map(|i| {
+            let (ch, x0) = (g.cells[i], (i as i32 % w) as f64 + 0.5);
+            if ch == EMPTY {
+                return None;
+            }
+            let (mut x, mut y) = (x0, (i as i32 / w) as f64 + 0.5);
+            if let Some(k) = owner[i] {
+                let b = &s.bones[k];
+                if b.planted {
+                    let (ox, oy) = bone_offset(b, &posed[k]);
+                    let up = ((feet[k] + 0.5 - y) / (feet[k] + 0.5 - b.pivot.1).max(1.0)).clamp(0.0, 1.0);
+                    (x, y) = (x + ox as f64 * up, y + oy as f64 * up);
+                } else {
+                    (x, y) = bones::place(&s.bones, &posed, k, (x, y));
+                }
+            }
+            for op in &f.ops {
+                match op {
+                    Op::Move { sel, dx, dy, .. } if matches(s, sel, x.floor() as i32, y.floor() as i32, ch, 0) => {
+                        (x, y) = (x + *dx as f64, y + *dy as f64);
+                    }
+                    Op::Turn { sel, about, angle, .. } if matches(s, sel, x.floor() as i32, y.floor() as i32, ch, 0) => {
+                        let (sin, cos) = angle.to_radians().sin_cos();
+                        let (rx, ry) = (x - about.0, y - about.1);
+                        (x, y) = (about.0 + rx * cos - ry * sin, about.1 + rx * sin + ry * cos);
+                    }
+                    _ => {}
+                }
+            }
+            Some(x - x0)
+        })
+        .collect();
+    let mut worst = (0, 0);
+    for y in 1..h {
+        let at = |x: i32, y: i32| across[(y * w + x) as usize];
+        // The step at each column where both rows are drawn.
+        let steps: Vec<Option<i32>> = (0..w).map(|x| Some(js_round(at(x, y - 1)? - at(x, y)?) as i32)).collect();
+        let both = steps.iter().flatten().count();
+        for side in [1, -1] {
+            // The biggest step that most of the row makes together (a cord over it may lag).
+            let together = |d: i32| {
+                let n = steps.iter().flatten().filter(|&&v| v * side >= d).count();
+                n >= 8 && n * 2 > both
+            };
+            while together(worst.0 + 1) {
+                worst = (worst.0 + 1, y);
+            }
+        }
+    }
+    Ok(worst)
+}
+
 /// What posing a frame tells about its bones: the bone (and char) that put each cell there, each
 /// bone's number of cells (its sheet entry's when drawn from one), and the cells each bone drawn
 /// from a sheet put (grid coordinates).

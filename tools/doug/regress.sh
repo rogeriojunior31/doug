@@ -137,6 +137,7 @@ if ! "$exe" lint examples/artist/*.char --clips > "$tmp/artist.txt"; then echo "
 ok=0
 for f in examples/artist/*.char; do
   "$exe" check "$f" > /dev/null || { echo "FAIL: doug check $f"; "$exe" check "$f"; exit 1; }
+  if "$exe" check "$f" --motion 2> /dev/null | grep "torn: "; then echo "FAIL: $f: a body comes apart"; exit 1; fi
   id=$(basename "$f" .char)
   "$exe" sprite "$f" -o "$tmp/a.txt"
   cmp -s "$tmp/a.txt" "tests/sprites/artist/$id.txt" || { echo "FAIL: $id differs"; exit 1; }

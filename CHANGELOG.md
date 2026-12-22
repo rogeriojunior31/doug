@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (a body that comes apart)
+
+- `doug check --motion` and `doug make` have the rule `torn`: most of a row of the drawing lands over
+  2 px across from the row under it, a torso that slides over a skirt standing still. It found the
+  friar's old attack (6 px) and the pilgrim's (3 px), and holds the artist characters in `regress.sh`.
+
 ## [0.1.0] - 2026-12-22
 
 The first release, with archives for Windows, Linux and macOS.
