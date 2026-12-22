@@ -9,9 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - `doug live [DIR|FILE] [--port N] [--no-open]`: a page in the browser that shows the characters and
   scenes of a folder as they change. Clips play at their times and step frame by frame with onion skin;
-  every version is kept, compared side by side and gone back to; a click on a pixel leaves a note.
-- `doug notes FILE.char [--done N "ANSWER"] [-o MARKED.png]`: the notes that wait, each with its frame,
-  its pixel on the drawing, its solid and material; `doug make` ends with them.
+  every version is kept, compared side by side and gone back to; a brush painted over what is
+  wrong, on one frame, several or the whole clip, leaves a note.
+- `doug look FILE.char [--clip NAME] [--frames 4-7] [--view NAME] [--area X0,Y0,X1,Y1]` and the MCP tool
+  `doug_look`: up to 4 frames large, with rulers, what moved since the frame before, and what the
+  checks found in each. The skill and the server ask an agent to go through every clip with it.
+- `doug notes FILE.char [--done N "ANSWER"] [-o MARKED.png]`: the notes that wait, each with its frames,
+  its area on the drawing, the solids and materials in it; `doug make` ends with them.
 - MCP tools `doug_live` and `doug_notes`. `doug_new` and `doug_make` keep each version of the file in
   `out/NAME/versions/`.
 - `doug watch` on a file that uses others, and the live page, follow a scene's characters.

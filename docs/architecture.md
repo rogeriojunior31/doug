@@ -22,13 +22,14 @@ module computes.
 | `make.rs` | A sprite drawn and checked at once: the board, the marked pixels, the GIFs and the report (`doug make`, the MCP server) |
 | `model::Owners` | Which solid each pixel of a drawing comes from, kept on the sprite for `review.rs` |
 | `scene.rs` | Scenes: ground, things and actors on one picture and one clock, with depth, shadows and lamps (`doug scene`); reads no files |
+| `look.rs` | A few pictures large, with what moved between them and each one's faults (`doug look`); `board::close` lays them out with rulers |
 | `live.rs`, `live/` | The live page: its requests, a character as JSON with its pictures, notes and what a version changed; `live/` is the page itself (HTML, CSS, script), built into the program |
 | `cli/live.rs` | Part of `cli.rs`: `doug live` and `doug notes`, the files, the socket on 127.0.0.1, the folder's changes, versions and notes on disk |
 | `mcp.rs` | The Model Context Protocol, a line of JSON a message, for clients of both generations; the tools' work is `cli.rs`'s |
 | `setup.rs` | The agent skill inside the program, and how each app starts the MCP server (`doug setup`) |
 | `board.rs` | A board: many labelled pictures on one ground, enlarged alike, cells marked (`doug make`) |
 | `spec/` | The language on cards (`doug spec`), and the starters `doug new` writes |
-| `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `scene`, `setup`, `mcp`, `live`, `notes` |
+| `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `scene`, `setup`, `mcp`, `look`, `live`, `notes` |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |
 | `sprite/mod.rs` | `Sprite`, `Region`, `Frame`, colour helpers |
 | `sprite/grid.rs` | Region grids, run-length rows, marks, connected masses |

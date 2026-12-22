@@ -63,7 +63,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto
 figcaption { color: var(--soft); font-weight: 600; }
 .paper { position: relative; line-height: 0; }
 .paper canvas { image-rendering: pixelated; }
-.paper .over { position: absolute; inset: 0; cursor: crosshair; }
+.paper .over { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
 [data-ground=mid] .paper { background: #7d7f86; }
 [data-ground=dark] .paper { background: #1b1c22; }
 [data-ground=light] .paper { background: #e6e4dc; }
@@ -77,6 +77,7 @@ figcaption { color: var(--soft); font-weight: 600; }
 #frames { display: flex; gap: 4px; overflow-x: auto; padding: 8px 16px 10px; background: var(--panel); flex: none; }
 #frames button { position: relative; height: 88px; padding: 4px 2px 2px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-size: 12px; color: var(--soft); }
 #frames canvas { height: 46px; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
+#frames button.in { border-color: var(--accent); background: color-mix(in oklch, var(--pick), var(--panel)); }
 #frames b { font-weight: 600; line-height: 1.1; color: var(--ink); }
 #frames small { font-size: 12px; line-height: 1.1; }
 #frames button[aria-current=true] { background: var(--pick); border-color: var(--accent); color: var(--ink); }

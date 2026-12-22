@@ -7,6 +7,7 @@ mod board;
 mod cli;
 mod io;
 mod live;
+mod look;
 mod make;
 mod mcp;
 mod model;

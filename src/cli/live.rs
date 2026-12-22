@@ -370,7 +370,8 @@ impl Live {
                     strip: word("strip").ok_or("no picture")?,
                     drawing: j.get("drawing").and_then(|v| v.as_bool()).unwrap_or(false),
                     frame: n("frame").unwrap_or(0),
-                    at: n("x").zip(n("y")).map(|(x, y)| (x as i32, y as i32)),
+                    to: n("to").unwrap_or(0).max(n("frame").unwrap_or(0)),
+                    area: live::read_area(j.get("area")).ok_or("the marked area does not read")?,
                     text: said,
                     version: n("version"),
                     ..Note::default()
@@ -614,7 +615,7 @@ mod tests {
             let f = f.clone();
             std::thread::spawn(move || change_notes(&f, |all| {
                 let id = all.len() + 1;
-                all.push(Note { id, strip: "main".into(), drawing: true, at: Some((1, 1)), text: format!("n{}", i), ..Note::default() });
+                all.push(Note { id, strip: "main".into(), drawing: true, area: vec![[1, 1, 1]], text: format!("n{}", i), ..Note::default() });
                 Ok(())
             }))
         }).collect();
@@ -649,7 +650,7 @@ mod tests {
         assert_eq!(one.get("drawn").unwrap().get("strips").unwrap().as_arr().unwrap().len(), 1);
         assert_eq!(get("/api/state?file=../dot.char").0, 404);
 
-        let note = r#"{"file":"dot.char","strip":"main","drawing":true,"frame":0,"x":1,"y":1,"text":"rounder"}"#;
+        let note = r#"{"file":"dot.char","strip":"main","drawing":true,"frame":0,"area":[[1,1,2]],"text":"rounder"}"#;
         assert_eq!(say(&url, "POST", "/api/note", "", note).0, 403, "no token");
         let me = format!("X-Doug: {}\r\n", token);
         assert_eq!(say(&url, "POST", "/api/note", &me, note).0, 200);

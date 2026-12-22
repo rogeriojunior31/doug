@@ -19,7 +19,7 @@ The user wants a picture, not a file format.
   when the request could mean two very different things.
 - Talk about the drawing ("the tail now swings behind the body"), not about joints and stances.
 - They can watch and point: offer the live page once when you start (`doug_live`, or `doug live` left
-  running in the background). They click a pixel and write what is wrong; `doug_make` and `doug make`
+  running in the background). They paint over what is wrong, on one frame or several, and write why; `doug_make` and `doug make`
   end with the notes that wait. Do each, look at that frame, then answer it in their language
   (`doug_notes` with `done`, or `doug notes FILE.char --done N "what you changed"`).
 - After the first version that reads well, show it: the full path of the GIF, and an offer of two or
@@ -28,7 +28,7 @@ The user wants a picture, not a file format.
 ## Which way in
 
 - The `doug_make` tool is there (the `doug` MCP server): use `doug_spec`, `doug_new`, `doug_make`,
-  `doug_scene`, `doug_read`, `doug_live`, `doug_notes` and `doug_export` in place of the commands below. `doug_make` with
+  `doug_look`, `doug_scene`, `doug_read`, `doug_live`, `doug_notes` and `doug_export` in place of the commands below. `doug_make` with
   `edits` changes the file and returns the picture in one call.
 - `doug help` answers in a terminal: use the commands below, and open the pictures they write.
 - Neither: run `install.sh` or `install.ps1` from the Doug checkout or download (or `cargo build
@@ -102,8 +102,19 @@ timing of each kind: [model.md](reference/model.md), "Clips of a model".
 For a game that shows every side, `dirs=4` or `dirs=8` on the `clip` line makes a clip a way from the
 one you wrote (`doug spec clip`); look at `out/NAME/CLIP-ways.png`.
 
-**Done when** you have looked at every frame of every clip, and the loop's last frame leads into
-its first.
+Then go through each clip up close, 4 frames at a time, until it names no next frames:
+
+```sh
+doug look fox.char --clip idle --frames 0-3
+```
+
+Open the picture it names. Beside each frame, what moved is green (new), red (gone) or yellow (another
+tone), and what stood still is dark. Ask of each: does the whole body move together, or does half of
+it stay behind? does each part follow the one it hangs from? does anything jump, or vanish? The small
+pictures of `look.png` hide these, and the checks do not see them all.
+
+**Done when** you have looked at every frame of every clip this way, and the loop's last frame leads
+into its first.
 
 ## 5. Versions
 

@@ -63,9 +63,10 @@
       <h2 id="notesh">Notes for your agent</h2>
       <form id="write">
         <p id="pin"></p>
+        <div class="row" id="brushes"><label>Brush <select id="brush"><option value="1">1 pixel</option><option value="3">Small</option><option value="6" selected>Medium</option><option value="12">Large</option></select></label><button type="button" id="undo" disabled>Undo</button><button type="button" id="clear" disabled>Clear</button></div>
         <label class="sr" for="said">Note</label>
         <textarea id="said" rows="3" maxlength="2000" placeholder="The cape goes through the leg here"></textarea>
-        <div class="row"><button type="submit" class="main" id="save">Save note</button><button type="button" id="unpin" hidden>Whole frame</button></div>
+        <div class="row"><button type="submit" class="main" id="save">Save note</button><button type="button" id="all" hidden>Whole clip</button><button type="button" id="one" hidden>Only this frame</button></div>
         <p id="writeerr" role="alert" hidden></p>
       </form>
       <ul id="notes"></ul>

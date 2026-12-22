@@ -18,10 +18,10 @@ pub struct Strip<'a> {
     pub still: bool,
 }
 
-const GROUND: Rgb = [0x26, 0x24, 0x2e];
+pub const GROUND: Rgb = [0x26, 0x24, 0x2e];
 const TEXT: Rgb = [0xb8, 0xb2, 0xc4];
 const TITLE: Rgb = [0xff, 0xd8, 0x8a];
-const MARK: Rgb = [0xff, 0x3d, 0xf2];
+pub const MARK: Rgb = [0xff, 0x3d, 0xf2];
 /// The size of a letter's dot, in pixels of the board.
 const DOT: usize = 3;
 const LINE: usize = 5 * DOT + 6;
@@ -157,6 +157,80 @@ pub fn board(strips: &[Strip], max_w: usize, max_h: usize, top: usize) -> Frame 
                 fill(&mut out, x, y, 1, scale, MARK);
                 fill(&mut out, x + scale - 1, y, 1, scale, MARK);
             }
+        }
+    }
+    out
+}
+
+/// One large picture: where the drawing's corner is on it, and the part of it to show (left, top,
+/// right, bottom, on the picture), outlined.
+pub struct Close<'a> {
+    pub label: String,
+    pub frame: &'a Frame,
+    pub corner: (i32, i32),
+    pub part: Option<(i32, i32, i32, i32)>,
+}
+
+/// Large pictures with a ruler on two sides, in the drawing's pixels, as large as fits a square of
+/// `side` (`top` times at most, never under 1).
+pub fn close(pics: &[Close], side: usize, top: usize) -> Frame {
+    // Room for the ruler's numbers: four letters, one row.
+    const LEFT: usize = 4 * 4 * DOT + 6;
+    const HEAD: usize = LINE * 2;
+    // Some of what is round a part is shown with it.
+    const ROUND: i32 = 4;
+    let one = cut(&pics.iter().map(|p| p.frame).collect::<Vec<_>>());
+    let boxes: Vec<_> = pics.iter().map(|p| p.part.map_or(one, |a| (a.0 - ROUND, a.1 - ROUND, (a.2 - a.0 + 1 + 2 * ROUND) as usize, (a.3 - a.1 + 1 + 2 * ROUND) as usize))).collect();
+    let (bw, bh) = boxes.iter().fold((1, 1), |m, b| (m.0.max(b.2), m.1.max(b.3)));
+    let label = pics.iter().map(|p| wide(&p.label)).max().unwrap_or(0);
+    let cell = |k: usize| (LEFT + (bw * k).max(label) + GAP, HEAD + bh * k + GAP);
+    let rows = |cols: usize| pics.len().div_ceil(cols);
+    let fits = |k: usize, cols: usize| cell(k).0 * cols + GAP <= side && cell(k).1 * rows(cols) + GAP <= side;
+    let (k, cols) = (1..=top.max(1)).rev().find_map(|k| (1..=pics.len()).rev().find(|&c| fits(k, c)).map(|c| (k, c))).unwrap_or((1, 1));
+    let (cw, ch) = cell(k);
+    let (w, h) = (cw * cols + GAP, ch * rows(cols) + GAP);
+    let mut out = Frame { w, h, px: vec![Some(GROUND); w * h] };
+    const RULE: Rgb = [0x3a, 0x37, 0x46];
+    for (i, (p, b)) in pics.iter().zip(&boxes).enumerate() {
+        let (x0, y0) = (GAP + (i % cols) * cw, GAP + (i / cols) * ch);
+        write(&mut out, x0 + LEFT, y0, &p.label, TITLE);
+        let (x0, y0) = (x0 + LEFT, y0 + HEAD);
+        // Lines each 10 pixels, under the picture; a number where there is room for it.
+        let step = if 10 * k >= wide("-100") { 10 } else { 20 };
+        for px in 0..b.2 {
+            let n = b.0 + px as i32 - p.corner.0;
+            if n % 10 == 0 {
+                fill(&mut out, x0 + px * k, y0, 1, b.3 * k, RULE);
+            }
+            if n % step == 0 {
+                write(&mut out, x0 + px * k, y0 - LINE + 3, &n.to_string(), TEXT);
+            }
+        }
+        for py in 0..b.3 {
+            let n = b.1 + py as i32 - p.corner.1;
+            if n % 10 == 0 {
+                fill(&mut out, x0, y0 + py * k, b.2 * k, 1, RULE);
+                let t = n.to_string();
+                write(&mut out, (x0 - 6).saturating_sub(wide(&t)), y0 + py * k, &t, TEXT);
+            }
+        }
+        for py in 0..b.3 {
+            for px in 0..b.2 {
+                let (fx, fy) = (b.0 + px as i32, b.1 + py as i32);
+                if fx >= 0 && fy >= 0 && (fx as usize) < p.frame.w && (fy as usize) < p.frame.h {
+                    if let Some(c) = p.frame.px[fy as usize * p.frame.w + fx as usize] {
+                        fill(&mut out, x0 + px * k, y0 + py * k, k, k, c);
+                    }
+                }
+            }
+        }
+        if p.part.is_some() {
+            let (x, y) = (x0 + ROUND as usize * k, y0 + ROUND as usize * k);
+            let (w, h) = ((b.2 - 2 * ROUND as usize) * k, (b.3 - 2 * ROUND as usize) * k);
+            fill(&mut out, x - 2, y - 2, w + 4, 2, MARK);
+            fill(&mut out, x - 2, y + h, w + 4, 2, MARK);
+            fill(&mut out, x - 2, y, 2, h, MARK);
+            fill(&mut out, x + w, y, 2, h, MARK);
         }
     }
     out

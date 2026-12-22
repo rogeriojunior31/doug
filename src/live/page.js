@@ -11,7 +11,8 @@ let rev = null; // its revision shown
 let state = null; // its answer from /api/state
 let old = null; // the version compared with
 let at = { key: null, frame: 0 }; // the strip shown, and its frame
-let pin = null; // the pixel a note is about
+let pin = null; // what a note is about: { key, frame, to, cells: Set of "x,y", strokes }
+let hover = null; // the pixel under the brush
 let playing = !calm, left = 0, last = 0, zoom = 0; // zoom 0 fits
 let shown = 8; // the enlargement in use
 
@@ -25,8 +26,10 @@ const icon = (name) => {
 };
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const waiting = () => (state?.notes ?? []).filter((n) => !n.answer);
-const here = (n) => (n.drawing ? "d:" : "c:") + n.strip === at.key && n.frame === at.frame;
-const place = (n) => (n.drawing ? `Drawing ${n.strip}` : `${n.strip}, frame ${n.frame}`) + (n.x == null ? "" : `, pixel ${n.x},${n.y}`);
+const last_ = (n) => n.to ?? n.frame;
+const here = (n) => (n.drawing ? "d:" : "c:") + n.strip === at.key && n.frame <= at.frame && at.frame <= last_(n);
+const count = (n) => (n.area ?? []).reduce((t, r) => t + r[2] - r[1] + 1, 0);
+const place = (n) => (n.drawing ? `Drawing ${n.strip}` : last_(n) > n.frame ? `${n.strip}, frames ${n.frame} to ${last_(n)}` : `${n.strip}, frame ${n.frame}`) + (count(n) ? `, ${count(n)} ${count(n) === 1 ? "pixel" : "pixels"}` : "");
 
 async function ask(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "X-Doug": TOKEN }, body: JSON.stringify(body) } : {});
@@ -154,18 +157,21 @@ function nav() {
 }
 function current() {
   for (const b of $("strips").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.key === at.key);
-  [...$("frames").children].forEach((li, i) => li.firstChild.setAttribute("aria-current", i === at.frame));
+  [...$("frames").children].forEach((li, i) => {
+    li.firstChild.setAttribute("aria-current", i === at.frame);
+    li.firstChild.classList.toggle("in", !!pin && pin.key === at.key && pin.to > pin.frame && pin.frame <= i && i <= pin.to);
+  });
 }
 function frames() {
   const s = strip(), many = !!s && s.frames.length > 1;
   $("frames").hidden = $("transport").hidden = $("onionl").hidden = !many;
   if (!many) { $("frames").replaceChildren(); return; }
   $("frames").replaceChildren(...s.frames.map((f, i) => {
-    const b = el("button", { onclick: () => { stop(); step(i); }, ariaLabel: `Frame ${i}, ${Math.round(f.ms)} ms${f.faults.length ? ", has faults" : ""}` }, thumb(s, i), el("b", { textContent: i }), el("small", { textContent: Math.round(f.ms) }));
+    const b = el("button", { onclick: (e) => { stop(); if (e.shiftKey) span(i); step(i); }, ariaLabel: `Frame ${i}, ${Math.round(f.ms)} ms${f.faults.length ? ", has faults" : ""}` }, thumb(s, i), el("b", { textContent: i }), el("small", { textContent: Math.round(f.ms) }));
     // As wide as it lasts.
     b.style.width = Math.max(46, Math.min(150, f.ms * 0.32)) + "px";
     if (f.faults.length) b.append(el("i", { className: f.faults.some((x) => x.grade === "fail") ? "fail" : "" }));
-    if (waiting().some((n) => !n.drawing && n.strip === s.name && n.frame === i)) b.append(el("i", { className: "note" }));
+    if (waiting().some((n) => !n.drawing && n.strip === s.name && n.frame <= i && i <= last_(n))) b.append(el("i", { className: "note" }));
     return el("li", {}, b);
   }));
   current();
@@ -195,7 +201,7 @@ function stage() {
   over(s);
   const f = s.frames[at.frame];
   $("where").textContent = s.drawing ? `Drawing ${s.name}, ${s.w} by ${s.h}` : `${s.name}, frame ${at.frame} (0-${s.frames.length - 1}), ${Math.round(f.ms)} ms`;
-  if (!pin) aim();
+  aim();
 }
 // Faults, notes and the pin, over the picture at the screen's own pixels.
 function over(s) {
@@ -208,13 +214,31 @@ function over(s) {
     c.lineWidth = 1.5 * d; c.strokeStyle = color; c.strokeRect(...r);
   };
   if ($("marks").checked && !playing) for (const f of s.frames[at.frame].faults) for (const [x, y] of f.cells) box(x, y, f.grade === "fail" ? "#ff6b5e" : "#ffd15c");
-  for (const n of waiting().filter((n) => here(n) && n.x != null)) {
-    box(n.x, n.y, "#63e6c0", 2);
-    const r = 9 * d, x = Math.min(o.width - r - 1, (n.x + 1) * z + r), y = Math.max(r + 1, n.y * z - r);
+  // An area: a light tint, and a line where it ends.
+  const area = (cells, color) => {
+    const line = new Path2D();
+    c.fillStyle = color + "40";
+    for (const p of cells) {
+      const [x, y] = p.split(",").map(Number), has = (dx, dy) => cells.has(`${x + dx},${y + dy}`), X = x * z, Y = y * z;
+      c.fillRect(X, Y, z, z);
+      if (!has(0, -1)) { line.moveTo(X, Y); line.lineTo(X + z, Y); }
+      if (!has(0, 1)) { line.moveTo(X, Y + z); line.lineTo(X + z, Y + z); }
+      if (!has(-1, 0)) { line.moveTo(X, Y); line.lineTo(X, Y + z); }
+      if (!has(1, 0)) { line.moveTo(X + z, Y); line.lineTo(X + z, Y + z); }
+    }
+    c.lineCap = "square";
+    c.lineWidth = 4 * d; c.strokeStyle = "#000"; c.stroke(line);
+    c.lineWidth = 2 * d; c.strokeStyle = color; c.stroke(line);
+  };
+  for (const n of waiting().filter((n) => here(n) && count(n))) {
+    area(new Set(n.area.flatMap(([y, a, b]) => Array.from({ length: b - a + 1 }, (_, i) => `${a + i},${y}`))), "#63e6c0");
+    const top = n.area.reduce((a, r) => (r[0] < a[0] || (r[0] === a[0] && r[2] > a[2]) ? r : a));
+    const r = 9 * d, x = Math.min(o.width - r - 1, (top[2] + 1) * z + r), y = Math.max(r + 1, top[0] * z - r);
     c.fillStyle = "#0d3b30"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
     c.fillStyle = "#fff"; c.font = `600 ${11 * d}px system-ui`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(n.id, x, y + d * 0.5);
   }
-  if (pin && pin.key === at.key && pin.frame === at.frame && pin.x != null) box(pin.x, pin.y, "#fff", 3);
+  if (pin && pin.key === at.key && pin.frame <= at.frame && at.frame <= pin.to) area(pin.cells, "#ffffff");
+  if (hover && !stroke) area(new Set(dab(hover[0], hover[1], s)), "#ffffff");
 }
 
 // ---- playing
@@ -227,7 +251,8 @@ function buttons() {
 function step(i) {
   const n = strip()?.frames.length ?? 1;
   at.frame = (i + n) % n; left = strip()?.frames[at.frame].ms ?? 0;
-  if (pin && !(pin.key === at.key && pin.frame === at.frame)) pin = null;
+  // A mark stays while other frames are looked at; an empty one follows along.
+  if (pin && !pin.cells.size && pin.to === pin.frame) pin.frame = pin.to = at.frame;
   stage(); current();
 }
 function go(k, frame) { at = { key: k, frame }; left = 0; pin = null; frames(); stage(); current(); }
@@ -250,30 +275,87 @@ function tick(t) {
 
 // ---- notes
 
-function aim() {
-  const s = strip(), b = (t) => el("b", { textContent: t });
-  if (!s) return;
-  const p = { strip: s.name, drawing: s.drawing, frame: at.frame, x: pin?.x };
-  if (pin) p.y = pin.y;
-  $("unpin").hidden = pin?.x == null;
-  if (playing && s.frames.length > 1 && !pin) $("pin").replaceChildren("Click the picture where something is wrong. It stops on that frame.");
-  else $("pin").replaceChildren(b(place(p)), pin?.x == null ? ". Click a pixel to be exact." : "");
+const fresh = () => ({ key: at.key, frame: at.frame, to: at.frame, cells: new Set(), strokes: [] });
+// A set of pixels as runs: row, first and last column.
+function runs(cells) {
+  const all = [...cells].map((p) => p.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]), out = [];
+  for (const [x, y] of all) { const r = out.at(-1); if (r && r[0] === y && r[2] === x - 1) r[2] = x; else out.push([y, x, x]); }
+  return out;
 }
-$("now").querySelector(".over").onclick = (e) => {
-  const s = strip();
+function noted() {
+  const s = strip(), p = pin ?? fresh();
+  return { strip: s.name, drawing: s.drawing, frame: p.frame, ...(p.to > p.frame ? { to: p.to } : {}), ...(p.cells.size ? { area: runs(p.cells) } : {}) };
+}
+function aim() {
+  const s = strip(), many = !!s && s.frames.length > 1;
+  if (!s) return;
+  $("undo").disabled = !pin?.strokes.length;
+  $("clear").disabled = !pin?.cells.size;
+  $("all").hidden = !many || !pin || (pin.frame === 0 && pin.to === s.frames.length - 1);
+  $("one").hidden = !pin || pin.to === pin.frame;
+  if (playing && many && !pin) $("pin").replaceChildren("Paint over what is wrong. The clip stops on that frame.");
+  else $("pin").replaceChildren(el("b", { textContent: place(noted()) }), pin?.cells.size ? (many && pin.to === pin.frame ? ". Shift+click another frame to cover all between." : "") : ". Paint over what is wrong, or write about all of it.");
+}
+// The pixels a round brush covers.
+function dab(x, y, s) {
+  const n = Number($("brush").value), r = n / 2, c = n % 2 ? 0 : 0.5, out = [];
+  for (let j = -Math.ceil(r); j <= Math.ceil(r); j++) for (let i = -Math.ceil(r); i <= Math.ceil(r); i++) {
+    if (Math.hypot(i - c, j - c) > Math.max(0.1, r - 0.1)) continue;
+    if (x + i >= 0 && y + j >= 0 && x + i < s.w && y + j < s.h) out.push(`${x + i},${y + j}`);
+  }
+  return out;
+}
+let stroke = null; // the pixels this stroke added, and where the brush was last
+const board = $("now").querySelector(".over");
+const pixel = (e) => { const r = board.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / shown), Math.floor((e.clientY - r.top) / shown)]; };
+function brushTo([x, y]) {
+  const s = strip(), [px, py] = stroke.at ?? [x, y], n = Math.max(1, Math.abs(x - px), Math.abs(y - py));
+  // A quick hand leaves no gaps.
+  for (let k = 0; k <= n; k++) for (const c of dab(Math.round(px + ((x - px) * k) / n), Math.round(py + ((y - py) * k) / n), s)) if (!pin.cells.has(c)) { pin.cells.add(c); stroke.cells.push(c); }
+  stroke.at = [x, y];
+}
+board.onpointerdown = (e) => {
+  if (e.button !== 0 || !strip()) return;
+  e.preventDefault();
   playing = false; buttons();
-  pin = { key: at.key, frame: at.frame, x: Math.min(s.w - 1, Math.floor(e.offsetX / shown)), y: Math.min(s.h - 1, Math.floor(e.offsetY / shown)) };
-  stage(); aim(); $("said").focus({ preventScroll: innerWidth > 1000 });
+  if (pin?.key !== at.key) pin = null;
+  pin ??= fresh();
+  // Painting on another frame: the note is about both, and those between.
+  span(at.frame);
+  board.setPointerCapture(e.pointerId);
+  stroke = { cells: [], at: null };
+  brushTo(pixel(e)); stage(); current();
 };
-$("said").onfocus = () => { if (!pin) { stop(); pin = { key: at.key, frame: at.frame }; aim(); } };
-$("unpin").onclick = () => { pin = { key: at.key, frame: at.frame }; stage(); aim(); $("said").focus(); };
+board.onpointermove = (e) => {
+  if (stroke) for (const p of e.getCoalescedEvents?.() ?? [e]) brushTo(pixel(p));
+  hover = e.pointerType === "touch" ? null : pixel(e);
+  if (strip() && (stroke || !playing)) { over(strip()); if (stroke) aim(); }
+};
+board.onpointerup = board.onpointercancel = () => {
+  if (!stroke) return;
+  if (stroke.cells.length) pin.strokes.push(stroke.cells);
+  stroke = null; stage();
+  if (innerWidth > 1000) $("said").focus({ preventScroll: true });
+};
+board.onpointerleave = () => { hover = null; if (!stroke && strip()) over(strip()); };
+// The note covers from its frame to this one.
+function span(i) {
+  if (pin?.key !== at.key) pin = null;
+  pin ??= fresh();
+  pin.frame = Math.min(pin.frame, i); pin.to = Math.max(pin.to, i);
+}
+$("undo").onclick = () => { for (const c of pin.strokes.pop() ?? []) pin.cells.delete(c); stage(); };
+$("clear").onclick = () => { pin.cells.clear(); pin.strokes = []; stage(); };
+$("all").onclick = () => { stop(); pin ??= fresh(); pin.frame = 0; pin.to = strip().frames.length - 1; stage(); current(); };
+$("one").onclick = () => { pin.frame = pin.to = at.frame; stage(); current(); };
+$("said").onfocus = () => { if (!pin) { stop(); pin = fresh(); aim(); } };
 $("said").onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("write").requestSubmit(); };
 $("write").onsubmit = async (e) => {
   e.preventDefault();
   const said = $("said").value.trim(), s = strip();
   if (!said || !s) { $("said").focus(); return; }
   $("save").disabled = true;
-  await act(() => ask("/api/note", { file, strip: s.name, drawing: s.drawing, frame: at.frame, ...(pin?.x == null ? {} : { x: pin.x, y: pin.y }), text: said, ...(state.current ? { version: state.current } : {}) })
+  await act(() => ask("/api/note", { file, ...noted(), text: said, ...(state.current ? { version: state.current } : {}) })
     .then(() => { $("said").value = ""; $("said").blur(); pin = null; }));
   $("save").disabled = false;
 };
@@ -354,7 +436,7 @@ $("restore").onclick = async () => {
 // ---- controls
 
 $("file").onchange = (e) => { $("follow").checked = false; open(e.target.value).catch((x) => problem(x.message)); };
-$("play").onclick = () => { playing = !playing; if (playing) { pin = null; left = strip()?.frames[at.frame].ms ?? 0; } buttons(); stage(); };
+$("play").onclick = () => { playing = !playing; if (playing) { if (!pin?.cells.size && pin?.to === pin?.frame) pin = null; left = strip()?.frames[at.frame].ms ?? 0; } buttons(); stage(); };
 $("prev").onclick = () => { stop(); step(at.frame - 1); };
 $("next").onclick = () => { stop(); step(at.frame + 1); };
 $("onion").onchange = $("marks").onchange = () => stage();

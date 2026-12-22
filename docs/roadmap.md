@@ -379,8 +379,11 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] The installers and the release workflow: each archive is installed and draws a golem on Windows,
   Linux and macOS (Apple chip) before the draft release is made.
 - [x] The live page (`doug live`, `doug_live`): follows the agent from the first sketch, plays and steps
-  clips, compares versions and goes back to one, and takes notes on a pixel that reach the agent with
-  the frame, the solid and the material.
+  clips, compares versions and goes back to one, and takes notes on a painted area, over one frame or
+  several, that reach the agent with the solids and materials in it.
+- [x] `doug look` (`doug_look`): an agent goes through a clip up close, with rulers and what moved. On the
+  friar's old attack it shows the torso moving and the skirt standing still, which `look.png` hid.
+- [ ] What an agent finds with `doug look` is not marked on the live page for the user.
 - [ ] The live page shows a file as it is written: no choice of slots, `palette` or `variant` yet. Its
   words are English only. A scene's checks are not listed.
 - [ ] A note waits until the agent draws or reads it: an MCP server cannot wake an idle agent.

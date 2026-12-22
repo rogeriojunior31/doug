@@ -64,8 +64,8 @@ an artist: "the tail is too thin", "slower walk", "darker coat".
 ## 4. Watch, and point
 
 Ask the agent to "open the live page", or run `doug live` in the folder of your characters. The page
-follows what the agent changes. Click the picture where something is wrong and write why: the agent
-gets the exact frame and pixel the next time it draws. When it is not working, press the copy button
+follows what the agent changes. Paint over what is wrong and write why, for one frame, several
+(Shift+click) or the whole clip: the agent gets the exact frames and area the next time it draws. When it is not working, press the copy button
 and paste the line in your chat. The strip at the bottom keeps every version: pick one to compare it,
 or to go back to it. More: [sprites.md](sprites.md#the-live-page).
 

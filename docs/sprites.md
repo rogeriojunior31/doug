@@ -50,6 +50,7 @@ doug sprite examples/vults/knight_motion.char --angles sword --compare -o sword.
 doug check examples/vults/knight_motion.char                        # held items show in every frame
 doug check examples/artist/castellan.char --motion                  # pops, head jumps, stillness, cadence
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
+doug look imp.char --clip idle [--frames 0-3] [--area 4,4,20,20]     # a few frames large, and what moved
 doug live [DIR|FILE] [--port N] [--no-open]                         # a page in the browser that follows every change
 doug notes imp.char [--done N "ANSWER"] [-o MARKED.png]              # the notes left on that page
 doug watch imp.char [--clip idle] [-o OUT] [--scale 6]              # re-render on save, one-line lint summary
@@ -138,6 +139,16 @@ doug make rocky.char --variant all      # out/rocky/cast.png: every version side
 64, with no `variant` lines. In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
 only for some values.
 
+### A close look
+
+`doug look FILE.char --clip NAME --frames 4-7` writes up to 4 frames on one large picture, with rulers
+in the drawing's pixels (those of every report and note). Beside each frame is what moved since the one
+before: green is new, red is gone, yellow changed tone, and what stood still is dark. A torso that
+slides over a skirt left behind, a limb that jumps, a part that stays: all show at once there, and
+hide in the small pictures of `look.png`. The text lists what the checks found in each frame, where,
+and the next frames to look at. With no `--frames`, the first 4; with no `--clip`, the main drawing or
+a `--view`. `--area X0,Y0,X1,Y1` enlarges one part. It writes `out/NAME/look-CLIP-4-7.png`, or `-o`.
+
 ### The live page
 
 `doug live [DIR|FILE]` opens a page in your browser that shows the characters and scenes of a folder
@@ -147,9 +158,11 @@ whatever file changed last, and to the clip that is new in it, while "Follow my 
 - **Play**: each clip at its own times, at 1x, 0.5x or 0.25x, frame by frame (Space, Left, Right), with
   the frame before behind it (onion skin), on several grounds, enlarged by whole steps. Frames count
   from 0, as in the file and in every report.
-- **Notes**: click the pixel that is wrong and write why. The note keeps the clip, the frame and the
-  pixel; `doug make` and `doug notes` tell the agent these, with the pixel's place on the drawing, its
-  solid and its material, and `-o` marks it on a picture. `--done N "ANSWER"` answers note N, and the
+- **Notes**: paint over what is wrong with the brush (four sizes; Undo, Clear) and write why. Shift+click
+  another frame, or paint on it, and the note covers all the frames between; "Whole clip" covers the
+  clip, and a note with nothing painted is about the whole picture. `doug make` and `doug notes` tell the
+  agent the clip, the frames and the area's place on the drawing, with the solids and materials in it,
+  and `-o` outlines it on the first, middle and last frames. `--done N "ANSWER"` answers note N, and the
   answer shows on the page. An agent that is not working is not woken: the page gives you the line to
   tell it.
 - **Versions**: every text of the file that reads is kept, up to 300, named by what it changed. Pick one
@@ -178,6 +191,7 @@ made when it is not there, for an app with no project folder.
 | `doug_new` | A starter written to a file, and its text |
 | `doug_make` | The picture, the list and the marked pixels. `edits` (each `old` text, there exactly once, becomes `new`) or `text` changes the file first; edits that would break it write nothing. `text` with no `file` is a preview |
 | `doug_scene` | A scene's twelve moments, or the one `at` a time, and its GIF; `edits` and `text` as above |
+| `doug_look` | Up to 4 frames of a clip, or a drawing, large, with rulers, what moved and what the checks found in each |
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |

@@ -372,17 +372,18 @@ fn solids_of(s: &Sprite, l: &Seen, cells: &[(i32, i32)]) -> Vec<String> {
     cells.iter().filter_map(|&(x, y)| NEAR.iter().find_map(|n| at(x - dx + n.0, y - dy + n.1))).map(|k| own.names[k].clone()).collect()
 }
 
-/// One pixel of one picture, for a person's note about it.
+/// Pixels of one picture, for a person's note about them.
 pub struct Spot {
     pub frame: Frame,
-    /// Where it is on the drawing, when it is on it.
-    pub cell: Option<(i32, i32)>,
-    pub solid: Option<String>,
-    pub material: Option<String>,
+    /// Their box on the drawing (left, top, right, bottom), of those that are on it.
+    pub on: Option<(i32, i32, i32, i32)>,
+    /// The solids and the materials there, most first.
+    pub solids: Vec<String>,
+    pub materials: Vec<String>,
 }
 
-/// What a pixel of a drawing, or of a clip's frame, is; None when the file has no such picture.
-pub fn spot(s: &Sprite, name: &str, still: bool, k: usize, at: Option<(i32, i32)>) -> Option<Spot> {
+/// What some pixels of a drawing, or of a clip's frame, are; None when the file has no such picture.
+pub fn spot(s: &Sprite, name: &str, still: bool, k: usize, cells: &[(i32, i32)]) -> Option<Spot> {
     let (label, clip, frame, corner) = if still {
         (format!("drawing {}", name), None, s.render((name != "main").then_some(name), false).ok()?, (0, 0))
     } else {
@@ -391,11 +392,29 @@ pub fn spot(s: &Sprite, name: &str, still: bool, k: usize, at: Option<(i32, i32)
         let frame = anim::render_clip_untrailed(s, name).ok()?.into_iter().nth(k)?.1;
         (String::new(), Some((name.to_string(), Some(k))), frame, (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1))
     };
-    let Some((x, y)) = at else { return Some(Spot { frame, cell: None, solid: None, material: None }) };
     let l = Seen { label, clip, frame: None, findings: Vec::new() };
-    let cell = Some((x - corner.0, y - corner.1)).filter(|c| c.0 >= 0 && c.1 >= 0 && c.0 < s.w as i32 && c.1 < s.h as i32);
-    let color = if x >= 0 && y >= 0 && (x as usize) < frame.w && (y as usize) < frame.h { frame.px[y as usize * frame.w + x as usize] } else { None };
-    Some(Spot { cell, solid: solids_of(s, &l, &[(x, y)]).pop(), material: color.and_then(|c| material(s, &lint::Ctx::of(s), c)), frame })
+    let on = cells.iter().map(|c| (c.0 - corner.0, c.1 - corner.1)).filter(|c| c.0 >= 0 && c.1 >= 0 && c.0 < s.w as i32 && c.1 < s.h as i32);
+    let on = on.fold(None, |b: Option<(i32, i32, i32, i32)>, c| Some(b.map_or((c.0, c.1, c.0, c.1), |b| (b.0.min(c.0), b.1.min(c.1), b.2.max(c.0), b.3.max(c.1)))));
+    let cx = lint::Ctx::of(s);
+    let inside = cells.iter().filter(|c| c.0 >= 0 && c.1 >= 0 && (c.0 as usize) < frame.w && (c.1 as usize) < frame.h);
+    let materials = inside.filter_map(|c| frame.px[c.1 as usize * frame.w + c.0 as usize]).filter_map(|c| material(s, &cx, c)).collect();
+    // An area takes some of the outline with it; that says nothing.
+    let mut materials = most(materials);
+    if materials.len() > 1 {
+        materials.retain(|m| m != "ink");
+    }
+    Some(Spot { on, solids: most(solids_of(s, &l, cells)), materials, frame })
+}
+
+/// Each name once, the most frequent first, three at most.
+fn most(all: Vec<String>) -> Vec<String> {
+    let mut n: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for a in all {
+        *n.entry(a).or_default() += 1;
+    }
+    let mut n: Vec<_> = n.into_iter().collect();
+    n.sort_by(|a, b| b.1.cmp(&a.1));
+    n.into_iter().take(3).map(|a| a.0).collect()
 }
 
 /// The solids that hardly show in any picture, and the small paired ones (eyes) that a view turned

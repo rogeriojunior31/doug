@@ -225,7 +225,7 @@ pub fn trim(f: &Frame) -> Frame {
     Frame { w: x1 - x0 + 1, h: y1 - y0 + 1, px }
 }
 
-/// What a person wrote about one pixel of one picture.
+/// What a person wrote about some pixels of a picture, or of several in a row.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Note {
     pub id: usize,
@@ -233,13 +233,29 @@ pub struct Note {
     pub strip: String,
     pub drawing: bool,
     pub frame: usize,
-    /// The pixel, on the picture; None for the whole picture.
-    pub at: Option<(i32, i32)>,
+    /// The last frame it is about: `frame` when it is one.
+    pub to: usize,
+    /// The pixels, on the picture, as runs: row, first and last column. None: the whole picture.
+    pub area: Vec<[i32; 3]>,
     pub text: String,
     /// The version of the file it was written on.
     pub version: Option<usize>,
     /// What was done about it; None while it waits.
     pub answer: Option<String>,
+}
+
+/// The runs of an area as JSON gives them; None when they are not runs, or are too many.
+pub fn read_area(j: Option<&Json>) -> Option<Vec<[i32; 3]>> {
+    let Some(j) = j else { return Some(Vec::new()) };
+    let runs = j.as_arr()?.iter().map(|r| {
+        let n: Vec<i32> = r.as_arr()?.iter().filter_map(|n| n.as_i64()).filter(|n| (0..10_000).contains(n)).map(|n| n as i32).collect();
+        (n.len() == 3 && n[1] <= n[2]).then(|| [n[0], n[1], n[2]])
+    }).collect::<Option<Vec<_>>>()?;
+    (runs.len() <= 5000 && runs.iter().map(|r| (r[2] - r[1] + 1) as usize).sum::<usize>() <= 1_000_000).then_some(runs)
+}
+
+fn cells_of(area: &[[i32; 3]]) -> Vec<(i32, i32)> {
+    area.iter().flat_map(|r| (r[1]..=r[2]).map(move |x| (x, r[0]))).collect()
 }
 
 /// The notes in a notes.json.
@@ -253,7 +269,8 @@ pub fn read_notes(file: &str) -> Result<Vec<Note>, String> {
             strip: word("strip").ok_or("a note has no 'strip'")?,
             drawing: n.get("drawing").and_then(|v| v.as_bool()).unwrap_or(false),
             frame: whole(n, "frame").unwrap_or(0),
-            at: whole(n, "x").zip(whole(n, "y")).map(|(x, y)| (x as i32, y as i32)),
+            to: whole(n, "to").unwrap_or(0).max(whole(n, "frame").unwrap_or(0)),
+            area: read_area(n.get("area")).ok_or("a note's 'area' is not runs of [row, from, to]")?,
             text: word("text").ok_or("a note has no 'text'")?,
             version: whole(n, "version"),
             answer: word("answer"),
@@ -264,8 +281,11 @@ pub fn read_notes(file: &str) -> Result<Vec<Note>, String> {
 pub fn notes_json(notes: &[Note]) -> Json {
     Json::Arr(notes.iter().map(|n| {
         let mut kv = vec![("id", num(n.id)), ("strip", text(&n.strip)), ("drawing", Json::Bool(n.drawing)), ("frame", num(n.frame))];
-        if let Some((x, y)) = n.at {
-            kv.extend([("x", Json::Num(x as f64)), ("y", Json::Num(y as f64))]);
+        if n.to > n.frame {
+            kv.push(("to", num(n.to)));
+        }
+        if !n.area.is_empty() {
+            kv.push(("area", Json::Arr(n.area.iter().map(|r| Json::Arr(r.iter().map(|v| Json::Num(*v as f64)).collect())).collect())));
         }
         kv.push(("text", text(&n.text)));
         kv.extend(n.version.map(|v| ("version", num(v))));
@@ -280,23 +300,41 @@ pub fn told(s: Option<&Sprite>, notes: &[Note]) -> (String, Option<Frame>) {
     let mut out = String::new();
     let mut seen: Vec<(String, Frame, Vec<(i32, i32)>)> = Vec::new();
     for n in notes.iter().filter(|n| n.answer.is_none()) {
-        let place = if n.drawing { format!("drawing {}", n.strip) } else { format!("clip {} frame {}", n.strip, n.frame) };
-        let spot = s.map(|s| review::spot(s, &n.strip, n.drawing, n.frame, n.at));
+        let place = if n.drawing { format!("drawing {}", n.strip) } else if n.to > n.frame { format!("clip {} frames {}-{}", n.strip, n.frame, n.to) } else { format!("clip {} frame {}", n.strip, n.frame) };
+        let cells = cells_of(&n.area);
+        let spot = s.map(|s| review::spot(s, &n.strip, n.drawing, n.frame, &cells));
         let mut more = Vec::new();
         match spot {
             Some(Some(p)) => {
-                more.extend(p.cell.map(|c| format!("pixel {},{} of the drawing", c.0, c.1)));
-                more.extend(p.solid.map(|c| format!("on {}", c)));
-                more.extend(p.material.map(|c| format!("material {}", c)));
-                seen.push((format!("NOTE {}", n.id), p.frame, n.at.into_iter().collect()));
+                more.extend(p.on.map(|c| if cells.len() == 1 { format!("pixel {},{} of the drawing", c.0, c.1) } else { format!("{} pixels, from {},{} to {},{} of the drawing", cells.len(), c.0, c.1, c.2, c.3) }));
+                if !p.solids.is_empty() {
+                    more.push(format!("on {}", p.solids.join("; ")));
+                }
+                if !p.materials.is_empty() {
+                    more.push(format!("material {}", p.materials.join(", ")));
+                }
+                // Only the area's edge is marked: what is in it stays to see.
+                let all: std::collections::HashSet<_> = cells.iter().copied().collect();
+                let edge: Vec<_> = cells.iter().copied().filter(|&(x, y)| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| !all.contains(&(x + d.0, y + d.1)))).collect();
+                seen.push((format!("NOTE {} F{}", n.id, n.frame), p.frame, edge.clone()));
+                // Of several frames, also the middle one and the last.
+                let mut others = vec![(n.frame + n.to) / 2, n.to];
+                others.dedup();
+                for k in others.into_iter().filter(|k| *k > n.frame) {
+                    seen.extend(s.and_then(|s| review::spot(s, &n.strip, n.drawing, k, &[])).map(|p| (format!("NOTE {} F{}", n.id, k), p.frame, edge.clone())));
+                }
             }
             Some(None) => more.push("this picture is no longer in the file".to_string()),
-            None => more.extend(n.at.map(|c| format!("pixel {},{}", c.0, c.1))),
+            None if cells.is_empty() => {}
+            None => {
+                let (x, y) = (cells.iter().map(|c| c.0), cells.iter().map(|c| c.1));
+                more.push(format!("{} pixels of the picture, from {},{} to {},{}", cells.len(), x.clone().min().unwrap_or(0), y.clone().min().unwrap_or(0), x.max().unwrap_or(0), y.max().unwrap_or(0)));
+            }
         }
         let more = if more.is_empty() { String::new() } else { format!(" ({})", more.join(", ")) };
         out.push_str(&format!("note {}, {}{}: {}\n", n.id, place, more, n.text.replace('\n', " ")));
     }
-    let cells: Vec<Cell> = seen.iter().take(6).map(|(l, f, m)| Cell { label: l.clone(), frame: f, marks: m.clone() }).collect();
+    let cells: Vec<Cell> = seen.iter().take(9).map(|(l, f, m)| Cell { label: l.clone(), frame: f, marks: m.clone() }).collect();
     let pic = (!cells.is_empty()).then(|| board(&[Strip { title: "NOTES OF THE USER".to_string(), cells, still: false }], 1560, 1560, 12));
     (out, pic)
 }
@@ -383,12 +421,15 @@ mod tests {
     #[test]
     fn notes_come_back_as_written() {
         let all = vec![
-            Note { id: 1, strip: "walk".into(), frame: 3, at: Some((4, 5)), text: "a \"b\"\nc".into(), version: Some(2), ..Note::default() },
+            Note { id: 1, strip: "walk".into(), frame: 3, to: 6, area: vec![[4, 5, 9], [5, 5, 5]], text: "a \"b\"\nc".into(), version: Some(2), ..Note::default() },
             Note { id: 2, strip: "main".into(), drawing: true, text: "d".into(), answer: Some("done".into()), ..Note::default() },
         ];
         let file = json::write(&obj(vec![("notes", notes_json(&all))]));
         assert_eq!(read_notes(&file).unwrap(), all);
         assert!(read_notes("{}").is_err());
+        for bad in ["[[1,5,4]]", "[[1,2]]", "[[-1,2,3]]", "[1]", "7"] {
+            assert_eq!(read_area(Some(&json::parse(bad).unwrap())), None, "{}", bad);
+        }
     }
 
     const DOT: &str = "sprite dot 4x4\nramp r #101010 #404040 #808080 #c0c0c0\nregion a r\nrows\n4.\n. 2a .\n. 2a .\n4.\nend\nclip go canvas=8x6 at=2,1 loop\nframe 100\nframe 100\n  shift 1,0\nend\n";
@@ -416,10 +457,15 @@ mod tests {
     #[test]
     fn a_note_says_the_pixel_of_the_drawing() {
         let s = crate::sprite::format::parse(DOT, &|_: &str| Err("none".to_string())).expect("parses");
-        let mut n = Note { id: 7, strip: "go".into(), frame: 1, at: Some((4, 2)), text: "too dark".into(), ..Note::default() };
+        let mut n = Note { id: 7, strip: "go".into(), frame: 1, to: 1, area: vec![[2, 4, 4]], text: "too dark".into(), ..Note::default() };
         let (t, pic) = told(Some(&s), &[n.clone()]);
         // The clip's corner is at 2,1 and its second frame is one to the right.
         assert_eq!(t, "note 7, clip go frame 1 (pixel 1,1 of the drawing, material r): too dark\n");
+        assert!(pic.is_some());
+        n.area = vec![[2, 4, 5], [3, 4, 5]];
+        n.frame = 0;
+        let (t, pic) = told(Some(&s), &[n.clone()]);
+        assert_eq!(t, "note 7, clip go frames 0-1 (4 pixels, from 2,1 to 3,2 of the drawing, material r): too dark\n");
         assert!(pic.is_some());
         n.strip = "gone".into();
         assert!(told(Some(&s), &[n.clone()]).0.contains("no longer"));

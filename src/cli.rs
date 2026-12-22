@@ -24,16 +24,18 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
+  doug look FILE.char [--clip NAME [--frames 4-7]] [--view NAME] [--area X0,Y0,X1,Y1] [-o OUT.png]
+      a few frames large, with rulers and what moved since the frame before, to find what is wrong
   doug live [DIR|FILE] [--port N] [--no-open]
       a page in your browser that shows the characters as they change, from the first sketch to the
-      clips: play, step, compare versions, and leave a note on a pixel for your agent
+      clips: play, step, compare versions, and paint a note on it for your agent
   doug notes FILE.char [--done N ANSWER]   the notes left on the page
   doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]
       characters and scenery on one picture, each playing its clips (doug spec scene)
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | setup | mcp | spec | new | export | import | diff | check | lint | watch | live | notes | scene (each alone prints its usage)
+Commands: doug sprite | make | look | setup | mcp | spec | new | export | import | diff | check | lint | watch | live | notes | scene (each alone prints its usage)
 ";
 
 /// How a file is read: its slots' values, the colourway and the file's own variant.
@@ -72,7 +74,7 @@ pub fn run() {
     let mut args: Vec<String> = std::env::args().collect();
     let mut take = |flag: &str| -> Option<String> {
         let i = args.iter().position(|a| a == flag)?;
-        if !matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "make" | "lint" | "check" | "export" | "watch")) || i + 1 >= args.len() {
+        if !matches!(args.get(1).map(|s| s.as_str()), Some("sprite" | "make" | "look" | "lint" | "check" | "export" | "watch")) || i + 1 >= args.len() {
             return None;
         }
         args.remove(i);
@@ -99,6 +101,7 @@ pub fn run() {
         Some("lint") => cmd_lint(&args[2..]),
         Some("watch") => cmd_watch(&args[2..]),
         Some("scene") => cmd_scene(&args[2..]),
+        Some("look") => cmd_look(&args[2..]),
         Some("live") => live::cmd_live(&args[2..]),
         Some("notes") => live::cmd_notes(&args[2..]),
         Some("setup") => cmd_setup(&args[2..]),
@@ -650,6 +653,39 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
     if all.iter().any(|a| a.1.worst == Grade::Fail) { Err(String::new()) } else { Ok(()) }
 }
 
+/// `doug look FILE.char [--clip NAME] [--frames A-B] [--view NAME] [--area X0,Y0,X1,Y1] [-o OUT.png]
+/// [--set SLOT=VALUE]`: a few pictures, large (`look::look`), in `out/NAME/look-CLIP-A-B.png`.
+fn cmd_look(args: &[String]) -> Result<(), String> {
+    const USE: &str = "usage: doug look FILE.char [--clip NAME [--frames 4-7]] [--view NAME] [--area X0,Y0,X1,Y1] [--set SLOT=VALUE ...] [--palette NAME] [--variant NAME] [-o OUT.png]";
+    let (mut file, mut out, mut ask, mut sets) = (None, None, crate::look::Ask::default(), Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{} needs a value", a));
+        match a.as_str() {
+            "-o" | "--out" => out = Some(val()?.clone()),
+            "--clip" => ask.clip = Some(val()?.clone()),
+            "--view" => ask.view = Some(val()?.clone()),
+            "--frames" => ask.frames = Some(crate::look::frames(val()?)?),
+            "--area" => ask.area = Some(crate::look::area(val()?)?),
+            "--set" => sets.push(slot_value(val()?)?),
+            _ if file.is_none() && !a.starts_with('-') => file = Some(a),
+            _ => return Err(format!("look: unknown argument '{}'", a)),
+        }
+    }
+    let file = file.ok_or(USE)?;
+    let (pic, text) = crate::look::look(&read_explained(file, &Pick::asked(&sets))?, &ask)?;
+    let out = out.unwrap_or_else(|| {
+        let what = ask.clip.as_ref().or(ask.view.as_ref()).map_or("main", |n| n.as_str()).replace(['/', '\\', ':'], "_");
+        shown(&std::path::Path::new("out").join(stem(file)), &format!("look-{}{}.png", what, ask.frames.map_or(String::new(), |f| format!("-{}-{}", f.0, f.1))))
+    });
+    if let Some(d) = std::path::Path::new(&out).parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {}", d.display(), e))?;
+    }
+    std::fs::write(&out, crate::io::frame_png(&pic, 1)).map_err(|e| format!("{}: {}", out, e))?;
+    println!("look at  {}\n{}", out, text.trim_end());
+    Ok(())
+}
+
 /// The jobs of a cast: each of the file's variants (`--variant all`), and every mix of `each`.
 fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Vec<(String, Job)>, String> {
     let mut jobs: Vec<(String, Job)> = if job.pick.variant.as_deref() == Some("all") {
@@ -839,6 +875,16 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             std::fs::write(&gif, crate::io::gif(&frames, 3)).map_err(|e| format!("{}: {}", gif.display(), e))?;
             let long: f64 = frames.iter().map(|f| f.0).sum();
             Ok(vec![Text(format!("{} {}x{}, {:.0} ms. The GIF, for the user to open: {}\nTwelve moments, left to right, top to bottom, {:.0} ms apart:", s.name, s.w, s.h, long, shown(&dir, "scene.gif"), long / 12.0)), Png(look)])
+        }
+        "doug_look" => {
+            let ask = crate::look::Ask {
+                clip: word("clip"),
+                view: word("view"),
+                frames: word("frames").map(|f| crate::look::frames(&f)).transpose()?,
+                area: word("area").map(|a| crate::look::area(&a)).transpose()?,
+            };
+            let (pic, text) = crate::look::look(&read_explained(&char_file(need("file")?)?, &pick())?, &ask)?;
+            Ok(vec![Text(text), Png(crate::io::frame_png(&pic, 1))])
         }
         "doug_live" => live::open_page(args.get("open").and_then(|v| v.as_bool()) != Some(false)).map(|t| vec![Text(t)]),
         "doug_notes" => {

@@ -65,7 +65,8 @@ app step by step, where the files are, and what to do when something fails.
 
 Say "open the live page", or run `doug live` in the folder. It follows the agent from the first sketch
 to the last clip: play and step through frames, put any earlier version beside the present one, and
-click a pixel to leave a note. The agent gets the clip, the frame, the pixel and the material there,
+paint over what is wrong to leave a note, on one frame or several. The agent gets the clip, the frames,
+the area and the materials in it,
 and its answer shows on the page. It runs on your computer only.
 
 <p align="center">
