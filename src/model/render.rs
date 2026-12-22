@@ -370,18 +370,23 @@ fn even_edges(out: &mut [Cell], hits: &mut [Option<Hit>], w: usize, h: usize) {
 /// The crescent a blade leaves between two poses: whole at the blade, a thread at its tail; bright
 /// where it is new. Only over what lies behind it.
 fn smear(m: &Model, cam: &Camera, from: &Pose, to: &Pose, joints: &[usize], steps: &[usize], w: usize, h: usize, hits: &[Option<Hit>], out: &mut [Cell]) {
-    const N: usize = 200;
-    let path: Vec<Vec<Place>> = (0..N).map(|k| from.blend(to, k as f64 / N as f64, &m.joints).places(&m.joints)).collect();
+    // Two points a pixel along the longest blade, and as many more poses: a long one leaves no stripes.
+    let long = m.solids.iter().filter(|s| joints.contains(&s.joint)).filter_map(|s| match &s.shape {
+        Shape::Blade { a, b, .. } => Some(len(sub(*b, *a))),
+        _ => None,
+    });
+    let along = (long.fold(20.0, f64::max) * 2.0 * m.scale.max(1.0)).ceil() as usize;
+    let n = 5 * along;
+    let path: Vec<Vec<Place>> = (0..n).map(|k| from.blend(to, k as f64 / n as f64, &m.joints).places(&m.joints)).collect();
     for s in m.solids.iter().filter(|s| joints.contains(&s.joint)) {
         let Shape::Blade { a, b, .. } = &s.shape else { continue };
         for (k, pl) in path.iter().enumerate() {
-            let age = 1.0 - k as f64 / N as f64;
+            let age = 1.0 - k as f64 / n as f64;
             let p = &pl[s.joint];
             let top = steps[s.smear].saturating_sub(1);
             let t = ((1.0 - age).sqrt() * (top + 1) as f64) as usize;
-            let len = (40.0 * m.scale.max(1.0)).ceil() as usize;
-            for i in 0..=len {
-                let r = i as f64 / len as f64;
+            for i in 0..=along {
+                let r = i as f64 / along as f64;
                 if r < 0.45 + 0.55 * age.powf(0.7) {
                     continue;
                 }

@@ -11,6 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   scenes of a folder as they change. Clips play at their times and step frame by frame with onion skin;
   every version is kept, compared side by side and gone back to; a brush painted over what is
   wrong, on one frame, several or the whole clip, leaves a note.
+- The trail of a long blade (over 20 pixels) is whole: it was drawn from 40 points whatever the length,
+  and came out striped on a great sword.
 - `lint allow tile DRAWING because REASON`: a tile that covers the ground is not judged as a figure.
 - The live page fits the figure itself, not the empty canvas round it: a small character on a wide
   canvas shows larger (the duelist at 8x, was 5x).

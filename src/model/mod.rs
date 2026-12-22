@@ -411,6 +411,17 @@ mod tests {
     }
 
     #[test]
+    fn a_long_blade_s_smear_has_no_stripes() {
+        let head = HEAD.replace("stance rest", "joint arm hips 0,8,0 axis=0,1,0\nsolid arm a blade 0,10,0 0,70,0 width=2\nstance rest").replace("foot=12,20", "foot=100,100");
+        let head = head.replace("t 24x24", "t 200x120");
+        let s = read(&format!("{}stance hit\naim arm 0,.1,1\nend\nclip c\nframe 40\nstance rest yaw=90\nframe 40\nstance hit trail=arm\nend\n", head)).expect("parses");
+        let rows: Vec<Vec<&str>> = s.views[s.clips[0].frames[1].view.as_ref().expect("drawn")].iter().map(|r| r.split(' ').collect()).collect();
+        let full = |x: usize, y: usize| rows[y][x] != "1.";
+        let holes = (1..rows.len() - 1).flat_map(|y| (1..rows[0].len() - 1).map(move |x| (x, y))).filter(|&(x, y)| !full(x, y) && [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)].iter().filter(|p| full(p.0, p.1)).count() >= 3);
+        assert_eq!(holes.count(), 0);
+    }
+
+    #[test]
     fn a_ramp_step_a_face_does_not_have_is_an_error() {
         let e = read(&format!("{}show main\nend\n", HEAD.replace("stance rest", "face f hips 0,8,3 front=k k=a:7\nstance rest"))).err().expect("fails");
         assert!(e.contains("step 7 of a ramp of 3"), "{}", e);
