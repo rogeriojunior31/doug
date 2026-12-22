@@ -360,8 +360,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [ ] The part library has one body; more builds (a brute 40x48, a slim robe) would make new
   warriors less alike. Parts do not scale with the `size` slot. Heads cut from other warriors
   join at the neck by eye.
-- [ ] Turned `piece` items are nearest-pixel (as the app draws them); a `smooth` flag would clean
-  the converted clips' swords without changing the default.
+- [x] Turned `piece` items are nearest-pixel (as the app draws them): `smooth` on the `piece` line
+  turns them with clean edges, the default unchanged. Not yet: a small open head (the
+  astromancer's staff tip) loses its symmetry a few degrees off upright.
 - [ ] The converted `fly` clips carry the app's bird as dots; a rig for it would make them small.
 
 ## Ideas

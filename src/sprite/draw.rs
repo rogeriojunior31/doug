@@ -6,7 +6,8 @@
 // The maths follows the usual JavaScript definitions (Math.round, Math.hypot) so drawings made
 // with them elsewhere come out pixel for pixel the same.
 
-use super::Rgb;
+use super::rotate::{quarter, Method};
+use super::{sheet, Rgb};
 
 /// A colour of one lane of a strip: one colour, or two in a checker by pixel parity.
 #[derive(Clone, Debug, PartialEq)]
@@ -200,11 +201,30 @@ impl Canvas {
     }
 }
 
+/// A piece cut out of the drawing: its pixels (x, y, colour), its pivot, the angle it points at,
+/// and whether it turns with clean edges (`smooth`) instead of by nearest pixel; `straight` is a
+/// smooth piece's measure when it is redrawn per angle.
+#[derive(Clone, Debug)]
+pub struct Cut {
+    pub cells: Vec<(i32, i32, Rgb)>,
+    pub pivot: (f64, f64),
+    pub angle: f64,
+    pub smooth: bool,
+    pub straight: Option<sheet::Straight>,
+}
+
+impl Cut {
+    pub fn new(cells: Vec<(i32, i32, Rgb)>, pivot: (f64, f64), angle: f64, smooth: bool) -> Cut {
+        let tip = (pivot.0 + rad(angle).cos(), pivot.1 + rad(angle).sin());
+        let straight = if smooth { sheet::redraws(&cells, pivot, tip) } else { None };
+        Cut { cells, pivot, angle, smooth, straight }
+    }
+}
+
 /// What items read from the sprite: its pictures and its pieces, already cut out.
 pub struct Library<'a> {
     pub pics: &'a std::collections::HashMap<String, super::Pic>,
-    /// Each piece's pixels (x, y, colour) in the drawing, its pivot and the angle it points at.
-    pub pieces: &'a std::collections::HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64), f64)>,
+    pub pieces: &'a std::collections::HashMap<String, Cut>,
     /// Each sheet bone's entries (cells in the drawing, as if at rest) and its pivot.
     pub held: &'a std::collections::HashMap<String, (Vec<Vec<(i32, i32, Rgb)>>, (f64, f64))>,
 }
@@ -278,8 +298,9 @@ pub fn draw(cv: &mut Canvas, items: &[Item], shift: (i32, i32), odd: bool, lib: 
                 }
             }
             Item::Piece { name, x, y, angle } => {
-                if let Some((cells, pivot, at)) = lib.pieces.get(name) {
-                    for (px, py, c) in turned(cells, *pivot, *at, *x, *y, *angle) {
+                if let Some(p) = lib.pieces.get(name) {
+                    let px = if p.smooth { turned_clean(p, *x, *y, *angle) } else { turned(&p.cells, p.pivot, p.angle, *x, *y, *angle) };
+                    for (px, py, c) in px {
                         put(cv, px as f64, py as f64, c);
                     }
                 }
@@ -411,9 +432,63 @@ pub fn turned(cells: &[(i32, i32, Rgb)], pivot: (f64, f64), at: f64, hx: f64, hy
     out
 }
 
+/// A `smooth` piece turned and placed like [`turned`], drawn as an angle sheet's entry is: a
+/// straight piece (`Cut::straight`) redrawn as parallel pixel lines of constant width, any other turned with
+/// cleanEdge on its colours. A quarter turn is exact already, and stays [`turned`]'s. The pivot
+/// moves by whole pixels (a half goes down, as in [`turned`]), so a piece sliding by fractions keeps
+/// one shape.
+fn turned_clean(p: &Cut, hx: f64, hy: f64, angle: f64) -> Vec<(i64, i64, Rgb)> {
+    let by = angle - p.angle;
+    if quarter(by).is_some() {
+        return turned(&p.cells, p.pivot, p.angle, hx, hy, angle);
+    }
+    let cells = match &p.straight {
+        Some(st) => sheet::redraw(st, p.pivot, by),
+        None => sheet::turned(&p.cells, p.pivot, by, Method::CleanEdge),
+    };
+    let whole = |d: f64| (d - 0.5).ceil() as i64;
+    let (ox, oy) = (whole(hx - p.pivot.0), whole(hy - p.pivot.1));
+    cells.into_iter().map(|(x, y, c)| (x as i64 + ox, y as i64 + oy, c)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_smooth_piece_keeps_its_width_and_colours_at_any_angle() {
+        // A blade two pixels wide and twelve long, a light lane and a dark one, pointing right.
+        let (l, d) = ([200, 200, 200], [90, 90, 90]);
+        let cells: Vec<_> = (0..12).flat_map(|x| [(x, 0, l), (x, 1, d)]).collect();
+        let cut = Cut::new(cells, (0.0, 1.0), 0.0, true);
+        assert!(cut.straight.is_some());
+        for deg in (0..360).step_by(5) {
+            let px = turned_clean(&cut, 20.0, 20.0, deg as f64);
+            let at: std::collections::HashMap<_, _> = px.iter().map(|&(x, y, c)| ((x, y), c)).collect();
+            assert_eq!(at.len(), px.len(), "{}: a pixel drawn twice", deg);
+            // Across the minor axis every row (or column) holds exactly the two lanes.
+            let steep = rad(deg as f64).sin().abs() > rad(deg as f64).cos().abs() + 1e-9;
+            let mut rows: std::collections::HashMap<i64, Vec<Rgb>> = Default::default();
+            for (&(x, y), &c) in &at {
+                rows.entry(if steep { y } else { x }).or_default().push(c);
+            }
+            for (r, cs) in rows {
+                assert!(cs.len() == 2 && cs.contains(&l) && cs.contains(&d), "{} at {}: {:?}", deg, r, cs);
+            }
+        }
+    }
+
+    #[test]
+    fn a_smooth_quarter_turn_is_the_plain_one() {
+        let cells = vec![(0, 0, [1, 1, 1]), (1, 0, [2, 2, 2]), (2, 0, [3, 3, 3]), (2, 1, [4, 4, 4])];
+        let cut = Cut::new(cells.clone(), (0.5, 0.5), 0.0, true);
+        for deg in [0.0, 90.0, 180.0, -90.0] {
+            let (mut a, mut b) = (turned_clean(&cut, 5.5, 5.5, deg), turned(&cells, (0.5, 0.5), 0.0, 5.5, 5.5, deg));
+            a.sort();
+            b.sort();
+            assert_eq!(a, b, "{}", deg);
+        }
+    }
 
     #[test]
     fn rounding_and_distance_match_javascript() {

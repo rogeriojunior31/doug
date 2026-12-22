@@ -312,6 +312,8 @@ pub struct PieceDef {
     pub pivot: (f64, f64),
     pub angle: f64,
     pub fill: Option<(i32, i32, i32, char)>,
+    /// Turned with clean edges, not by nearest pixel.
+    pub smooth: bool,
 }
 
 fn within(v: i32, r: Option<(i32, i32)>) -> bool {
@@ -1287,7 +1289,7 @@ pub fn noise(x: i32, y: i32) -> f64 {
 }
 
 /// The sprite's pieces, cut out of its main drawing as the style shades it.
-fn pieces(s: &Sprite) -> Result<HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64), f64)>, String> {
+fn pieces(s: &Sprite) -> Result<HashMap<String, draw::Cut>, String> {
     let mut out = HashMap::new();
     if s.pieces.is_empty() {
         return Ok(out);
@@ -1317,7 +1319,7 @@ fn pieces(s: &Sprite) -> Result<HashMap<String, (Vec<(i32, i32, Rgb)>, (f64, f64
                 }
             }
         }
-        out.insert(name.clone(), (cells, p.pivot, p.angle));
+        out.insert(name.clone(), draw::Cut::new(cells, p.pivot, p.angle, p.smooth));
     }
     Ok(out)
 }

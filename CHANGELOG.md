@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (pieces)
+
+- `smooth` on a `piece` line: the piece turns with clean edges (a straight one redrawn as pixel
+  lines of constant width, any other with cleanEdge) instead of by nearest pixel. The default is
+  unchanged. A bare word on a `piece` line other than `smooth` is now an error; it was ignored.
+
 ### Added (light, milestone 13)
 
 - `--light neon` (a magenta key low on the right, a cyan rim, deep violet shade) and `--rim

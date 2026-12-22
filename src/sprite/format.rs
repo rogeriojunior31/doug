@@ -606,8 +606,8 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 }
             }
             "piece" => {
-                let (_, kv) = split_words(&words[2..]);
-                s.pieces.insert(arg(1)?.to_string(), piece(&kv).map_err(err)?);
+                let (bare, kv) = split_words(&words[2..]);
+                s.pieces.insert(arg(1)?.to_string(), piece(&bare, &kv).map_err(err)?);
             }
             "clip" => {
                 let (bare, kv) = split_words(&words[2..]);
@@ -781,7 +781,10 @@ fn follow_anchor(s: &Sprite, sel: &Sel, to: &str) -> Option<(f64, f64)> {
     Some((sum.0 / n, sum.1 / n))
 }
 
-fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
+fn piece(bare: &[&str], kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
+    if let Some(w) = bare.iter().find(|w| **w != "smooth") {
+        return Err(format!("piece: unexpected '{}' (the only bare word is smooth)", w));
+    }
     for k in kv.keys() {
         if !["chars", "rows", "cols", "pivot", "angle", "fill"].contains(k) {
             return Err(format!("piece: unknown setting '{}' (chars, rows, cols, pivot, angle, fill)", k));
@@ -806,6 +809,7 @@ fn piece(kv: &HashMap<&str, &str>) -> Result<PieceDef, String> {
         pivot: fxy(kv.get("pivot").ok_or("piece: pivot=X,Y is required")?)?,
         angle: kv.get("angle").map_or(Ok(0.0), |v| num(v))?,
         fill,
+        smooth: !bare.is_empty(),
     })
 }
 
@@ -1314,6 +1318,18 @@ pub fn clip_text(name: &str, frames: &[(f64, Frame)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_piece_takes_smooth_and_no_other_bare_word() {
+        let parse = |line: &str| {
+            let words: Vec<&str> = line.split(' ').collect();
+            let (bare, kv) = split_words(&words);
+            piece(&bare, &kv)
+        };
+        assert!(!parse("chars=s pivot=1,2").unwrap().smooth);
+        assert!(parse("chars=s pivot=1,2 smooth").unwrap().smooth);
+        assert!(parse("chars=s pivot=1,2 smoth").is_err());
+    }
 
     #[test]
     fn an_approved_angle_block_replaces_its_entry_and_frames_draw_it() {

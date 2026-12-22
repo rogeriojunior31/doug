@@ -30,7 +30,7 @@ module computes.
 | `sprite/bones.rs` | The rig: bones, forward kinematics, two-bone IK (`solve`), where a drawn point lands (`place`) |
 | `sprite/ramp.rs` | Generated ramps in Oklab: `gen=` (hue-shifted round a base), `from=` (through key tones) |
 | `sprite/lint.rs` | Artist quality rules on rendered frames (orphans, specks, stipple, speckle, jaggies, doubles, banding, pillow, gaps, flat, tones, colours), clip rules (boil, pop, still, wrap), ramp checks in Oklab; their warn and fail levels |
-| `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces, discs, arcs, rings, bursts, puffs, pillars |
+| `sprite/draw.rs` | Items drawn around the body: dots, lines, strips, pictures, turned pieces (by nearest pixel, or `smooth` through `sheet.rs`), discs, arcs, rings, bursts, puffs, pillars |
 | `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |
 | `sprite/template.rs` | Slots, `${...}`, `extends`, part libraries, `place`, expansion to a plain `.char` |
 | `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`) |

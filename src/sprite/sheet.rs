@@ -465,6 +465,15 @@ pub fn build(rest: &[Px], pivot: (f64, f64), tip: (f64, f64), n: usize, light: O
     Sheet { n, entries, approved: vec![false; n], straight: st, rest: rest.to_vec(), pivot, angles, names: Vec::new() }
 }
 
+/// The item measured, when redrawing it is faithful at every one of 32 angles; else None, and it is
+/// better turned with cleanEdge. One answer for the item, so a clip never mixes the two ways.
+pub fn redraws(rest: &[Px], pivot: (f64, f64), tip: (f64, f64)) -> Option<Straight> {
+    let sh = build(rest, pivot, tip, 32, None);
+    sh.straight.as_ref()?;
+    let ok = (0..sh.n).all(|k| measure(&sh, &sh.entries[k], sh.angles[k]).problems(true).is_empty());
+    ok.then_some(sh.straight).flatten()
+}
+
 /// How an entry keeps the item: per segment of a straight item, its length along the axis and its
 /// widths across it; the colours it lost or added; loose pixels (no 8-neighbour in the item) and
 /// the number of 8-connected pieces.

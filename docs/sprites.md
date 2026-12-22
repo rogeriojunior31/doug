@@ -108,7 +108,7 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 | `group NAME SEL` | A named selection of cells clips move (`group head chars=hvyk rows=0-10`) |
 | `bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [visible=F] [method=M] [angles=N] [limit=A0,A1]` | A bone of the rig: it owns the cells `SEL` takes and turns about `pivot`; see Bones. `angles=N`: drawn from an angle sheet (see Angle sheets) |
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
-| `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C]` | Part of the drawing a frame can place again, turned (a held weapon), see below |
+| `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C] [smooth]` | Part of the drawing a frame can place again, turned (a held weapon); `smooth` turns it with clean edges, see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
 | `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
@@ -472,9 +472,13 @@ rounds to (halves up). Items that flicker use the frame's parity (odd frames).
 
 A **piece** is cut from the main drawing as the style shades it (the resting pose), so a weapon
 placed in a hand keeps its exact pixels and colours. Turning samples, for each output pixel, the
-piece pixel its centre falls on: the piece keeps its length, width and colours at any angle (a
-pixel-art rotation that also cleans up diagonals is milestone 4). `angle` says where the piece
-points as drawn; `fill=X,Y0-Y1,C` adds the cells at column X, rows Y0 to Y1, that the drawing hides
+piece pixel its centre falls on: the piece keeps its length, width and colours at any angle, but a
+diagonal edge comes out ragged. With **`smooth`** a free turn is drawn as an angle sheet's entry is:
+a straight piece (a sword) as parallel pixel lines of constant width, when that is faithful at all
+32 angles `doug check` measures, and any other with cleanEdge on its colours; the pivot moves by
+whole pixels. Quarter turns are the same either way. A small open head (a two-pronged staff tip) can
+still lose its symmetry a few degrees off upright: look at it. `angle` says where the piece points
+as drawn; `fill=X,Y0-Y1,C` adds the cells at column X, rows Y0 to Y1, that the drawing hides
 (a shaft behind the hand), in the colour region `C` has.
 
 ### Clip output
