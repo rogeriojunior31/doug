@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (models, milestone 15)
+
+- A `model` block in a `.char`: a character as joints and simple solids (`ball`, `limb`, `box`,
+  `drum`, `cloth`, `blade`, with `cut`), posed by `stance`s and drawn at final size from any side
+  into ordinary drawings and views. `stance NAME [yaw=] [trail=]` poses a clip frame; in-betweens
+  swing the joints, planted feet stay put, blades smear.
+- The verdigris alchemist (`examples/artist/alchemist.char`): four views, an idle and a three-hit
+  dagger combo, with no hand-drawn rows. The moss golem, the agent skill's starter for models.
+
 ### Added (pieces)
 
 - `smooth` on a `piece` line: the piece turns with clean edges (a straight one redrawn as pixel

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the agent skill (skills/doug-sprites) against what Doug really does:
-# 1. runs every ```sh block of SKILL.md, then of reference/export.md, templates.md and quality.md, as
-#    written, in one shell in an empty directory (the block with regress.sh is skipped: it is this
+# 1. runs every ```sh block of SKILL.md, then of reference/export.md, templates.md, quality.md and model.md,
+#    as written, in one shell in an empty directory (the block with regress.sh is skipped: it is this
 #    check's caller); each must succeed, and the walkthrough's files must be there, with no magenta;
 # 2. every ```char recipe block of reference/motion.md is in examples/imp.char as written, every
 #    clip of that file renders with no magenta, and the group probe (the ```text block starting
@@ -27,7 +27,7 @@ blocks() {
 {
   echo "set -euo pipefail"
   echo "export DOUG_REPO='$repo'"
-  for f in "$skill/SKILL.md" "$skill/reference/export.md" "$skill/reference/templates.md" "$skill/reference/quality.md"; do
+  for f in "$skill/SKILL.md" "$skill/reference/export.md" "$skill/reference/templates.md" "$skill/reference/quality.md" "$skill/reference/model.md"; do
     blocks "$f" sh | grep -v 'regress\.sh'
   done
 } > "$work/walk.sh"
@@ -68,8 +68,8 @@ awk '/^```text$/ { inside = 1; buf = ""; next } /^```$/ { if (inside && buf ~ /^
 grep -qi "#ff00ff" "$work/probe.txt" || { echo "FAIL: the group probe shows no magenta"; exit 1; }
 echo "ok: $k motion recipes are clips of examples/imp.char; its $(echo $clips | wc -w) clips render, no magenta; the probe shows its group"
 
-# Both the starter goblin (copied to $work/w/imp.char) and examples/imp.char pass lint --clips and check --motion.
-for pair in "starter/goblin.char:$work/w/imp.char" "examples/imp.char:$imp"; do
+# The starters (copied to $work/w as imp.char and golem.char) and examples/imp.char pass lint --clips and check --motion.
+for pair in "starter/goblin.char:$work/w/imp.char" "starter/golem.char:$work/w/golem.char" "examples/imp.char:$imp"; do
   label=${pair%%:*}; f=${pair#*:}
   if ! "$exe" lint "$f" --clips > "$work/lint.txt"; then
     echo "FAIL: $label fails doug lint --clips"; grep -B2 "fail" "$work/lint.txt" | head -20; exit 1
@@ -78,4 +78,4 @@ for pair in "starter/goblin.char:$work/w/imp.char" "examples/imp.char:$imp"; do
     echo "FAIL: $label fails doug check --motion"; cat "$work/motion.txt"; exit 1
   fi
 done
-echo "ok: starter/goblin.char and examples/imp.char pass doug lint --clips and doug check --motion"
+echo "ok: starter/goblin.char, starter/golem.char and examples/imp.char pass doug lint --clips and doug check --motion"

@@ -256,7 +256,7 @@ step by step, with recipes for idle, attack, hurt, death and hop, and the common
 
 | Path | What |
 |------|------|
-| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk, the night courier, the wayfarer on a stag and the lantern warden: original characters held to the quality bar of the best hand-made pixel art |
+| `examples/artist/` | The castellan, the hunter, the pilgrim, the bell-warden friar, the ember monk, the night courier, the wayfarer on a stag, the lantern warden and the verdigris alchemist (a posed model): original characters held to the quality bar of the best hand-made pixel art |
 | `examples/vults/` | 30 hand-drawn warriors with all their clips, a humanoid template and a part library |
 | `tools/artist/` | The scripts that paint the artist characters ([how to change one](tools/artist/README.md)) |
 | `examples/rig/` | A small rigged figure to learn bones and IK on |

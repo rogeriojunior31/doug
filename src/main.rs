@@ -5,6 +5,7 @@
 mod adapt;
 mod cli;
 mod io;
+mod model;
 mod sprite;
 
 fn main() {

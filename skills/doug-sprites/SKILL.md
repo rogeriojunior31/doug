@@ -15,6 +15,7 @@ The full line reference is `docs/sprites.md` in the Doug repo. This skill is the
 reference files beside it hold the recipes:
 
 - [reference/drawing.md](reference/drawing.md): the drawing, materials, rows, styles, pixel-art rules. Read before step 3.
+- [reference/model.md](reference/model.md): a character from joints and simple solids, seen from any side, posed by stances. Read when it turns, has several views or fights in big poses.
 - [reference/motion.md](reference/motion.md): clips, operations, timing and recipes (idle, attack, hurt, death, hop, step), each a clip of [examples/imp.char](examples/imp.char). Read before step 4.
 - [reference/templates.md](reference/templates.md): `doug new`, the humanoid template, part libraries, writing your own. Read when starting from a template.
 - [reference/export.md](reference/export.md): every output, Aseprite and app sheets, import, diff. Read before step 5.
@@ -43,6 +44,7 @@ Pick one:
 | You want | Start |
 |---|---|
 | Your own small character | the starter below, then redraw it |
+| A character of 40 pixels or more, with several views or a fight | the golem model ([model.md](reference/model.md)) |
 | A humanoid warrior quickly (helm or species head, cape, weapon) | `doug new` on the humanoid template ([templates.md](reference/templates.md)) |
 | An existing sheet in the app format | `doug import SHEET.json -o NAME.char` ([export.md](reference/export.md)) |
 

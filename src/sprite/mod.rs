@@ -121,6 +121,8 @@ pub struct Sprite {
     /// Colours that give light (`glow #c ...`): a lit tip, an eye, a lamp's flame. The light
     /// preview leaves them as drawn, and lint does not count them as stray pixels.
     pub glow: Vec<Rgb>,
+    /// The character as joints and solids (`model` block); `model::build` draws it.
+    pub model: Option<crate::model::Model>,
 }
 
 /// A small picture: literal rows, one char per pixel, each char's colour in `keys` (a char with

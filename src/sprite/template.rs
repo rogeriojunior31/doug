@@ -86,7 +86,7 @@ fn lines_ctx(lines: &[String]) -> Vec<(String, Ctx)> {
                     state = 1;
                     Ctx::Open
                 }
-                "clip" => {
+                "clip" | "model" => {
                     state = 2;
                     Ctx::Open
                 }

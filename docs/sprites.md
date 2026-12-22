@@ -128,6 +128,61 @@ Rows may be pasted from code as they are: on a line with quotes, each quoted str
 A colour in a `pic`, a clip or an item is `#rrggbb` or `RAMP:STEP`, a step of a ramp defined
 above it (`plateS:3`).
 
+## Models
+
+A `model` ... `end` block describes the character as joints and simple solids instead of rows of
+pixels. When the file is read, Doug poses it, draws it at final size with no anti-aliasing and
+turns each picture into an ordinary drawing, so styles, clips, lint, light and exports work on it
+as on drawn rows. It goes below the `sprite` and `ramp` lines and above the clips that use it.
+
+Coordinates are X,Y,Z in pixels: X to the character's left, Y up, Z the way it faces; 0,0,0 is the
+ground between the feet. `examples/artist/alchemist.char` and
+`skills/doug-sprites/starter/golem.char` are whole characters.
+
+| Line | Meaning |
+|---|---|
+| `model [foot=X,Y] [pitch=DEG] [light=X,Y,Z]` | Opens the block. `foot` is where 0,0,0 sits on the drawing (default the middle, 2 above the bottom); `pitch` how far the view looks down (default 0); `light` points toward the light and stays with the view (default from the upper left) |
+| `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `mirror` on a `NAME.L` or `.R` joint makes its twin |
+| `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [mirror]` | A solid carried by a joint, placed as at rest. `folds` ripples its surface; `smear` is a blade's trail ramp (default its own) |
+| `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
+| `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the four lines below fill it |
+| `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
+| `move JOINT X,Y,Z` | Moves a joint from its rest place |
+| `reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points |
+| `aim JOINT X,Y,Z` | Points the joint's `axis` in a direction |
+| `show VIEW [stance=NAME] [yaw=DEG]` | Makes a drawing: `main` is the main one, any other name a view. Yaw 0 faces the viewer, 90 the right, 180 away |
+
+Shapes:
+
+| Shape | Is |
+|---|---|
+| `ball X,Y,Z r=R\|RX,RY,RZ` | A ball or an ellipsoid |
+| `limb X,Y,Z X,Y,Z ... r=R\|R0,R1\|one a point [flat=K across=X,Y,Z]` | A rounded tube through points, tapering; `flat` squeezes it K times along `across` |
+| `box X,Y,Z size=X,Y,Z [round=R]` | A box, its edges rounded |
+| `drum X,Y,Z r=R [tall=H] [deep=K]` | An upright cylinder; `deep` scales it front to back |
+| `cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]` | A skirt, coat or cape; `open` leaves a gap in front, `folds` pleats it |
+| `blade X,Y,Z X,Y,Z [width=W] [curve=C] [edge=X,Y,Z]` | A blade from guard to point; `edge` is the side that cuts |
+
+In a clip, `stance NAME [yaw=DEG] [trail=JOINT,...]` gives a frame its picture. The yaw carries on
+from the frame before. In-betweens (`tween=`) swing each joint, so a hand moves on an arc, and a
+foot on the same point in both stances stays planted. `trail` smears the blades of those joints from
+where they were in the frame before. The other frame lines (`hitstop=`, `shake=`, `shift`, `fx`,
+`over`) work as usual, so a pixel can be corrected in one frame with `over` or `set`.
+
+```text
+clip cut
+frame 90
+  stance wind yaw=80
+frame 35 tween=2 ease=in
+  stance hit trail=hand.R
+frame 45 hitstop=50
+  stance hit
+end
+```
+
+A ramp's cells are a group of the ramp's name (`group` lines may replace it), and lint counts each
+ramp as one material. A clip shown from four sides is written once a side, with its `yaw=`.
+
 ## Clips
 
 A clip is a named list of frames. Each frame starts from a drawing, poses its region grid with

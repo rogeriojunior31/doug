@@ -337,10 +337,13 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ### M15: 3D front end (the Dead Cells tier)
 
-- [ ] A model posed and turned in 3D, rendered at final size with no anti-aliasing into a region
-  grid (one char per material), finished by the same style passes; 4 or 8 directions in one
-  sheet. Pieces may migrate from `doug-legacy`, deliberately.
-- [ ] `boil` and `pop` must pass on every rendered clip; per-frame pixel overrides.
+- [x] A model posed and turned in 3D, rendered at final size with no anti-aliasing into a region
+  grid (one char per material and tone), finished by the same style passes: the `model` block
+  (`src/model/`, written new; nothing came from `doug-legacy`).
+- [x] `boil` passes on every rendered clip; per-frame pixel overrides are the frame's `set` and
+  `over` lines. `pop` passes, except clips that lunge on purpose (`lint allow motion`: the
+  alchemist's combo, the golem's slam).
+- [ ] 4 or 8 directions in one sheet: views are free (`show`), but a clip is written once a side.
 - Acceptance: a **Dead Cells tier** 50-px hooded alchemist with twin daggers, a fast three-hit
   combo of key poses eased next to the keys, normal map per frame.
 

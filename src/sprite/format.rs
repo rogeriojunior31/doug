@@ -231,6 +231,7 @@ pub fn parse_in(text: &str, load: &Loader, sets: &[(String, String)], palette: O
             s.ramps.insert(ramp, tones);
         }
     }
+    crate::model::build(&mut s)?;
     build_sheets(&mut s)?;
     // Which sheet entry each frame's sheet bones take (drawn poses among them).
     let mut clips = std::mem::take(&mut s.clips);
@@ -334,6 +335,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
     let mut block: Option<Block> = None;
     let mut rows: Vec<String> = Vec::new();
     let mut clip: Option<Clip> = None;
+    let mut model: Option<crate::model::Model> = None;
     // Region chars this file defines: one char named twice in one file is a mistake (the second
     // silently recolours the first); a file that `extends` another may redefine its parent's.
     let mut here: std::collections::HashSet<char> = std::collections::HashSet::new();
@@ -394,6 +396,14 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 s.clips.push(c);
             } else {
                 clip_line(s, c, line).map_err(err)?;
+            }
+            continue;
+        }
+        if let Some(m) = model.as_mut() {
+            if line == "end" {
+                s.model = model.take();
+            } else {
+                m.line(line).map_err(err)?;
             }
             continue;
         }
@@ -605,6 +615,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     None => s.bones.push(b),
                 }
             }
+            "model" => model = Some(crate::model::Model::open(&words[1..], s.w, s.h).map_err(err)?),
             "piece" => {
                 let (bare, kv) = split_words(&words[2..]);
                 s.pieces.insert(arg(1)?.to_string(), piece(&bare, &kv).map_err(err)?);
@@ -646,6 +657,9 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
     }
     if block.is_some() {
         return Err("a rows, view or pic block has no `end`".to_string());
+    }
+    if model.is_some() {
+        return Err("a model has no `end`".to_string());
     }
     if clip.is_some() {
         return Err("a clip has no `end`".to_string());
@@ -975,6 +989,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 // lines that follow change only what they name.
                 let p = c.frames.last().ok_or("frame from=previous: there is no frame before")?;
                 f.view = p.view.clone();
+                f.stance = p.stance.clone();
                 f.ops = p.ops.clone();
                 f.shift = p.shift;
                 f.recolor = p.recolor.clone();
@@ -1022,11 +1037,28 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         c.follows.push(Follow { sel: f_sel, to, lag, drag, fill: fill(kv.get("fill"))?, behind, spring, slack, anchor });
         return Ok(());
     }
+    let before_yaw = c.frames.iter().rev().find_map(|f| f.stance.as_ref().map(|p| p.yaw)).unwrap_or(0.0);
     let f = c.frames.last_mut().ok_or_else(|| format!("'{}' before the clip's first `frame MS`", words[0]))?;
     let (bare, kv) = split_words(&words[1..]);
     let arg = |i: usize| words.get(i).copied().ok_or_else(|| format!("{}: missing value", words[0]));
     match words[0] {
         "view" => f.view = Some(arg(1)?.to_string()),
+        "stance" => {
+            // stance NAME [yaw=DEG] [trail=JOINT,...]: the model in that stance; the yaw is the
+            // frame before's unless given.
+            let m = s.model.as_ref().ok_or("stance: this file has no model block above the clip")?;
+            let i = m.stance(arg(1)?)?;
+            let (bare, kv) = split_words(&words[2..]);
+            if let Some(w) = bare.first().or_else(|| kv.keys().find(|k| !["yaw", "trail"].contains(*k))) {
+                return Err(format!("stance: unexpected '{}' (yaw=, trail=)", w));
+            }
+            let yaw = match kv.get("yaw") {
+                Some(v) => num(v)?,
+                None => before_yaw,
+            };
+            let trail = kv.get("trail").map_or(Ok(Vec::new()), |v| v.split(',').map(|j| m.joint(j)).collect::<Result<_, _>>())?;
+            f.stance = Some(crate::model::Posed { from: i, to: i, e: 1.0, yaw, trail });
+        }
         "move" => {
             let (dx, dy) = xy(kv.get("by").ok_or("move: by=DX,DY is required")?)?;
             let behind = bare.contains(&"behind");

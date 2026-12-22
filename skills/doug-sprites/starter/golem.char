@@ -1,0 +1,92 @@
+# The Moss Golem: a starting point for characters made as models (reference/model.md): joints,
+# simple solids, stances, and clips that move between stances. No pixel is drawn by hand.
+sprite golem 64x52
+ink #14121a
+pass rim side=right steps=1 ramps=stone,moss
+pass outline mode=selective soften=0.0 tones=1
+glow #ff9a3c #ffd27a
+
+ramp stone gen=#6a6470 steps=5 hue=26 sat=0.35 spread=0.44
+ramp moss gen=#5a7a34 steps=5 hue=30 sat=0.4 spread=0.44
+ramp root gen=#5a4030 steps=4 hue=20 sat=0.4 spread=0.34
+
+# x to its left, y up, z the way it faces; pixels, 0,0,0 the ground between its feet.
+model foot=32,48 pitch=8
+  joint hips 0,13,0
+  joint chest hips 0,15,0
+  joint head chest 0,27,5
+  joint arm.L chest 10,26,0 mirror
+  joint elbow.L arm.L 14,18,-1 mirror
+  joint fist.L elbow.L 14,9,2 mirror
+  joint thigh.L hips 4.5,12,0 mirror
+  joint shin.L thigh.L 5,7,1.5 mirror
+  joint foot.L shin.L 5,2.5,0 steady mirror
+
+  solid thigh.L stone limb 4.5,12,0 5,7,1.5 r=3.6,3.2 mirror
+  solid foot.L stone box 5,2.4,1 size=7.5,4.8,8.5 round=1.6 mirror
+  solid hips root ball 0,14,0 r=7,4,5.5
+  solid chest stone ball 0,23,0 r=11,9.5,8
+  solid chest moss ball 0,29.5,-2 r=10,4.5,7 folds=7
+  solid arm.L stone limb 10,26,0 14,18,-1 r=4.6,3.2 mirror
+  solid arm.L moss ball 10.5,29,-.5 r=4.6,2.6,4.4 mirror
+  solid elbow.L root limb 14,18,-1 14,13,.6 r=2.4,2.4 mirror
+  solid fist.L stone box 14,8.5,2 size=8.5,9,8.5 round=2.4 mirror
+  solid head stone box 0,27,8 size=10,8,8 round=2.2
+  solid head moss ball 0,31,7 r=5.4,2,4.6
+  solid head #ff9a3c ball 2.4,27.4,12 r=1.5,1,1 mirror
+  solid head #ffd27a ball 2.4,27.4,12.6 r=.8,.6,.8 mirror
+
+  stance rest
+  turn chest 8,0,0
+  reach foot.L 6,2.5,2
+  reach foot.R -6,2.5,-2
+  stance breathe from=rest
+  turn chest 12,0,0
+  turn head 4,0,0
+  stance raise from=rest
+  move hips 0,1,-2
+  turn chest -16,0,0
+  turn head 12,0,0
+  reach fist.L 8,38,3 bend=1,0,-.5
+  reach fist.R -8,38,3 bend=-1,0,-.5
+  stance slam from=rest
+  move hips 0,-2.5,4
+  turn chest 38,0,0
+  turn head -26,0,0
+  reach fist.L 7,5,20 bend=1,.4,0
+  reach fist.R -7,5,20 bend=-1,.4,0
+
+  show main stance=rest yaw=40
+  show front stance=rest yaw=0
+  show side stance=rest yaw=90
+  show back stance=rest yaw=180
+end
+
+lint allow motion slam because the whole body throws itself into the blow
+
+clip idle loop
+frame 140
+  stance rest yaw=40
+frame 260 tween=1
+  stance breathe
+frame 200 tween=1
+  stance rest
+end
+
+clip slam
+frame 100
+  stance rest yaw=60
+frame 80 tween=4 ease=out
+  stance raise
+frame 140
+  stance raise
+frame 40 tween=2 ease=in
+  stance slam
+frame 70 hitstop=90 shake=1
+  stance slam
+  fx puff 59,46 r=2 #8a8490
+frame 120
+  stance slam
+frame 70 tween=5
+  stance rest
+end

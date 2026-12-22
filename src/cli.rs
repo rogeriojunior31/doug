@@ -865,7 +865,8 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         cx.ground = ground;
         let mut out: Vec<Linted> = Vec::new();
         let mut views: Vec<Option<String>> = vec![None];
-        let mut vn: Vec<&String> = s.views.keys().collect();
+        // A stance frame's drawing (`CLIP#I`) is linted with its clip.
+        let mut vn: Vec<&String> = s.views.keys().filter(|v| !v.contains('#')).collect();
         vn.sort();
         views.extend(vn.into_iter().map(|v| Some(v.clone())));
         for v in &views {

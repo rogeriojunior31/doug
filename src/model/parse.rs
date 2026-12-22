@@ -1,0 +1,321 @@
+// The lines of a `.char` file's `model` block (docs/sprites.md, Models).
+
+use super::pose::{Joint, Reach, Stance};
+use super::solid::{Shape, Solid};
+use super::vec::*;
+use super::{Mat, Model, Show};
+use std::collections::HashMap;
+
+/// A line's settings (`key=value`) and its other words; every one must be used.
+struct Line<'a> {
+    bare: Vec<&'a str>,
+    kv: HashMap<&'a str, &'a str>,
+}
+
+fn num(s: &str) -> Result<f64, String> {
+    s.parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| format!("expected a number, got '{}'", s))
+}
+
+fn nums(s: &str) -> Result<Vec<f64>, String> {
+    s.split(',').map(num).collect()
+}
+
+fn v3(s: &str) -> Result<V3, String> {
+    match nums(s)?[..] {
+        [x, y, z] => Ok([x, y, z]),
+        _ => Err(format!("expected X,Y,Z, got '{}'", s)),
+    }
+}
+
+impl<'a> Line<'a> {
+    fn new(words: &[&'a str]) -> Line<'a> {
+        let mut l = Line { bare: Vec::new(), kv: HashMap::new() };
+        for w in words {
+            match w.split_once('=') {
+                Some((k, v)) => {
+                    l.kv.insert(k, v);
+                }
+                None => l.bare.push(w),
+            }
+        }
+        l
+    }
+    fn num(&self, k: &str, d: f64) -> Result<f64, String> {
+        self.kv.get(k).map_or(Ok(d), |v| num(v).map_err(|e| format!("{}: {}", k, e)))
+    }
+    fn size(&self, k: &str, d: f64) -> Result<f64, String> {
+        self.num(k, d).and_then(|v| if v > 0.0 { Ok(v) } else { Err(format!("{} is more than 0", k)) })
+    }
+    fn v3(&self, k: &str, d: V3) -> Result<V3, String> {
+        self.kv.get(k).map_or(Ok(d), |v| v3(v).map_err(|e| format!("{}: {}", k, e)))
+    }
+    fn need(&self, k: &str) -> Result<&'a str, String> {
+        self.kv.get(k).copied().ok_or_else(|| format!("{}= is required", k))
+    }
+    fn known(&self, keys: &[&str]) -> Result<(), String> {
+        match self.kv.keys().find(|k| !keys.contains(k)) {
+            Some(k) => Err(format!("unknown setting '{}' (has: {})", k, keys.join(", "))),
+            None => Ok(()),
+        }
+    }
+}
+
+/// `arm.L` for `arm.R` and back; a name with no side is its own twin.
+fn twin(name: &str) -> String {
+    match (name.strip_suffix(".L"), name.strip_suffix(".R")) {
+        (Some(n), _) => format!("{}.R", n),
+        (_, Some(n)) => format!("{}.L", n),
+        _ => name.to_string(),
+    }
+}
+
+/// A shape from its words: `ball X,Y,Z r=..`, `limb P P .. r=..`, `box`, `drum`, `cloth`, `blade`.
+/// `common` are the settings its line takes besides the shape's own.
+fn shape(words: &[&str], common: &[&str]) -> Result<Shape, String> {
+    const KINDS: &str = "ball, limb, box, drum, cloth, blade";
+    let kind = *words.first().ok_or(format!("missing shape ({})", KINDS))?;
+    let l = Line::new(&words[1..]);
+    let pts: Vec<V3> = if kind == "cloth" { Vec::new() } else { l.bare.iter().filter(|w| **w != "mirror").map(|w| v3(w)).collect::<Result<_, _>>()? };
+    let own = |keys: &[&str]| l.known(&[keys, common].concat());
+    let count = |n: usize| if pts.len() == n { Ok(()) } else { Err(format!("{} takes {} point{} X,Y,Z, got {}", kind, n, if n == 1 { "" } else { "s" }, pts.len())) };
+    let radii = |v: Vec<f64>| if v.iter().all(|r| *r > 0.0) { Ok(v) } else { Err("r is more than 0".to_string()) };
+    Ok(match kind {
+        "ball" => {
+            own(&["r"])?;
+            count(1)?;
+            let r = match radii(nums(l.need("r")?)?)?[..] {
+                [r] => [r; 3],
+                [x, y, z] => [x, y, z],
+                _ => return Err("ball: r is R or RX,RY,RZ".to_string()),
+            };
+            Shape::Ball { at: pts[0], r }
+        }
+        "limb" => {
+            own(&["r", "flat", "across"])?;
+            if pts.len() < 2 {
+                return Err("limb takes two or more points X,Y,Z".to_string());
+            }
+            let r = radii(nums(l.need("r")?)?)?;
+            // One radius for all, one a point, or two for a long limb: even steps between them.
+            let r = match r.len() {
+                1 => vec![r[0]; pts.len()],
+                2 => (0..pts.len()).map(|i| r[0] + (r[1] - r[0]) * i as f64 / (pts.len() - 1) as f64).collect(),
+                n if n == pts.len() => r,
+                n => return Err(format!("limb: {} radii for {} points (give 1, 2 or one a point)", n, pts.len())),
+            };
+            let k = l.size("flat", 1.0)?;
+            Shape::Limb { pts, r, flat: (k != 1.0).then_some((unit(l.v3("across", [0.0, 0.0, 1.0])?), k)) }
+        }
+        "box" => {
+            own(&["size", "round"])?;
+            count(1)?;
+            let half = mul(v3(l.need("size")?)?, 0.5);
+            let least = half[0].min(half[1]).min(half[2]);
+            if least <= 0.0 {
+                return Err("box: size is more than 0".to_string());
+            }
+            Shape::Box { at: pts[0], half, round: l.num("round", 0.0)?.clamp(0.0, least) }
+        }
+        "drum" => {
+            own(&["r", "tall", "deep"])?;
+            count(1)?;
+            l.need("r")?;
+            Shape::Drum { at: pts[0], r: l.size("r", 1.0)?, half: l.size("tall", 2.0)? / 2.0, deep: l.size("deep", 1.0)? }
+        }
+        "cloth" => {
+            own(&["y", "r", "deep", "open", "at"])?;
+            let two = |k: &str| match nums(l.need(k)?)?[..] {
+                [a, b] => Ok((a, b)),
+                _ => Err(format!("cloth: {} is HEM,TOP", k)),
+            };
+            let ((y0, y1), (r0, r1)) = (two("y")?, two("r")?);
+            if y1 <= y0 || r0 <= 0.0 || r1 <= 0.0 {
+                return Err("cloth: y is HEM,TOP (the top higher), r more than 0".to_string());
+            }
+            let (x, z) = match l.kv.get("at").map(|v| nums(v)).transpose()?.as_deref() {
+                None => (0.0, 0.0),
+                Some([x, z]) => (*x, *z),
+                Some(_) => return Err("cloth: at is X,Z".to_string()),
+            };
+            Shape::Cloth { x, z, y0, y1, r0, r1, deep: l.size("deep", 1.0)?, open: l.num("open", 0.0)?, folds: l.num("folds", 0.0)?.round() }
+        }
+        "blade" => {
+            own(&["width", "curve", "edge"])?;
+            count(2)?;
+            let along = unit(sub(pts[1], pts[0]));
+            let e = l.v3("edge", [0.0, 0.0, 1.0])?;
+            let edge = sub(e, mul(along, dot(e, along)));
+            if len(edge) < 1e-6 {
+                return Err("blade: edge= points across the blade, not along it".to_string());
+            }
+            Shape::Blade { a: pts[0], b: pts[1], width: l.size("width", 2.5)?, curve: l.num("curve", 0.0)?, edge: unit(edge) }
+        }
+        k => return Err(format!("unknown shape '{}' ({})", k, KINDS)),
+    })
+}
+
+impl Model {
+    /// The `model` line's settings.
+    pub fn open(words: &[&str], w: usize, h: usize) -> Result<Model, String> {
+        let l = Line::new(words);
+        if let Some(b) = l.bare.first() {
+            return Err(format!("model: unexpected '{}'", b));
+        }
+        l.known(&["foot", "pitch", "light"])?;
+        let foot = match l.kv.get("foot").map(|v| nums(v)).transpose()?.as_deref() {
+            None => (w as f64 / 2.0, h as f64 - 2.0),
+            Some([x, y]) => (*x, *y),
+            Some(_) => return Err("model: foot is X,Y".to_string()),
+        };
+        Ok(Model { foot, pitch: l.num("pitch", 0.0)?, light: unit(l.v3("light", [-0.55, 0.72, 0.5])?), ..Model::default() })
+    }
+
+    pub fn joint(&self, name: &str) -> Result<usize, String> {
+        self.joints.iter().position(|j| j.name == name).ok_or_else(|| {
+            let has: Vec<&str> = self.joints.iter().map(|j| j.name.as_str()).collect();
+            format!("no joint '{}' above this line (has: {})", name, has.join(", "))
+        })
+    }
+
+    pub fn stance(&self, name: &str) -> Result<usize, String> {
+        self.stances.iter().position(|j| j.name == name).ok_or_else(|| {
+            let has: Vec<&str> = self.stances.iter().map(|j| j.name.as_str()).collect();
+            format!("no stance '{}' in the model above (has: {})", name, has.join(", "))
+        })
+    }
+
+    fn mat(&mut self, name: &str) -> Result<usize, String> {
+        let m = if name.starts_with('#') { Mat::Flat(crate::sprite::hex(name).ok_or(format!("expected a ramp or #rrggbb, got '{}'", name))?) } else { Mat::Ramp(name.to_string()) };
+        Ok(self.mats.iter().position(|x| *x == m).unwrap_or_else(|| {
+            self.mats.push(m);
+            self.mats.len() - 1
+        }))
+    }
+
+    /// One line of the block.
+    pub fn line(&mut self, line: &str) -> Result<(), String> {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        self.read(&words).map_err(|e| if e.starts_with(words[0]) { e } else { format!("{}: {}", words[0], e) })
+    }
+
+    fn read(&mut self, words: &[&str]) -> Result<(), String> {
+        let l = Line::new(&words[1..]);
+        let mirror = l.bare.contains(&"mirror");
+        if self.stances.is_empty() || !matches!(words[0], "turn" | "move" | "reach" | "aim") {
+            if matches!(words[0], "turn" | "move" | "reach" | "aim") {
+                return Err("goes under a stance line".to_string());
+            }
+        }
+        match words[0] {
+            "joint" => {
+                // joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]
+                l.known(&["axis"])?;
+                let (mut names, mut at, mut steady) = (Vec::new(), None, false);
+                for w in &l.bare {
+                    match *w {
+                        "mirror" => {}
+                        "steady" => steady = true,
+                        w if w.contains(',') => at = Some(v3(w)?),
+                        w => names.push(w),
+                    }
+                }
+                let at = at.ok_or("missing X,Y,Z")?;
+                let (name, parent) = match names[..] {
+                    [n] => (n, None),
+                    [n, p] => (n, Some(p)),
+                    _ => return Err("joint NAME [PARENT] X,Y,Z".to_string()),
+                };
+                let axis = unit(l.v3("axis", [0.0, 1.0, 0.0])?);
+                if mirror && twin(name) == name {
+                    return Err(format!("mirror needs a name ending .L or .R, got '{}'", name));
+                }
+                for side in 0..=mirror as usize {
+                    let (n, p, k) = if side == 0 { (name.to_string(), parent.map(|p| p.to_string()), 1.0) } else { (twin(name), parent.map(twin), -1.0) };
+                    if self.joints.iter().any(|j| j.name == n) {
+                        return Err(format!("joint '{}' is there twice", n));
+                    }
+                    let parent = p.map(|p| self.joint(&p)).transpose()?;
+                    self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], steady });
+                }
+            }
+            "solid" => {
+                // solid JOINT MATERIAL SHAPE ... [folds=N] [smear=RAMP] [mirror]
+                let [_, joint, mat, ..] = words else { return Err("solid JOINT MATERIAL SHAPE ...".to_string()) };
+                let j = self.joint(joint)?;
+                let shape = shape(&words[3..], &["folds", "smear"])?;
+                let mat = self.mat(mat)?;
+                let smear = match l.kv.get("smear") {
+                    Some(_) if !matches!(shape, Shape::Blade { .. }) => return Err("smear= goes with a blade".to_string()),
+                    Some(r) => self.mat(r)?,
+                    None => mat,
+                };
+                let s = Solid { joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, smear };
+                self.last = 1 + mirror as usize;
+                if mirror {
+                    let t = Solid { joint: self.joint(&twin(joint))?, shape: s.shape.mirrored(), ..s.clone() };
+                    self.solids.push(t);
+                }
+                self.solids.push(s);
+            }
+            "cut" => {
+                // cut SHAPE ...: out of the solid above (and its mirror twin).
+                let c = shape(&words[1..], &[])?;
+                let n = self.solids.len();
+                if self.last == 0 {
+                    return Err("no solid above to cut".to_string());
+                }
+                self.solids[n - 1].cuts.push(c.clone());
+                if self.last == 2 {
+                    self.solids[n - 2].cuts.push(c.mirrored());
+                }
+            }
+            "stance" => {
+                // stance NAME [from=OTHER]
+                l.known(&["from"])?;
+                let [name] = l.bare[..] else { return Err("stance NAME [from=OTHER]".to_string()) };
+                if self.stance(name).is_ok() {
+                    return Err(format!("'{}' is there twice", name));
+                }
+                let mut st = match l.kv.get("from") {
+                    Some(o) => self.stances[self.stance(o)?].clone(),
+                    None => Stance::default(),
+                };
+                st.name = name.to_string();
+                self.stances.push(st);
+            }
+            "turn" | "move" | "reach" | "aim" => {
+                l.known(if words[0] == "reach" { &["on", "bend"] } else { &[] })?;
+                let [name, at] = l.bare[..] else { return Err(format!("{} JOINT X,Y,Z", words[0])) };
+                let (j, v) = (self.joint(name)?, v3(at)?);
+                let on = l.kv.get("on").map(|o| self.joint(o)).transpose()?;
+                let bend = l.kv.get("bend").map(|b| v3(b)).transpose()?;
+                if words[0] == "reach" && self.joints[j].parent.and_then(|p| self.joints[p].parent).is_none() {
+                    return Err(format!("'{}' needs a parent and a grandparent (a shoulder and an elbow) to reach", name));
+                }
+                if words[0] == "aim" && len(v) < 1e-9 {
+                    return Err("the direction has no length".to_string());
+                }
+                let Some(st) = self.stances.last_mut() else { return Ok(()) };
+                fn put<T>(list: &mut Vec<(usize, T)>, j: usize, v: T) {
+                    list.retain(|x| x.0 != j);
+                    list.push((j, v));
+                }
+                match words[0] {
+                    "turn" => put(&mut st.turn, j, v),
+                    "move" => put(&mut st.shift, j, v),
+                    "aim" => put(&mut st.aim, j, v),
+                    _ => put(&mut st.reach, j, Reach { to: v, on, bend }),
+                }
+            }
+            "show" => {
+                // show VIEW [stance=NAME] [yaw=DEG]: `main` is the main drawing.
+                l.known(&["stance", "yaw"])?;
+                let [view] = l.bare[..] else { return Err("show VIEW [stance=NAME] [yaw=DEG]".to_string()) };
+                let stance = l.kv.get("stance").map(|s| self.stance(s)).transpose()?;
+                self.shows.push(Show { view: view.to_string(), stance, yaw: l.num("yaw", 0.0)? });
+            }
+            w => return Err(format!("unknown model line '{}' (joint, solid, cut, stance, turn, move, reach, aim, show)", w)),
+        }
+        Ok(())
+    }
+}

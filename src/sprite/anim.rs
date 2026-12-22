@@ -271,6 +271,10 @@ pub struct ClipFrame {
     /// The angle sheet entry each sheet bone takes this frame (bone, entry), settled by `snap`
     /// with hysteresis; a bone not listed takes the entry nearest its angle.
     pub snap: Vec<(usize, usize)>,
+    /// The model's stance (`stance NAME`): `model::build` draws it and sets `view`.
+    pub stance: Option<crate::model::Posed>,
+    /// The drawing without its blades' smears, for the checks that measure the body.
+    pub bare_view: Option<String>,
 }
 
 impl ClipFrame {
@@ -848,6 +852,9 @@ pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Opti
     if e >= 1.0 {
         return f;
     }
+    if let (Some(p), Some(q)) = (&a.stance, &b.stance) {
+        f.stance = Some(q.after(p, e));
+    }
     // A drawn pose asked by name belongs to the key.
     f.force.clear();
     let mix = |op: &Op, from: [f64; 3], to: [f64; 3]| -> [f64; 3] {
@@ -1402,6 +1409,9 @@ pub fn render_clip_bare(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, Str
     for c in b.clips.iter_mut().filter(|c| c.name == name) {
         for f in c.frames.iter_mut() {
             f.fx.clear();
+            if f.bare_view.is_some() {
+                f.view = f.bare_view.clone();
+            }
             for op in f.ops.iter_mut() {
                 match op {
                     Op::Turn { smear, .. } | Op::Pose { smear, .. } | Op::Reach { smear, .. } => *smear = None,
