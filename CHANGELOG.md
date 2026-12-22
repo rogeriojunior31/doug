@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
+The first release, with archives for Windows, Linux and macOS.
+
 ### Added (scenes)
 
 - `doug scene FILE.scene -o OUT.gif|OUT.png [--at MS]`: ground, scenery and characters from `.char`

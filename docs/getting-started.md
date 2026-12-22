@@ -5,14 +5,20 @@ yourself in a terminal. Both make the same files.
 
 ## 1. Install
 
-You need [Rust](https://rustup.rs) to build it (stable; Doug has no other dependency).
+Download the archive for your system from the [latest release](https://github.com/rogeriojunior31/doug/releases/latest), unpack it, and in its folder run:
 
 ```text
-git clone https://github.com/rogeriojunior31/doug
-cd doug
 .\install.ps1 -AddPath        Windows
 ./install.sh                  Linux, macOS
 ```
+
+The programs are not signed, so the system may stop them the first time:
+
+- Windows refuses the script: `powershell -ExecutionPolicy Bypass -File .\install.ps1 -AddPath`.
+- macOS refuses the program: `xattr -dr com.apple.quarantine .` in the folder, then `./install.sh`.
+
+To build it yourself, get [Rust](https://rustup.rs) (stable; there is no other dependency), clone
+`https://github.com/rogeriojunior31/doug` and run the same installer there.
 
 `doug help` in a new terminal shows that it works. The program is one file and holds everything it
 needs: starters, the language and the agent skill.

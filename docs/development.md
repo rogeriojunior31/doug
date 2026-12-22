@@ -92,5 +92,9 @@ CHANGELOG. Frames that come from the reference app are never re-recorded from Do
 ## Releases
 
 A pushed tag `v*` runs `.github/workflows/release.yml`: tests and builds on Windows, Linux and macOS,
-and a draft release with an archive a system (the program, the installers, the agent skill). The
+installs each one from its own archive, and makes a draft release with an archive a system (the
+program, the installers, the agent skill) and the text of `.github/release-notes.md`. Before the tag:
+`DOUG_FULL=1 bash tools/doug/regress.sh`, the version in `Cargo.toml` and `CHANGELOG.md`, the notes,
+and a run by hand (`gh workflow run release.yml`), which does all but the release. Publish the draft
+after trying an archive. The
 installers use what lies beside them: the program of an archive, or the checkout, built with cargo.

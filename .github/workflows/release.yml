@@ -1,11 +1,13 @@
-# On a tag `v*`: tests and builds doug on each system, and puts the archives on a draft release.
+# On a tag `v*`: tests and builds doug on each system, installs it from its own archive, and puts
+# the archives on a draft release. Run by hand (workflow_dispatch) it does the same without the release.
 # Each archive holds the program, the installers and the agent skill.
 name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     strategy:
@@ -27,19 +29,58 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - run: cargo test --release
       - run: cargo build --release --target ${{ matrix.target }}
+      - name: the tag is the version in Cargo.toml
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - name: pack
         run: |
-          d=doug-${GITHUB_REF_NAME}-${{ matrix.target }}
+          d=doug-${GITHUB_REF_NAME//\//-}-${{ matrix.target }}
           mkdir -p "$d/skills"
-          cp target/${{ matrix.target }}/release/doug* "$d/" 2>/dev/null || true
-          rm -f "$d"/*.d "$d"/*.pdb
-          ls "$d"/doug*
+          if [ "$RUNNER_OS" = Windows ]; then exe=doug.exe; else exe=doug; fi
+          cp "target/${{ matrix.target }}/release/$exe" "$d/"
           cp -R skills/doug-sprites "$d/skills/"
           cp install.sh install.ps1 LICENSE README.md "$d/"
           if [ "$RUNNER_OS" = Windows ]; then 7z a "$d.zip" "$d"; else tar czf "$d.tar.gz" "$d"; fi
-      - name: publish
+          echo "dir=$d" >> "$GITHUB_ENV"
+      - name: install from the archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive "$env:dir.zip" try
+          & "try/$env:dir/install.ps1" -To "$pwd/bin"
+          & ./bin/doug.exe new golem -o try/rocky.char
+          & ./bin/doug.exe make try/rocky.char
+          if ($LASTEXITCODE) { exit 1 }
+      - name: install from the archive (Linux, macOS)
+        if: runner.os != 'Windows' && matrix.target != 'x86_64-apple-darwin'
+        run: |
+          mkdir try && tar xzf "$dir.tar.gz" -C try
+          "try/$dir/install.sh" --to "$PWD/bin"
+          bin/doug new golem -o try/rocky.char
+          bin/doug make try/rocky.char
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            doug-*.zip
+            doug-*.tar.gz
+          if-no-files-found: error
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: archives
+          merge-multiple: true
+      - name: draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md." || true
-          gh release upload "$GITHUB_REF_NAME" $(ls doug-*.zip doug-*.tar.gz 2>/dev/null) --clobber
+          cd archives
+          sha256sum doug-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Doug $GITHUB_REF_NAME" --notes-file ../.github/release-notes.md ./*
