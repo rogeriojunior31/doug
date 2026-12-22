@@ -491,7 +491,7 @@ once at each of N angles (k * 360 / N degrees) and every frame takes an entry, n
 - Any other item is turned with cleanEdge on its colours (each colour a symbol, so none is new).
 - Entry 0 is the drawing itself (its region chars, shaded with the body as at rest).
 - In a clip, the entry changes only when the bone's angle is more than 0.6 of a step from the
-  entry it has (hysteresis, as pixelcore holds a prop's angle), so an angle wavering between two
+  entry it has (hysteresis), so an angle wavering between two
   steps does not flicker between entries. Outside clips, and for `held` items, the nearest entry.
 - The entries are flat colours to the style: the body's outline is drawn round them, nothing
   re-shades them.
@@ -862,7 +862,7 @@ Ottosson's perceptual space, so its steps are even to the eye (`src/sprite/ramp.
 - The hue turns as the steps leave the middle, `hue` degrees at the ends (default 20): the darks
   toward blue (Oklch 265), the lights toward yellow (85), never past them. Shadows cool, lights
   warm: the painter's hue shifting taught by Slynyrd's Pixelblog and Pedro Medeiros's colour
-  tutorials, and pixelcore's ramp rules (darks cooler toward a shared near-black, lights warmer).
+  tutorials, with the darks meeting near one near-black.
 - Chroma peaks in the middle: the ends lose `sat` of it (default 0.45) by the square of their
   distance, the lights a little more than the darks (rich darks, desaturated lights). A dark end
   keeps a high HSV saturation at low chroma, so the end steps lose chroma until the saturation (as
@@ -946,7 +946,7 @@ Fail levels sit just past the worst drawing and warn levels near the 90th percen
 hand-made drawing passes (`regress.sh` runs `--summary` on them and fails if one fails). The
 references are small (30x36) and textured, so `orphans` is high in them by design (feathers, bone,
 rivets): at 64 pixels tall, clean clusters should sit far under it. The clip rules' levels come from
-the literature (pixelcore's no-pop and idle limits, no boil), not from the reference clips, which
+the literature (no pop, no boil, no frozen idle), not from the reference clips, which
 the app made by program: across their 1110 clips boil has a median of 0 and a worst of 45.6 per
 1000, pop a median of 0 and a worst of 27 steps (the `fly` transformation), still a worst of 2100
 ms (milestone 9's first measure, before `boil` looked 2 pixels round and `pop` at the trunk only:

@@ -8,8 +8,8 @@
 // lint window). The hue turns as the steps leave the middle: the darks toward blue (Oklch 265
 // degrees) and the lights toward yellow (85 degrees), `hue` degrees at the ends (default 20), never
 // past their target: shadows cool, lights warm, the painter's rule taught by Slynyrd's Pixelblog
-// ("hue shifting") and Pedro Medeiros's colour tutorials, and pixelcore's ramp rules (lights warmer,
-// darks cooler toward a shared near-black). Chroma peaks in the middle: the ends lose `sat` of it
+// ("hue shifting") and Pedro Medeiros's colour tutorials, with the
+// darks meeting near one near-black. Chroma peaks in the middle: the ends lose `sat` of it
 // (default 0.45) by the square of their distance, the lights a little more than the darks (darks
 // rich, lights desaturated, so the lightest steps read as light, not as a brighter hue).
 //

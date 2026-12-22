@@ -9,7 +9,7 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
   doug mcp                 the same for agents, as a Model Context Protocol server (stdin, stdout)
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
-  doug new golem|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
+  doug new golem|duelist|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
                            or person to change
   doug sprite FILE.char -o OUT.png|OUT.txt [--view NAME] [--odd] [--scale N] [--set SLOT=VALUE ...]
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]

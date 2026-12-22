@@ -47,8 +47,8 @@ pub struct Rule {
 /// percentages of its ink pixels; a value over the warn level warns, over the fail level fails
 /// (`tones` is a minimum: under). The frame rules' fail levels sit above the worst of the 112
 /// hand-drawn reference drawings and their warn levels near the 90th percentile (docs/sprites.md,
-/// Lint), so hand-made art passes; `specks` and `stipple` warn at pixelcore's limits (0.15 and
-/// 0.25 % of the frame). The clip rules come from the motion literature, not from the reference
+/// Lint), so hand-made art passes; `specks` and `stipple` warn at 0.15 and
+/// 0.25 % of the frame. The clip rules come from the motion literature, not from the reference
 /// clips (which the app made by program): no lone flicker in a loop, no jump of the figure's box,
 /// a looping idle never still for more than a third of a second. A fast attack may make its box
 /// jump on a few frames (the weapon flung out); an idle or a walk should not.

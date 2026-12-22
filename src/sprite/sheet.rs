@@ -203,8 +203,7 @@ pub fn index(n: usize, angle: f64) -> usize {
 }
 
 /// The entry kept for each of a run of angles (a clip's frames): the entry changes only when the
-/// angle is more than 0.6 of a step from the kept entry's angle (hysteresis, as pixelcore turns a
-/// held prop), so an angle wavering near a step's middle does not flip between two entries.
+/// angle is more than 0.6 of a step from the kept entry's angle (hysteresis), so an angle wavering near a step's middle does not flip between two entries.
 pub fn hold(n: usize, angles: &[f64]) -> Vec<usize> {
     let step = 360.0 / n as f64;
     let mut out = Vec::with_capacity(angles.len());
