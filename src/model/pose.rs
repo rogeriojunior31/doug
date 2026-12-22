@@ -14,6 +14,8 @@ pub struct Joint {
     pub at: V3,
     /// What `aim` points: a held blade's direction at rest.
     pub axis: V3,
+    /// Hangs loose: how strongly it lags behind the body's moves in a clip (0: not at all).
+    pub loose: f64,
     /// Keeps its own direction whatever its parents do (a planted foot).
     pub steady: bool,
 }
@@ -38,6 +40,8 @@ pub struct Stance {
     pub aim: Vec<(usize, V3)>,
     /// How many times its size at rest, along the rest pose's axes.
     pub size: Vec<(usize, V3)>,
+    /// The faces worn, by index into the model's.
+    pub face: Vec<usize>,
 }
 
 /// A solved stance: each joint's own turn and move, and the points its planted joints keep.
@@ -45,6 +49,7 @@ pub struct Stance {
 pub struct Pose {
     own: Vec<Own>,
     pins: Vec<(usize, V3)>,
+    pub face: Vec<usize>,
 }
 
 /// Where a joint is: a point `p` of the rest pose goes to `at + q(size * (p - rest))`.
@@ -146,7 +151,13 @@ impl Pose {
             let pl = places(js, &own);
             set(js, &pl, &mut own, j, Quat::between(pl[j].q.apply(js[j].axis), dir).then(pl[j].q));
         }
-        Pose { own, pins }
+        Pose { own, pins, face: st.face.clone() }
+    }
+
+    /// Swings a joint so that what hung toward `from` hangs toward `to` (directions in the model).
+    pub fn swing(&mut self, js: &[Joint], j: usize, from: V3, to: V3) {
+        let pl = places(js, &self.own);
+        set(js, &pl, &mut self.own, j, Quat::between(from, to).then(pl[j].q));
     }
 
     /// Part way from `self` to `to`: joints turn, so a hand swings on an arc; a hand or foot on the
@@ -164,7 +175,7 @@ impl Pose {
                 pins.push((*j, at));
             }
         }
-        Pose { own, pins }
+        Pose { own, pins, face: if e < 0.5 { self.face.clone() } else { to.face.clone() } }
     }
 
     pub fn places(&self, js: &[Joint]) -> Vec<Place> {
@@ -172,12 +183,57 @@ impl Pose {
     }
 }
 
+/// Lets the loose joints of a clip's poses lag: each hangs on a damped spring whose end stays behind
+/// when the body moves it, swings past and settles. True when there are any.
+pub fn hang(js: &[Joint], posed: &mut [Option<Pose>], ms: &[f64], looped: bool) -> bool {
+    const REACH: f64 = 9.0;
+    let loose: Vec<usize> = (0..js.len()).filter(|&j| js[j].loose > 0.0).collect();
+    for &j in &loose {
+        // Where the joint is and where it hangs to, before it swings (its parents have swung).
+        let line = |p: &Pose| {
+            let at = p.places(js)[j];
+            (at.at, at.q.apply(js[j].axis))
+        };
+        let lines: Vec<Option<(V3, V3)>> = posed.iter().map(|p| p.as_ref().map(line)).collect();
+        let (mut x, mut v) = ([0.0; 3], [0.0; 3]);
+        // A loop swings into itself: a round to settle in, then the one that is drawn.
+        for round in (if looped { 0 } else { 2 })..3 {
+            for i in 0..posed.len() {
+                let before = if i > 0 { Some(i - 1) } else if looped { Some(posed.len() - 1) } else { None };
+                let Some((at, dir)) = lines[i] else { continue };
+                if let Some((a, d)) = before.and_then(|b| lines[b]) {
+                    let moved = sub(add(at, mul(dir, REACH)), add(a, mul(d, REACH)));
+                    x = sub(x, mul(moved, 0.55));
+                }
+                // 2.4 swings a second, dying out in about two.
+                let (w, n) = (2.4 * std::f64::consts::TAU, 8);
+                let dt = ms[i] / 1000.0 / n as f64;
+                for _ in 0..n {
+                    v = add(v, mul(add(mul(x, -w * w), mul(v, -0.7 * w)), dt));
+                    x = add(x, mul(v, dt));
+                }
+                if round == 2 {
+                    let mut by = mul(x, js[j].loose);
+                    let l = len(by);
+                    if l > REACH * 0.9 {
+                        by = mul(by, REACH * 0.9 / l);
+                    }
+                    if let Some(p) = posed[i].as_mut().filter(|_| l > 0.25) {
+                        p.swing(js, j, dir, add(mul(dir, REACH), by));
+                    }
+                }
+            }
+        }
+    }
+    !loose.is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn leg() -> Vec<Joint> {
-        let j = |name: &str, parent, at| Joint { name: name.into(), parent, at, axis: [0.0, 1.0, 0.0], steady: false };
+        let j = |name: &str, parent, at| Joint { name: name.into(), parent, at, axis: [0.0, 1.0, 0.0], loose: 0.0, steady: false };
         vec![j("hips", None, [0.0, 20.0, 0.0]), j("thigh", Some(0), [3.0, 19.0, 0.0]), j("shin", Some(1), [3.0, 11.0, 1.0]), Joint { steady: true, ..j("foot", Some(2), [3.0, 3.0, 0.0]) }]
     }
 
@@ -220,5 +276,26 @@ mod tests {
         let st = Stance { reach: vec![(3, Reach { to: [3.0, -40.0, 0.0], on: None, bend: None })], ..Stance::default() };
         let pl = Pose::of(&js, &st).places(&js);
         assert!(pl[3].at[1] > 0.0 && (pl[3].at[0] - 3.0).abs() < 0.1, "{:?}", pl[3].at);
+    }
+
+    /// A body that steps to its left at frame 2 with a tail hanging from it: the tail's lean, a frame.
+    fn swung(loose: f64, looped: bool, moves: bool) -> Vec<f64> {
+        let mut js = leg();
+        js.truncate(2);
+        (js[1].axis, js[1].loose) = ([0.0, -1.0, 0.0], loose);
+        let at = |x: f64| Pose::of(&js, &Stance { shift: vec![(0, [x, 0.0, 0.0])], ..Stance::default() });
+        let mut posed: Vec<Option<Pose>> = (0..12).map(|i| Some(at(if moves && i >= 2 { 6.0 } else { 0.0 }))).collect();
+        hang(&js, &mut posed, &[60.0; 12], looped);
+        posed.iter().map(|p| p.as_ref().expect("posed").places(&js)[1].q.apply([0.0, -1.0, 0.0])[0]).collect()
+    }
+
+    #[test]
+    fn a_loose_joint_stays_behind_swings_past_and_settles() {
+        let x = swung(1.0, false, true);
+        assert!(x[1].abs() < 1e-9 && x[2] < -0.1, "{:?}", x);
+        assert!(x.iter().any(|v| *v > 0.02), "{:?}", x);
+        assert!(x[11].abs() < 0.1, "{:?}", x);
+        assert!(swung(1.0, true, false).iter().all(|v| v.abs() < 1e-9));
+        assert!(swung(0.0, false, true).iter().all(|v| v.abs() < 1e-9));
     }
 }

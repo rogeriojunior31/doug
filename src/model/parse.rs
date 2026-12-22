@@ -3,7 +3,7 @@
 use super::pose::{Joint, Reach, Stance};
 use super::solid::{Shape, Solid};
 use super::vec::*;
-use super::{Mat, Model, Show};
+use super::{render, Drawn, Face, Mat, Model, Show};
 use std::collections::HashMap;
 
 /// A line's settings (`key=value`) and its other words; every one must be used.
@@ -177,6 +177,11 @@ impl Model {
         })
     }
 
+    /// The first face of each joint: the one worn by default.
+    pub fn first_faces(&self) -> Vec<usize> {
+        (0..self.faces.len()).filter(|&k| !self.faces[..k].iter().any(|f| f.joint == self.faces[k].joint)).collect()
+    }
+
     pub fn stance(&self, name: &str) -> Result<usize, String> {
         self.stances.iter().position(|j| j.name == name).ok_or_else(|| {
             let has: Vec<&str> = self.stances.iter().map(|j| j.name.as_str()).collect();
@@ -208,8 +213,12 @@ impl Model {
         }
         match words[0] {
             "joint" => {
-                // joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]
-                l.known(&["axis"])?;
+                // joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]
+                l.known(&["axis", "loose"])?;
+                let loose = l.num("loose", 0.0)?;
+                if !(0.0..=5.0).contains(&loose) {
+                    return Err("loose is from 0 to 5".to_string());
+                }
                 let (mut names, mut at, mut steady) = (Vec::new(), None, false);
                 for w in &l.bare {
                     match *w {
@@ -235,21 +244,21 @@ impl Model {
                         return Err(format!("joint '{}' is there twice", n));
                     }
                     let parent = p.map(|p| self.joint(&p)).transpose()?;
-                    self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], steady });
+                    self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], loose, steady });
                 }
             }
             "solid" => {
-                // solid JOINT MATERIAL SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
+                // solid JOINT MATERIAL SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
                 let [_, joint, mat, ..] = words else { return Err("solid JOINT MATERIAL SHAPE ...".to_string()) };
                 let j = self.joint(joint)?;
-                let shape = shape(&words[3..], &["folds", "smear", "when"])?;
+                let shape = shape(&words[3..], &["folds", "strands", "smear", "when"])?;
                 let mat = self.mat(mat)?;
                 let smear = match l.kv.get("smear") {
                     Some(_) if !matches!(shape, Shape::Blade { .. }) => return Err("smear= goes with a blade".to_string()),
                     Some(r) => self.mat(r)?,
                     None => mat,
                 };
-                let s = Solid { name: words[..words.len().min(6)].join(" "), joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, smear };
+                let s = Solid { name: words[..words.len().min(6)].join(" "), joint: j, mat, shape, cuts: Vec::new(), folds: l.num("folds", 0.0)?, strands: l.num("strands", 0.0)?.round(), smear };
                 // when=VALUE:A,B keeps the solid (and its cuts) only while VALUE is A or B.
                 let keep = match l.kv.get("when").map(|w| w.split_once(':').ok_or("when is VALUE:A,B (a slot's value and those that keep it)")).transpose()? {
                     Some((v, among)) => among.split(',').any(|a| a == v),
@@ -290,10 +299,58 @@ impl Model {
                 }
                 let mut st = match l.kv.get("from") {
                     Some(o) => self.stances[self.stance(o)?].clone(),
-                    None => Stance::default(),
+                    // The first face of each joint, till the stance says otherwise.
+                    None => Stance { face: self.first_faces(), ..Stance::default() },
                 };
                 st.name = name.to_string();
                 self.stances.push(st);
+            }
+            "face" if l.bare.len() == 1 && l.kv.is_empty() => {
+                // face NAME, in a stance: the face worn there.
+                let k = self.faces.iter().position(|f| f.name == l.bare[0]).ok_or_else(|| {
+                    let has: Vec<&str> = self.faces.iter().map(|f| f.name.as_str()).collect();
+                    format!("no face '{}' (has: {})", l.bare[0], has.join(", "))
+                })?;
+                let j = self.faces[k].joint;
+                let Some(st) = self.stances.last_mut() else { return Err("goes under a stance line".to_string()) };
+                let faces = &self.faces;
+                st.face.retain(|&o| faces[o].joint != j);
+                st.face.push(k);
+            }
+            "face" => {
+                // face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=COLOUR ...
+                const USE: &str = "face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP|#rrggbb ...";
+                let [name, joint, at] = l.bare[..] else { return Err(USE.to_string()) };
+                if !self.stances.is_empty() {
+                    return Err("a face is drawn above the stances".to_string());
+                }
+                let (joint, at) = (self.joint(joint)?, v3(at)?);
+                let mut keys: HashMap<char, (usize, usize)> = HashMap::new();
+                for (k, v) in l.kv.iter().filter(|k| !["front", "quarter", "side"].contains(k.0)) {
+                    let mut cs = k.chars();
+                    let (Some(c), None) = (cs.next(), cs.next()) else { return Err(format!("unknown setting '{}': {}", k, USE)) };
+                    let (r, t) = if v.starts_with('#') { (*v, "0") } else { v.split_once(':').ok_or(format!("{}: a colour is RAMP:STEP or #rrggbb", k))? };
+                    keys.insert(c, (self.mat(r)?, t.parse().map_err(|_| format!("{}: the step is a whole number", k))?));
+                }
+                let rows = |k: &str| -> Result<Option<Drawn>, String> {
+                    let Some(v) = l.kv.get(k) else { return Ok(None) };
+                    let rows: Vec<Vec<render::Cell>> = v
+                        .split('/')
+                        .map(|r| r.chars().map(|c| if c == '.' { Ok(None) } else { keys.get(&c).map(|k| Some(*k)).ok_or(format!("{}: no colour for '{}' (give {}=RAMP:STEP)", k, c, c)) }).collect())
+                        .collect::<Result<_, _>>()?;
+                    if rows.iter().any(|r| r.len() != rows[0].len()) {
+                        return Err(format!("{}: every row is as long as the first ({})", k, rows[0].len()));
+                    }
+                    Ok(Some(rows))
+                };
+                let views = [rows("front")?, rows("quarter")?, rows("side")?];
+                if views.iter().all(|v| v.is_none()) {
+                    return Err(USE.to_string());
+                }
+                if self.faces.iter().any(|f| f.name == name) {
+                    return Err(format!("'{}' is there twice", name));
+                }
+                self.faces.push(Face { name: name.to_string(), joint, at, views });
             }
             "size" => {
                 // size JOINT K|X,Y,Z: the joint and what it holds, K times as big; 0 hides it.
@@ -343,7 +400,7 @@ impl Model {
                 let stance = l.kv.get("stance").map(|s| self.stance(s)).transpose()?;
                 self.shows.push(Show { view: view.to_string(), stance, yaw: l.num("yaw", 0.0)? });
             }
-            w => return Err(format!("unknown model line '{}' (joint, solid, cut, stance, turn, move, size, reach, aim, show)", w)),
+            w => return Err(format!("unknown model line '{}' (joint, solid, cut, face, stance, turn, move, size, reach, aim, show)", w)),
         }
         Ok(())
     }

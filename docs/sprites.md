@@ -106,8 +106,8 @@ mistake in the file is shown with its line and the card to read.
 `all`. The whole files on the cards are drawn and checked by the unit tests.
 
 `doug new STARTER -o NEW.char` writes a whole file built into the program, named after the new file:
-`golem` (a creature, with variants), `hound` (an animal on four legs, walking), `shrine` (scenery, with
-a flame), `burst` (an effect: a blast that turns to smoke) or `alchemist` (a person with two weapons).
+`golem` (a creature, with variants), `duelist` (a person: a drawn face, hair, a loose cape), `hound` (an animal on four legs, walking), `shrine` (scenery, with
+a flame), `burst` (an effect: a blast that turns to smoke) or `alchemist` (a hooded person with two weapons).
 
 For a model, `make` names the solids each fault is on (`on:`, as the file writes them) and adds two
 checks: `hidden` (a solid of which no picture shows a tenth) and `narrow` (an eye that a view turned
@@ -206,16 +206,35 @@ ground between the feet. `examples/artist/alchemist.char` and
 | Line | Meaning |
 |---|---|
 | `model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K]` | Opens the block. `scale` draws the figure K times as big round `foot` (the canvas stays); `foot` is where 0,0,0 sits on the drawing (default the middle, 2 above the bottom); `pitch` how far the view looks down (default 0); `light` points toward the light and stays with the view (default from the upper left) |
-| `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `mirror` on a `NAME.L` or `.R` joint makes its twin |
-| `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `smear` is a blade's trail ramp (default its own) |
+| `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `loose` (0 to 5, 1 a braid) lets it swing by itself in clips, below; `mirror` on a `NAME.L` or `.R` joint makes its twin |
+| `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `strands` parts it into N locks round a ball's crown or along a limb (hair, a pleated cape); `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
-| `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the five lines below fill it |
+| `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
+| `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the six lines below fill it |
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
 | `move JOINT X,Y,Z` | Moves a joint from its rest place |
 | `size JOINT K\|X,Y,Z` | Draws the joint and all it holds K times as big (0 to 20; 0 hides it), or so many times along each axis of the rest pose: squash and stretch, a flame that grows, smoke that thins |
 | `reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points |
 | `aim JOINT X,Y,Z` | Points the joint's `axis` in a direction |
+| `face NAME` | In a stance: wears that face |
 | `show VIEW [stance=NAME] [yaw=DEG]` | Makes a drawing: `main` is the main one, any other name a view. Yaw 0 faces the viewer, 90 the right, 180 away |
+
+**Faces.** Solids under 1.5 pixels break up as they turn, so eyes and mouths are drawn: rows from top
+to bottom split by `/`, `.` for nothing, other chars coloured by `CHAR=RAMP:STEP` (0 the darkest) or
+`CHAR=#rrggbb`. `front` serves a head turned under 22 degrees from the viewer, `quarter` (else
+`front`) to 67, `side` to 118; past that no face shows. Draw the turned ones facing the screen's
+right; Doug flips them. X,Y,Z is where the drawing's middle lies, a little inside the front of the
+face, so it moves across the head as it turns. What stands before the face still covers it. The first
+face of a joint is worn until a stance says `face NAME`.
+
+```text
+  face calm head 0,41.8,3.4 front=ll...ll/ek...ke/...s.../......./..mm... quarter=ll.ll/ke.ke/...s./...../..mm. side=.ll/.ke/..h/.../..m l=hair:0 k=linen:3 e=coat:0 s=skin:1 h=skin:3 m=hair:1
+```
+
+**Loose joints.** In a clip, a `loose` joint lags when the body moves it, swings past and settles, by
+the frames' own times; a loop swings into itself. Its `axis` is the way it hangs (a braid:
+`axis=0,-1,-.25 loose=1`). Chain two for a whip. Stances and `show` draw it at rest. Stances may still
+`turn` it: the swing is added. `skills/doug-sprites/starter/duelist.char` has faces and loose hair.
 
 Shapes:
 
@@ -225,7 +244,7 @@ Shapes:
 | `limb X,Y,Z X,Y,Z ... r=R\|R0,R1\|one a point [flat=K across=X,Y,Z]` | A rounded tube through points, tapering; `flat` squeezes it K times along `across` |
 | `box X,Y,Z size=X,Y,Z [round=R]` | A box, its edges rounded |
 | `drum X,Y,Z r=R [tall=H] [deep=K]` | An upright cylinder; `deep` scales it front to back |
-| `cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]` | A skirt, coat or cape; `open` leaves a gap in front, `folds` pleats it |
+| `cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]` | A skirt, coat or cape; `open` leaves a gap in front, `folds` pleats it, the pleats opening toward the hem |
 | `blade X,Y,Z X,Y,Z [width=W] [curve=C] [edge=X,Y,Z]` | A blade from guard to point; `edge` is the side that cuts |
 
 In a clip, `stance NAME [yaw=DEG] [trail=JOINT,...]` gives a frame its picture. The yaw carries on
@@ -875,7 +894,7 @@ of each rule over every frame linted. The rules, what they find and why, with th
 | `jaggies`: silhouette step run out of order (1,3,1), runs up to 4 long | per 1000 | 4 | 12 |
 | `doubles`: L-corner the outline does not need (pixel-perfect rule) | per 1000 | 4 | 7 |
 | `banding`: 1-2 px tone band whose edges step in parallel 3+ times | per 1000 band px | 7 | 100 |
-| `pillow`: material mass darker on every edge, lit side no lighter (a selective outline in the material's darkest step on the lit side left out) | masses | 1 | 2 |
+| `pillow`: material mass darker on every edge, lit side no lighter (a selective outline in the material's darkest step on the lit side left out); a model only warns | masses | 1 | 2 |
 | `gaps`: rim pixel not dark (ink, a ramp's darkest step, luma under 0.2) facing away from the light | per 1000 | 17 | 25 |
 | `flat`: material mass of 12+ px in one tone | masses | 3 | 6 |
 | `tones`: tones besides the ink in a figure 24+ px tall (a minimum) | tones | under 8 | under 4 |

@@ -27,7 +27,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `on=JOINT|ground [rest=X,Y,Z]` on `fx`, `over`, `back` and `under`: an item placed on the model.
 - `edge` also finds a model cut off at the bottom of the canvas.
 
+### Added (faces, hair, cloth)
+
+- `face NAME JOINT X,Y,Z front= quarter= side=` in a model: a face drawn by hand, picked and flipped
+  as the head turns; `face NAME` in a stance changes it (a blink, a shout).
+- `loose=K` on a joint: a braid, scarf or cape lags, swings past and settles by itself in clips.
+- `strands=N` on a solid: locks of hair, or a pleated cape.
+- Starter `duelist`: a person with three faces, a braid and a half cape. The alchemist's combo is
+  drawn from 4 sides, its scarf loose.
+
+### Changed (models)
+
+- Pleats of a `cloth` open toward the hem, with creases narrower than the swells, and a line parts two
+  solids of one colour where one stands before the other.
+
 ### Changed (checks)
+
+- `pillow` only warns on a model: its light comes from one side by construction, so what it finds is
+  the shade of a solid over another.
 
 - `check --motion`: a loop's last step may be 1.1 times its biggest inner step (it was 1).
 

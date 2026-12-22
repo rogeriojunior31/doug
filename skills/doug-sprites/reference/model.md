@@ -9,7 +9,7 @@ decision.
 
 ## Start
 
-Whole files to start from: `golem` (below), `hound`, `shrine`, `burst`, `alchemist`.
+Whole files to start from: `golem` (below), `duelist`, `hound`, `shrine`, `burst`, `alchemist`.
 
 ```sh
 doug spec model
@@ -33,6 +33,12 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
    silhouette before any detail.
 4. **Clothes and gear**: `cloth` for skirts, coats and capes, `cut` for hood openings and coat
    fronts, `blade` for weapons. A detail under 1.5 pixels disappears.
+   Hair is a ball with `strands=9` cut back over the brow; a braid or cape hangs from a `loose=1`
+   joint with `axis=` the way it falls, and swings by itself in clips.
+   Draw eyes and mouth with `face` (front, quarter, side), not with small solids: lashes in the hair's
+   darkest tone, eyes 2 px (white and iris), a mouth 2 px in a dark warm tone (the hair's, not the skin's: the chin is in shade). Then one with
+   closed eyes for a blink in the idle and one with an open mouth for the strike. Look at each at
+   `doug sprite FILE --view front -o f.png --scale 10`.
 5. **Stances**, one at a time, looking at each. `reach` puts hands and feet on points; `aim` points
    the weapon; `turn` leans (first), twists (second) and tilts (third) the trunk, in degrees.
 6. **Clips** of stances: an anticipation held, one or two fast in-betweens, the contact with
@@ -64,6 +70,6 @@ Look at a new stance alone, with a `show` line, before putting it in a clip.
 - **`boil` in an idle**: slow turns move a tone's edge pixel by pixel. Use fewer in-betweens
   (`tween=1` or 2) and a slightly bigger move.
 - **`hidden`**: a solid under others that no picture shows: remove it, or move it out.
-- **`narrow`**: an eye turned to a sliver: bring it toward the middle of the face.
+- **`narrow`**: an eye turned to a sliver: bring it toward the middle of the face, or use `face`.
 - **A limb through the body**: give `reach` a `bend=` that points the elbow outward.
 - **Two weapons merge into one shape**: aim them at different heights.

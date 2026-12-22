@@ -31,6 +31,8 @@ pub struct Solid {
     pub cuts: Vec<Shape>,
     /// Fold waves in the shading, how many round (cloth) or along it (others).
     pub folds: f64,
+    /// Locks of hair in the shading: how many round a ball's crown or a limb's length.
+    pub strands: f64,
     /// A blade's smear takes this material.
     pub smear: usize,
 }

@@ -361,6 +361,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] The skill rebuilt round models and `doug make`, with creatures, scenery and effects;
   installers for Windows, Linux and macOS. Done when a fresh agent makes a character with them:
   one made a hermit crab in a teapot, idle and attack, in 5 makes, with the skill alone.
+- [x] Models: drawn faces, locks of hair, pleats that open to the hem, loose joints that swing by
+  themselves (`duelist`).
 - [ ] `install.sh` was run on Linux and `install.ps1` on Windows; macOS and the release workflow have
   not been run yet (the workflow runs on the first `v*` tag).
 

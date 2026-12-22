@@ -31,8 +31,8 @@ model foot=40,60 pitch=8
   joint thigh.L hips 2.8,20.5,0 mirror
   joint shin.L thigh.L 3.2,11.8,1.2 mirror
   joint foot.L shin.L 3.2,3.4,0 steady mirror
-  joint tail1 chest -2,35,-3.6
-  joint tail2 tail1 -3,33,-9
+  joint tail1 chest -2,35,-3.6 axis=0,-.2,-1 loose=.8
+  joint tail2 tail1 -3,33,-9 axis=0,-.2,-1 loose=.8
   joint skirt hips 0,22,0
 
   # legs
@@ -61,7 +61,7 @@ model foot=40,60 pitch=8
   solid hand.L boot ball 8.8,17.6,.8 r=2 mirror
   solid hand.L brass limb 8.8,15.7,3 8.8,19.5,3 r=.8 mirror
   solid hand.L brass ball 8.8,17.6,-1.7 r=1 mirror
-  solid hand.L steel blade 8.8,17.4,3.8 8.8,19.6,17 width=3 curve=1.4 edge=0,-1,0 smear=steel mirror
+  solid hand.L steel blade 8.8,17.4,3.8 8.8,19.6,17 width=3 curve=.7 edge=0,-1,0 smear=steel mirror
 
   # mantle, scarf and its tail
   solid chest cowl cloth y=26,36.5 r=9.8,3.8 deep=.8 folds=7
@@ -182,7 +182,7 @@ frame 220 tween=2 ease=in-out
   stance guard
 end
 
-clip combo
+clip combo dirs=4
 frame 90
   stance guard yaw=80
 frame 50 tween=2 ease=out

@@ -18,6 +18,7 @@ const CARDS: &[(&str, &str)] = &[
 /// Whole characters `doug new NAME` starts from.
 pub const STARTERS: &[(&str, &str)] = &[
     ("golem", include_str!("../../skills/doug-sprites/starter/golem.char")),
+    ("duelist", include_str!("../../skills/doug-sprites/starter/duelist.char")),
     ("hound", include_str!("../../skills/doug-sprites/starter/hound.char")),
     ("shrine", include_str!("../../skills/doug-sprites/starter/shrine.char")),
     ("burst", include_str!("../../skills/doug-sprites/starter/burst.char")),

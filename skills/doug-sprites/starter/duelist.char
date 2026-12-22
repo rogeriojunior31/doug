@@ -1,0 +1,182 @@
+# The Saltmarsh Duelist: a bare face, an auburn braid and a half cape that swing on their own, and
+# a narrow sword. Joints and simple solids, a face drawn by hand, posed by stances.
+sprite duelist 88x68
+ink #15101c
+pass rim side=right steps=1 ramps=coat,cape,hair
+pass outline mode=selective soften=0.0 tones=1
+
+ramp skin gen=#d09a78 steps=5 hue=24 sat=0.25 spread=0.3
+ramp hair gen=#8a3c20 steps=5 hue=30 sat=0.1 spread=0.4
+ramp coat gen=#34506e steps=5 hue=26 sat=0.3 spread=0.4
+ramp cape gen=#8e2f3c steps=5 hue=26 sat=0.4 spread=0.42
+ramp hose gen=#4a4450 steps=4 hue=20 sat=0.3 spread=0.32
+ramp boot gen=#5a3a28 steps=4 hue=20 sat=0.4 spread=0.34
+ramp linen gen=#c8b898 steps=4 hue=24 sat=0.4 spread=0.32
+ramp brass gen=#b08a3c steps=4 hue=24 sat=0.45 spread=0.42
+ramp steel gen=#8c98ac steps=5 hue=24 sat=0.3 spread=0.56
+
+model foot=40,64 pitch=8
+  joint hips 0,22,0
+  joint chest hips 0,23,0
+  joint head chest 0,37,0
+  joint braid head 0,41,-5.6 axis=0,-1,-.25 loose=1
+  joint braid2 braid 0,33,-7.8 axis=0,-1,-.1 loose=1.3
+  joint cape chest 2,36,-3 axis=0,-1,-.2 loose=.7
+  joint arm.L chest 5.6,34,0 mirror
+  joint elbow.L arm.L 7.4,27.4,-.6 mirror
+  joint hand.L elbow.L 7.8,21,.8 axis=0,0,1 mirror
+  joint thigh.L hips 2.6,22,0 mirror
+  joint shin.L thigh.L 3,12.6,1 mirror
+  joint foot.L shin.L 3,3.4,0 steady mirror
+  joint skirt hips 0,23,0
+
+  # legs
+  solid thigh.L hose limb 2.6,22,0 3,12.6,1 r=3.1,2.3 mirror
+  solid shin.L boot limb 3,13,1 3,3.4,0 r=2.9,2 mirror
+  solid shin.L boot drum 3,12.6,1 r=3.2 tall=1.8 mirror
+  solid foot.L boot limb 3,1.9,-.6 3.5,1.6,3.8 r=2.1,1.6 mirror
+
+  # the coat, its belt and collar
+  solid skirt coat cloth y=13,25 r=8,4 deep=.85 open=5 folds=6
+  solid chest coat limb 0,24,0 0,32.5,.4 r=4,5 flat=1.3
+  solid chest linen limb 0,35.5,1.6 0,30,4.4 r=1.9,.9
+  solid chest boot drum 0,25,0 r=4.9 tall=2 deep=.85
+  solid chest brass ball 0,25,4 r=1.2,1.2,1
+  solid chest skin limb 0,34,0 0,39,.4 r=2
+
+  # arms and the sword
+  solid arm.L coat limb 5.6,34,0 7.4,27.4,-.6 r=2.7,2.1 mirror
+  solid elbow.L coat limb 7.4,27.4,-.6 7.7,22.6,.5 r=2.1,1.8 mirror
+  solid hand.L linen ball 7.7,22.8,.5 r=2.1,1.1,2.1 mirror
+  solid hand.L boot ball 7.8,21,.8 r=1.8 mirror
+  solid hand.R brass ball -7.8,21,3 r=2,2,.8
+  solid hand.R steel blade -7.8,21,3.6 -7.8,21,21 width=1.9 edge=0,-1,0 smear=steel
+
+  # a half cape over the left shoulder
+  solid chest cape ball 3.4,34.6,-.8 r=5,2.6,4.4
+  solid cape cape limb 3,35,-3.6 4,25,-5.6 4.4,14.5,-7.4 r=3.6,4.6,5.2 flat=2.2 strands=5
+
+  # head, hair and braid
+  solid head skin ball 0,43,0 r=5.2,5.8,5.4
+  solid head skin ball 0,39.8,1.6 r=3.3,2.6,3.4
+  solid head hair ball 0,45,-1.2 r=6.2,5.9,6.4 strands=9
+  cut box 0,39.4,6.6 size=9.6,11,9.4
+  solid braid hair limb 0,41,-5.6 0,33,-7.8 r=2.5,2 strands=4
+  solid braid2 hair limb 0,33,-7.8 0,26.6,-8.6 r=2,1 strands=4
+  solid braid2 cape ball 0,27.6,-8.6 r=1.4,1,1.4
+
+  # drawn over the head: lashes, eyes, the nose's shade, the mouth
+  face calm head 0,41.8,3.4 front=ll...ll/ek...ke/......./...s.../..mm... quarter=ll.ll/ke.ke/...../...s./..mm. side=.ll/.ke/.../..h/..m l=hair:0 k=linen:3 e=coat:0 s=skin:1 h=skin:3 m=hair:1
+  face shut head 0,41.8,3.4 front=......./ll...ll/......./...s.../..mm... quarter=...../ll.ll/...../...s./..mm. side=.../.ll/.../..h/..m l=hair:0 s=skin:1 h=skin:3 m=hair:1
+  face shout head 0,41.4,3.4 front=ll...ll/ek...ke/......./...s.../..mmm../..ttt.. quarter=ll.ll/ke.ke/...../...s./..mm./..tt. side=.ll/.ke/.../..h/.mm/.tt l=hair:0 k=linen:3 e=coat:0 s=skin:1 h=skin:3 m=hair:0 t=cape:1
+
+  stance guard
+  move hips 0,-1.4,0
+  turn chest 6,-24,0
+  turn head -3,22,0
+  reach foot.L 4,3.4,-7
+  reach foot.R -2.6,3.4,7
+  reach hand.R -8,26,11 bend=-1,-.6,-.4
+  aim hand.R .12,.22,.95
+  reach hand.L 8.6,23,-3.6 bend=1,.2,-1
+  stance breathe from=guard
+  move hips 0,-.8,0
+  turn chest 3,-24,0
+  reach hand.R -8,27,11 bend=-1,-.6,-.4
+  stance blink from=guard
+  face shut
+
+  stance draw from=guard
+  move hips 0,-2.6,-4
+  turn chest -4,-56,0
+  turn head 0,52,0
+  reach hand.R -9,30,-3 bend=-1,.4,-.8
+  aim hand.R .1,.08,.98
+  reach hand.L 6,29,8 bend=1,-.6,0
+  stance lunge from=guard
+  face shout
+  move hips 0,-6.5,9
+  turn chest 22,-58,0
+  turn head -16,54,0
+  turn skirt 16,0,0
+  reach foot.R -3,3.4,17
+  reach foot.L 5,3.4,-8
+  reach hand.R -3,28,26 bend=-1,-.4,0
+  aim hand.R 0,.03,1
+  reach hand.L 9,28,-12 bend=1,.4,-.6
+
+  stance step1 from=guard
+  move hips 0,-1.2,0
+  turn chest 6,10,0
+  turn head -3,-8,0
+  reach foot.L 2.6,3.4,7
+  reach foot.R -2.6,4.6,-7
+  reach hand.R -8,22,5 bend=-1,0,-1
+  aim hand.R -.1,-.35,.9
+  reach hand.L 8,22.4,-5 bend=1,0,-1
+  stance pass1 from=step1
+  move hips 0,0,0
+  turn chest 6,0,0
+  turn head -3,0,0
+  reach foot.L 2.6,3.4,0
+  reach foot.R -2.6,7.4,0
+  reach hand.L 8,22,1 bend=1,0,-1
+  stance step2 from=step1
+  turn chest 6,-10,0
+  turn head -3,8,0
+  reach foot.L 2.6,4.6,-7
+  reach foot.R -2.6,3.4,7
+  reach hand.R -8,22,1 bend=-1,0,-1
+  reach hand.L 8,22.4,6 bend=1,0,-1
+  stance pass2 from=pass1
+  reach foot.L 2.6,7.4,0
+  reach foot.R -2.6,3.4,0
+
+  show main stance=guard yaw=45
+  show front stance=guard yaw=0
+  show side stance=guard yaw=90
+  show back stance=guard yaw=180
+end
+
+lint allow motion lunge because the thrust crosses the whole reach in one drawing by design
+
+clip idle loop
+frame 300
+  stance guard yaw=45
+frame 260 tween=2 ease=in-out
+  stance breathe
+frame 240 tween=2 ease=in-out
+  stance guard
+frame 100
+  stance blink
+end
+
+clip walk loop dirs=4
+frame 100 tween=2
+  stance step1 yaw=0
+frame 100 tween=2
+  stance pass1
+frame 100 tween=2
+  stance step2
+frame 100 tween=2
+  stance pass2
+end
+
+clip lunge
+frame 80
+  stance guard yaw=80
+frame 60 tween=2 ease=out
+  stance draw
+frame 110
+  stance draw
+frame 40 tween=1 ease=in
+  stance lunge trail=hand.R
+frame 60 hitstop=70
+  stance lunge
+frame 120
+  stance lunge
+frame 60 tween=4 ease=in-out
+  stance guard
+frame 200
+  stance guard
+end

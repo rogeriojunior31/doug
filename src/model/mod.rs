@@ -31,6 +31,20 @@ pub struct Show {
     pub yaw: f64,
 }
 
+/// Rows of cells, drawn by hand.
+pub type Drawn = Vec<Vec<render::Cell>>;
+
+/// A face drawn pixel by pixel over a joint's solids: from the front, a quarter turned and from the
+/// side, the turned ones as facing the screen's right.
+#[derive(Clone, Debug)]
+pub struct Face {
+    pub name: String,
+    pub joint: usize,
+    /// Where the drawings' middle lies: the head's middle, as at rest.
+    pub at: V3,
+    pub views: [Option<Drawn>; 3],
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Model {
     /// Where the origin (the ground between the feet) sits on the drawing.
@@ -44,6 +58,7 @@ pub struct Model {
     pub joints: Vec<Joint>,
     pub mats: Vec<Mat>,
     pub solids: Vec<Solid>,
+    pub faces: Vec<Face>,
     pub stances: Vec<Stance>,
     pub shows: Vec<Show>,
     /// How many solids the last `solid` line made (`cut` reads it).
@@ -169,7 +184,14 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             Mat::Ramp(r) => s.ramps.get(r).map(|t| t.len()).ok_or_else(|| format!("model: no ramp '{}'", r)),
         })
         .collect::<Result<_, _>>()?;
-    let rest = Pose::of(&m.joints, &Stance::default());
+    for f in &m.faces {
+        for (mat, t) in f.views.iter().flatten().flatten().flatten().flatten() {
+            if *t >= steps[*mat] {
+                return Err(format!("face {}: step {} of a ramp of {} (0 to {})", f.name, t, steps[*mat], steps[*mat] - 1));
+            }
+        }
+    }
+    let rest = Pose::of(&m.joints, &Stance { face: m.first_faces(), ..Stance::default() });
     let poses: Vec<Pose> = m.stances.iter().map(|t| Pose::of(&m.joints, t)).collect();
     let at = |p: &Posed| poses[p.from].blend(&poses[p.to], p.e, &m.joints);
     // Every picture, then the chars they need, so a file's regions come out in one order.
@@ -179,7 +201,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         let pose = v.stance.map_or(&rest, |i| &poses[i]);
         let (g, o) = render::draw(&m, s.w, s.h, pose, v.yaw, &steps, None);
         for (k, solid) in m.solids.iter().enumerate() {
-            let one = Model { solids: vec![solid.clone()], ..m.clone() };
+            let one = Model { solids: vec![solid.clone()], faces: Vec::new(), ..m.clone() };
             let n = render::draw(&one, s.w, s.h, pose, v.yaw, &steps, None).1.iter().flatten().count();
             own.alone[k] = own.alone[k].max(n);
         }
@@ -190,12 +212,14 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     let mut clips = std::mem::take(&mut s.clips);
     for c in clips.iter_mut() {
         let stances: Vec<Option<Posed>> = c.frames.iter().map(|f| f.stance.clone()).collect();
+        let mut posed: Vec<Option<Pose>> = stances.iter().map(|p| p.as_ref().map(&at)).collect();
+        let ms: Vec<f64> = c.frames.iter().map(|f| f.ms).collect();
+        let loose = pose::hang(&m.joints, &mut posed, &ms, c.looped);
         for (i, f) in c.frames.iter_mut().enumerate() {
-            let Some(p) = &stances[i] else { continue };
-            let pose = at(p);
+            let (Some(p), Some(pose)) = (&stances[i], &posed[i]) else { continue };
             let mut behind: Vec<usize> = Vec::new();
             for pin in &f.pins {
-                let (x, y, hid) = render::spot(&m, &pose, p.yaw, pin.joint, pin.at);
+                let (x, y, hid) = render::spot(&m, pose, p.yaw, pin.joint, pin.at);
                 // `under` and `fx` are fixed on the canvas; the others move with the body already.
                 let (list, by) = match pin.list.as_str() {
                     "under" => (&mut f.under, f.shift),
@@ -217,14 +241,14 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             }
             // The frame before (in a loop, the last one's), for the smear.
             let before = if i > 0 { Some(i - 1) } else if c.looped { Some(stances.len() - 1) } else { None };
-            let before = before.and_then(|b| stances[b].as_ref()).filter(|_| !p.trail.is_empty()).map(&at);
+            let before = before.and_then(|b| posed[b].as_ref()).filter(|_| !p.trail.is_empty());
             let mut draw = |trail: Option<&Pose>, tag: &str| {
-                let key = format!("{:?} {}", (p.from, p.to, p.e, p.yaw), if trail.is_some() { format!("{} {}", c.name, i) } else { String::new() });
+                let key = format!("{:?} {}", (p.from, p.to, p.e, p.yaw), if trail.is_some() || loose { format!("{} {}", c.name, i) } else { String::new() });
                 known
                     .entry(key)
                     .or_insert_with(|| {
                         let name = format!("{}#{}{}", c.name, i, tag);
-                        let (g, o) = render::draw(&m, s.w, s.h, &pose, p.yaw, &steps, trail.map(|t| (t, &p.trail[..])));
+                        let (g, o) = render::draw(&m, s.w, s.h, pose, p.yaw, &steps, trail.map(|t| (t, &p.trail[..])));
                         own.pics.insert(name.clone(), (p.yaw, o));
                         made.push((Some(name.clone()), g));
                         name
@@ -337,6 +361,40 @@ mod tests {
         assert!(err("clip c dirs=4\nframe 100\nstance rest\nfx puff 3,3 #ffffff r=1\nend\n").contains("on=JOINT"));
         assert!(err("clip c dirs=4\nframe 100\nend\n").contains("needs a stance"));
         assert!(err("clip c dirs=north\nframe 100\nstance rest\nend\n").contains("not 4, 8"));
+    }
+
+    const FACE: &str = "face calm hips 0,8,3 front=k.w quarter=kw side=k k=#00ff00 w=#0000ff\nface shut hips 0,8,3 front=www w=#0000ff\n";
+
+    fn count(s: &Sprite, view: &str, rgb: [u8; 3]) -> usize {
+        let rows = if view.is_empty() { &s.rows } else { &s.views[view] };
+        let c = s.regions.iter().find(|r| matches!(r.1, crate::sprite::Region::Flat(f) if *f == rgb)).map(|r| *r.0);
+        rows.iter().flat_map(|r| r.split(' ')).filter(|t| t.chars().nth(1) == c).count()
+    }
+
+    #[test]
+    fn a_face_is_drawn_as_the_head_is_turned_and_a_stance_changes_it() {
+        let head = HEAD.replace("stance rest", &format!("{}stance rest", FACE));
+        let s = read(&format!("{}stance sleep from=rest\nface shut\nshow main stance=rest\nshow three stance=rest yaw=-45\nshow back stance=rest yaw=180\nshow z stance=sleep\nend\n", head)).expect("parses");
+        let (g, b) = ([0, 255, 0], [0, 0, 255]);
+        assert_eq!((count(&s, "", g), count(&s, "", b)), (1, 1));
+        assert_eq!((count(&s, "back", g), count(&s, "back", b)), (0, 0));
+        assert_eq!((count(&s, "z", g), count(&s, "z", b)), (0, 3));
+        // Turned to the screen's left, the drawing is flipped: `kw` reads `wk`.
+        let at = |rgb: [u8; 3]| {
+            let c = s.regions.iter().find(|r| matches!(r.1, crate::sprite::Region::Flat(f) if *f == rgb)).map(|r| *r.0);
+            s.views["three"].iter().find_map(|r| r.split(' ').position(|t| t.chars().nth(1) == c)).expect("drawn")
+        };
+        assert!(at(b) < at(g));
+        let e = read(&format!("{}face none\nend\n", head)).err().expect("fails");
+        assert!(e.contains("no face 'none' (has: calm, shut)"), "{}", e);
+        let e = read(&HEAD.replace("stance rest", "face f hips 0,8,3 front=kk/k k=#00ff00\nstance rest")).err().expect("fails");
+        assert!(e.contains("every row is as long as the first"), "{}", e);
+    }
+
+    #[test]
+    fn a_ramp_step_a_face_does_not_have_is_an_error() {
+        let e = read(&format!("{}show main\nend\n", HEAD.replace("stance rest", "face f hips 0,8,3 front=k k=a:7\nstance rest"))).err().expect("fails");
+        assert!(e.contains("step 7 of a ramp of 3"), "{}", e);
     }
 
     #[test]

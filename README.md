@@ -236,7 +236,7 @@ mkdir -p out/try && cd out/try
 doug new golem -o rocky.char
 doug make rocky.char                        # look at out/rocky/look.png, edit, make again
 doug make rocky.char --variant all          # every version of it side by side: out/rocky/cast.png
-doug new hound -o fox.char                  # walks in 4 directions from one clip; or shrine (scenery), burst (an effect), alchemist (a person)
+doug new hound -o fox.char                  # walks in 4 directions from one clip; or duelist (a person), shrine (scenery), burst (an effect), alchemist (hooded, two daggers)
 claude mcp add doug -- doug mcp             # or: an agent draws and sees the picture in the chat
 
 # Or a small drawing made of pixels, one command at a time

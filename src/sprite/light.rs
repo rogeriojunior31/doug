@@ -243,7 +243,7 @@ mod tests {
     use std::collections::{HashMap, HashSet};
 
     fn ctx() -> Ctx {
-        Ctx { ink: [0, 0, 0], skip: HashSet::new(), tone: HashMap::new(), right: true, ground: None, glow: HashSet::new() }
+        Ctx { ink: [0, 0, 0], skip: HashSet::new(), tone: HashMap::new(), right: true, ground: None, glow: HashSet::new(), model: false }
     }
 
     fn disc() -> Frame {
@@ -339,7 +339,7 @@ mod gradient_tests {
     #[test]
     fn a_gradient_map_keeps_the_order_of_values_and_the_ink() {
         let ink = [0, 0, 0];
-        let cx = Ctx { ink, skip: HashSet::new(), tone: HashMap::new(), right: true, ground: None, glow: HashSet::new() };
+        let cx = Ctx { ink, skip: HashSet::new(), tone: HashMap::new(), right: true, ground: None, glow: HashSet::new(), model: false };
         let f = Frame { w: 4, h: 1, px: vec![Some([40, 40, 40]), Some([120, 120, 120]), Some([230, 230, 230]), Some(ink)] };
         let ramp = [[30, 10, 40], [90, 40, 80], [200, 150, 120]];
         let g = gradient(&f, &cx, &ramp);

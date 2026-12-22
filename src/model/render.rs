@@ -72,6 +72,25 @@ struct Hit {
     v: f64,
 }
 
+/// Locks of hair: ridges running down from a ball's crown or along a limb, dark and narrow between.
+fn strand(s: &Solid, p: V3) -> f64 {
+    let (a, along, near) = match &s.shape {
+        Shape::Ball { at, r } => {
+            let q = [(p[0] - at[0]) / r[0], (p[1] - at[1]) / r[1], (p[2] - at[2]) / r[2]];
+            (q[0].atan2(q[2]), p[1] - at[1], (q[0].hypot(q[2]) * 1.6).min(1.0))
+        }
+        Shape::Limb { pts, .. } => {
+            let axis = unit(sub(pts[pts.len() - 1], pts[0]));
+            let side = unit(cross(axis, if axis[2].abs() < 0.8 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] }));
+            let q = sub(p, pts[0]);
+            (dot(q, side).atan2(dot(q, cross(side, axis))), dot(q, axis), 1.0)
+        }
+        _ => return 0.0,
+    };
+    let w = 0.5 + 0.5 * (s.strands * a + 0.45 * (0.7 * along).sin()).cos();
+    near * (0.16 - 0.6 * (1.0 - w).powf(2.2))
+}
+
 /// The light a solid takes at a point of the rest pose.
 fn facing(s: &Solid, p: V3, light: V3) -> f64 {
     if let Shape::Blade { a, b, curve, edge, .. } = &s.shape {
@@ -90,11 +109,21 @@ fn facing(s: &Solid, p: V3, light: V3) -> f64 {
     });
     let mut v = dot(unit(g), light);
     if s.folds > 0.0 {
-        v += 0.2
-            * match s.shape {
-                Shape::Cloth { x, z, .. } => (s.folds * (p[0] - x).atan2(p[2] - z) + 0.12 * p[1]).sin(),
-                _ => (s.folds * (0.24 * p[1] + 0.12 * p[0] + 0.07 * p[2])).sin(),
-            };
+        v += match s.shape {
+            // Folds open toward the hem: every other one dies out on the way up, and a crease is
+            // narrower than the swell beside it.
+            Shape::Cloth { x, z, y0, y1, .. } => {
+                let up = ((p[1] - y0) / (y1 - y0)).clamp(0.0, 1.0);
+                let a = s.folds * (p[0] - x).atan2(p[2] - z) + 0.7 * (3.0 * up).sin();
+                let minor = if (a / std::f64::consts::TAU).round().rem_euclid(2.0) < 0.5 { 1.0 } else { (1.0 - 1.4 * up).max(0.0) };
+                let swell = 0.55 - (0.5 - 0.5 * a.cos()).powf(2.5) * 1.55;
+                (0.12 + 0.3 * (1.0 - up)) * swell * minor
+            }
+            _ => 0.2 * (s.folds * (0.24 * p[1] + 0.12 * p[0] + 0.07 * p[2])).sin(),
+        };
+    }
+    if s.strands > 0.0 {
+        v += strand(s, p);
     }
     v
 }
@@ -157,19 +186,55 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
         let (x, y) = ((i % w) as i32, (i / w) as i32);
         // A part well behind the one above or beside it lies in its shade.
         let mut v = c.v;
+        let mat = m.solids[c.solid].mat;
+        let mut most = steps[mat];
         for (dx, dy, k) in [(0, -1, 0.34), (-1, 0, 0.1), (1, 0, 0.16)] {
-            if at(x + dx, y + dy).map_or(false, |q| q.solid != c.solid && q.near - c.near > 1.6) {
+            if let Some(q) = at(x + dx, y + dy).filter(|q| q.solid != c.solid && q.near - c.near > 1.6) {
                 v -= k;
+                // Of one colour, the line between them is drawn: a tone under the nearer one's.
+                if m.solids[q.solid].mat == mat && q.near - c.near > 2.2 {
+                    most = most.min(tone(q.v, steps[mat]).saturating_sub(1));
+                }
             }
         }
-        let mat = m.solids[c.solid].mat;
-        out[i] = Some((mat, tone(v, steps[mat])));
+        out[i] = Some((mat, tone(v, steps[mat]).min(most)));
     }
     tidy(&mut out, w, h);
+    for f in pose.face.iter().filter_map(|k| m.faces.get(*k)) {
+        face(m, f, &cam, &pl, w, h, &hits, &mut out);
+    }
     if let Some((from, joints)) = trail {
         smear(m, &cam, from, pose, joints, steps, w, h, &hits, &mut out);
     }
     (out, hits.iter().map(|h| h.map(|h| h.solid)).collect())
+}
+
+/// Draws a face over its joint's solids (and past their edge, for a nose), as the head is turned.
+fn face(m: &Model, f: &super::Face, cam: &Camera, pl: &[Place], w: usize, h: usize, hits: &[Option<Hit>], out: &mut [Cell]) {
+    let ahead = pl[f.joint].q.apply([0.0, 0.0, 1.0]);
+    let turned = dot(ahead, cam.right).atan2(dot(ahead, cam.eye)).to_degrees();
+    let view = match turned.abs() {
+        t if t < 22.5 => 0,
+        t if t < 67.5 => 1,
+        t if t < 118.0 => 2,
+        _ => return,
+    };
+    let Some(rows) = f.views[view].as_ref().or(if view == 1 { f.views[0].as_ref() } else { None }) else { return };
+    let (x, y, _) = cam.see(pl[f.joint].put(f.at));
+    let wide = rows[0].len();
+    let (x0, y0) = ((x - wide as f64 / 2.0).round() as i32, (y - rows.len() as f64 / 2.0).round() as i32);
+    for (r, row) in rows.iter().enumerate() {
+        for (c, cell) in row.iter().enumerate().filter(|c| c.1.is_some()) {
+            let (x, y) = (x0 + if turned < 0.0 { wide - 1 - c } else { c } as i32, y0 + r as i32);
+            if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
+                continue;
+            }
+            let j = y as usize * w + x as usize;
+            if hits[j].map_or(true, |q| m.solids[q.solid].joint == f.joint) {
+                out[j] = *cell;
+            }
+        }
+    }
 }
 
 /// A tone alone among its material's takes its neighbours' middle one: tones stay in clusters.

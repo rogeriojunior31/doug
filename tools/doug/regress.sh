@@ -16,7 +16,7 @@ else
 fi
 
 echo "== cargo test"
-cargo test --release --quiet 2>&1 | grep -E "test result|FAILED|panicked"
+cargo test --release --quiet 2>&1 | grep -E "test result|FAILED|panicked|^error" -A4
 cargo build --release --quiet 2>/dev/null
 exe=target/release/doug
 [ -f "$exe.exe" ] && exe="$exe.exe"

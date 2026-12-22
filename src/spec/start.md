@@ -1,7 +1,8 @@
 # start: the loop, and the shape of a file
 
-1. `doug new golem -o my.char`: a whole model to change. golem: a creature; hound: an animal on four
-   legs, walking; alchemist: a person with two weapons; shrine: a prop or scenery; burst: an effect. Or write the file from nothing.
+1. `doug new golem -o my.char`: a whole model to change. golem: a creature; duelist: a person
+   with a face, hair and a cape; hound: an animal on four
+   legs, walking; alchemist: a hooded person with two weapons; shrine: a prop or scenery; burst: an effect. Or write the file from nothing.
 2. `doug make my.char`: writes `out/my/look.png` (every view and every clip's frames), a GIF a
    clip, `fix.png` (the pixels to fix, marked) and prints what to fix, worst first, and how.
 3. Look at `look.png`. Change the file. Make again, until nothing fails and it looks right.

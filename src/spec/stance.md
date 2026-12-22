@@ -10,6 +10,7 @@ Inside the `model` block, below the solids:
     reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]
         puts a hand or foot on a point; the two joints above it bend; bend: which way the elbow
         or knee points; on: the point is carried by that joint
+    face NAME                           wears that face (closed eyes, a shout)
     aim JOINT X,Y,Z                     points the joint's axis (the blade) in a direction
 
 - Feet first: `reach` both, apart and one ahead. A foot on the same point in two stances stays put.

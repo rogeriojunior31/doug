@@ -4,10 +4,15 @@ X is to the character's left, Y up, Z the way it faces; pixels; 0,0,0 is the gro
 feet. Everything is written as it stands at rest, arms down; stances pose it.
 
     model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K] ... end    foot: where 0,0,0 is on the drawing
-    joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [steady] [mirror]
+    joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]
         parents first; axis: what `aim` points (a held blade); steady: a foot that stays flat;
+        loose: hangs along axis and swings by itself in clips (braid, tail, cape: loose=1);
         mirror: NAME.L also makes NAME.R
-    solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
+    solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
+        strands: locks of hair round a ball's crown or along a limb; also a pleated cape
+    face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP|#rrggbb ...
+        drawn over the solids: rows split by `/`, `.` empty; turned ones face the screen's right;
+        X,Y,Z a little inside the front of the face; the first is worn until a stance says `face NAME`
     cut SHAPE ...                       taken out of the solid above
     show VIEW [stance=NAME] [yaw=DEG]   a drawing; `main` is the main one; 0 front, 90 right, 180 back
 
@@ -18,7 +23,7 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
     cloth y=HEM,TOP r=HEM,TOP [deep=K] [open=W] [folds=N] [at=X,Z]    a skirt, coat or cape
     blade X,Y,Z X,Y,Z [width=W] [curve=C] [edge=X,Y,Z]                guard to point
 
-- A detail under 1.5 px breaks up. Eyes: 2 px each, set near the middle of the face: a turned view narrows the far one. A head: 7 px wide or more.
+- A detail under 1.5 px breaks up: draw eyes and mouth with `face`. A head: 7 px wide or more, 11 for a face with a mouth. `doug new duelist` has three faces.
 - Big solids first (trunk, head, limbs), look, then clothes and gear.
 - A hood: a ball with a `cut` ball in front, and a dark ball inside for the shade.
 

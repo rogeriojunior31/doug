@@ -118,6 +118,8 @@ pub struct Ctx {
     pub ground: Option<Rgb>,
     /// Colours that give light (`glow`): they light what is near them in a relit preview.
     pub glow: HashSet<Rgb>,
+    /// Drawn from a model: lit from one side by construction.
+    pub model: bool,
 }
 
 impl Ctx {
@@ -148,7 +150,7 @@ impl Ctx {
                 tone.entry(*c).or_insert((k, j));
             }
         }
-        Ctx { ink: s.style.ink, skip, tone, right, ground: None, glow: s.glow.iter().copied().collect() }
+        Ctx { ink: s.style.ink, skip, tone, right, ground: None, glow: s.glow.iter().copied().collect(), model: s.owners.is_some() }
     }
 }
 
@@ -242,7 +244,10 @@ pub fn frame(f: &Frame, cx: &Ctx) -> Vec<Finding> {
     let v = per_k(b.len(), ink);
     out.push(found("banding", b, v));
     let (n, cells) = pillow(f, cx);
-    out.push(Finding { rule: "pillow", count: n, value: n as f64, cells });
+    // A model's tones come from one light: a mass dark all round is in the shade of what hangs over
+    // it, worth a look but never a fail.
+    let v = if cx.model { n.min(rule("pillow").fail as usize) } else { n };
+    out.push(Finding { rule: "pillow", count: n, value: v as f64, cells });
     let g = gaps(f, cx);
     let v = per_k(g.len(), ink);
     out.push(found("gaps", g, v));
@@ -1022,7 +1027,7 @@ mod tests {
     }
 
     fn ctx() -> Ctx {
-        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None, glow: HashSet::new() }
+        Ctx { ink: A, skip: HashSet::new(), tone: HashMap::new(), right: false, ground: None, glow: HashSet::new(), model: false }
     }
 
     #[test]
