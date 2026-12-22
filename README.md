@@ -57,7 +57,7 @@ Whole scenes, characters and scenery on one clock: the duelist meets the Fen Wig
 ([`examples/scene/`](examples/scene), `doug scene`).
 
 <p align="center">
-  <img src="docs/media/cloister.png" width="864" alt="A swamp at dusk with ruins and a lit lantern: a hunched creature in a bone mask swipes its claws at a red-haired duelist, who staggers back">
+  <img src="docs/media/cloister.gif" width="864" alt="A swamp at dusk with ruins and a lit lantern: a red-haired duelist walks in, a hunched creature in a bone mask claws at her, and two lunges bring it down in sparks, chips of bark and dust">
 </p>
 
 Fast action at 36 pixels: the night courier dashes, slashes in one frame, and rolls.

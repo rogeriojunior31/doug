@@ -321,9 +321,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] **`doug watch`**: re-render on save, live preview.
 - [x] **Scenes** (`src/scene.rs`, `doug scene`): characters and scenery on one picture, playing on one
   clock, with depth, shadows and lamps; `examples/scene/` is a duel with an enemy and a set of ruins.
-  Not yet: effects placed on the scene itself, a camera that moves, a thing in front of a lamp that
-  shades the ground behind it, GIF frames that store only what changed (a 288x162 scene of 8 s at 3x
-  is about 6 MB).
+  Blows leave effects (`effect`) and shake the picture (`shake`). Not yet: a camera that follows, a
+  thing in front of a lamp that shades the ground behind it.
 - [x] **Batch rendering**: `--every-clip`, used by `regress.sh` for the Vults clips.
 - [x] **Reflection preview** (`src/sprite/water.rs`): `doug sprite --water [#rrggbb]` mirrors the
   drawing or every clip frame about its feet into a strip of water, the rows shifted by a long

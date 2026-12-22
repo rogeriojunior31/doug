@@ -149,15 +149,15 @@ for f in examples/artist/*.char; do
 done
 echo "ok: examples/artist pass lint (every clip frame) and check; $ok clips as recorded"
 bash tools/artist/check.sh
-echo "== scene (examples/scene: the enemy and the ruins pass lint, the ground is what its script writes, a moment as in the README)"
-if ! "$exe" lint examples/scene/wight.char examples/scene/ruins.char --clips > "$tmp/scene.txt"; then echo "FAIL: scene art fails lint"; grep -B2 "fail" "$tmp/scene.txt" | head -20; exit 1; fi
+echo "== scene (examples/scene: the enemy, the ruins and the effects pass lint, the ground is what its script writes, the duel is the README's GIF)"
+if ! "$exe" lint examples/scene/wight.char examples/scene/ruins.char examples/scene/blows.char --clips > "$tmp/scene.txt"; then echo "FAIL: scene art fails lint"; grep -B2 "fail" "$tmp/scene.txt" | head -20; exit 1; fi
 "$exe" check examples/scene/wight.char --motion > "$tmp/scene.txt" || { echo "FAIL: doug check wight"; cat "$tmp/scene.txt"; exit 1; }
 cp examples/scene/ground.char "$tmp/ground.char"
 py=python3; command -v "$py" > /dev/null || py=python
 "$py" tools/artist/ground.py
 cmp -s examples/scene/ground.char "$tmp/ground.char" || { cp "$tmp/ground.char" examples/scene/ground.char; echo "FAIL: ground.char is not what tools/artist/ground.py writes"; exit 1; }
-"$exe" scene examples/scene/cloister.scene -o "$tmp/cloister.png" --at 3950 --scale 3
-cmp -s "$tmp/cloister.png" docs/media/cloister.png || { echo "FAIL: the cloister scene differs from docs/media/cloister.png (look at it, then: doug scene examples/scene/cloister.scene -o docs/media/cloister.png --at 3950 --scale 3)"; exit 1; }
+"$exe" scene examples/scene/cloister.scene -o "$tmp/cloister.gif"
+cmp -s "$tmp/cloister.gif" docs/media/cloister.gif || { echo "FAIL: the cloister scene differs from docs/media/cloister.gif (look at it, then: doug scene examples/scene/cloister.scene -o docs/media/cloister.gif)"; exit 1; }
 echo "== skill (skills/doug-sprites: its commands as written, its motion recipes)"
 bash tools/doug/skill_check.sh
 echo "all checks passed"

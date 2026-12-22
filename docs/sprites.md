@@ -682,17 +682,19 @@ of it, to look over (2x); `--at MS` is the picture at that time (4x).
 | `put NAME X,Y [view=V\|clip=C] [shadow=R] [mirror] [flat]` | A thing with its foot at `X,Y`: a model's `foot`, else the middle under the drawing. `flat` lies on the ground, beneath all that stands |
 | `actor NAME X,Y [shadow=R] [mirror]` | A character, then its `play` lines |
 | `play CLIP [times=N\|for=MS\|until=MS] [to=X,Y]` | The clip once, `N` times, for a time, or till a time of the scene, its foot going to `X,Y` meanwhile. A clip that is no loop holds its last picture. The last `play` with no length goes on to the end |
+| `effect NAME CLIP X,Y at=MS [up=N] [mirror]` | The clip once from that time of the scene, then gone. It stands at `X,Y` (which says what it is in front of) and is drawn `N` pixels above |
+| `shake at=MS [by=PIXELS] [for=MS]` | The whole picture jumps from side to side, by 2 pixels and for 200 ms unless told, less and less |
 | `dusk #rrggbb` | The light where no lamp reaches: every colour is multiplied by it |
 | `lamp X,Y r=R [#rrggbb]` | A pool of light on the ground, in three rings; it needs `dusk`. What stands in it is lit whole, by where its foot is |
 
 Who stands lower on the picture is in front. `shadow=R` is an ellipse on the ground, `R` wide and half
 as deep from the foot. Colours on a file's `glow` line keep their light in the dark. A GIF holds 255
-colours a frame: past that the nearest is taken.
+colours a frame: past that the nearest is taken. It stores only what changed from frame to frame.
 
 `examples/scene/cloister.scene` is a whole one: the duelist (`variant=above`), the Fen Wight
 (`wight.char`), a set of ruins (`ruins.char`: one model, a joint a prop, a `show` each that sizes the
 others to 0) and a ground (`ground.char`, tiles that join on every side, written by
-`tools/artist/ground.py`). All have `pitch` 35, so they are seen from one height.
+`tools/artist/ground.py`), and what the blows leave (`blows.char`: a spark, chips, dust). All have `pitch` 35, so they are seen from one height.
 
 ## Templates
 

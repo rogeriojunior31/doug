@@ -246,18 +246,24 @@ const CLEAR_INDEX: u8 = 255;
 
 /// An animated GIF: each frame with its own exact colour table (up to 255 colours; a frame with
 /// more keeps the first 255 and maps the rest to the nearest), empty pixels transparent, looping.
-/// `ms` is each frame's duration; GIF counts in hundredths, at least 2.
+/// `ms` is each frame's duration; GIF counts in hundredths, at least 2. Frames with no empty pixel (a
+/// scene) store only the part that changed since the one before.
 pub fn gif(frames: &[(f64, Frame)], scale: usize) -> Vec<u8> {
     let (w, h) = (frames[0].1.w * scale, frames[0].1.h * scale);
     let mut out = b"GIF89a".to_vec();
     out.extend([w as u8, (w >> 8) as u8, h as u8, (h >> 8) as u8, 0, 0, 0]);
     out.extend(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
-    for (ms, f) in frames {
+    let whole = frames.iter().all(|(_, f)| f.w == frames[0].1.w && f.px.iter().all(|p| p.is_some()));
+    for (i, (ms, f)) in frames.iter().enumerate() {
+        let before = (whole && i > 0).then(|| &frames[i - 1].1);
+        let same = |p: usize| before.map_or(false, |b| b.px[p] == f.px[p]);
+        let [x0, y0, x1, y1] = before.map_or([0, 0, f.w, f.h], |_| changed(f, &same)).map(|v| v * scale);
         let mut table: Vec<Rgb> = Vec::new();
-        let mut idx = Vec::with_capacity(w * h);
-        for y in 0..h {
-            for x in 0..w {
-                idx.push(match f.px[(y / scale) * f.w + x / scale] {
+        let mut idx = Vec::with_capacity((x1 - x0) * (y1 - y0));
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let p = (y / scale) * f.w + x / scale;
+                idx.push(match f.px[p].filter(|_| !same(p)) {
                     None => CLEAR_INDEX,
                     Some(c) => match table.iter().position(|t| *t == c) {
                         Some(k) => k as u8,
@@ -271,9 +277,14 @@ pub fn gif(frames: &[(f64, Frame)], scale: usize) -> Vec<u8> {
             }
         }
         let cs = ((ms / 10.0).round() as usize).max(2);
-        // Disposal 2 (clear to transparent before the next frame), transparency on.
-        out.extend([0x21, 0xf9, 4, (2 << 2) | 1, cs as u8, (cs >> 8) as u8, CLEAR_INDEX, 0]);
-        out.extend([0x2c, 0, 0, 0, 0, w as u8, (w >> 8) as u8, h as u8, (h >> 8) as u8, 0x87]);
+        // Disposal 2 (clear to transparent before the next frame) or 1 (leave it there), transparency on.
+        let after = if whole { 1 } else { 2 };
+        out.extend([0x21, 0xf9, 4, (after << 2) | 1, cs as u8, (cs >> 8) as u8, CLEAR_INDEX, 0]);
+        out.push(0x2c);
+        for v in [x0, y0, x1 - x0, y1 - y0] {
+            out.extend((v as u16).to_le_bytes());
+        }
+        out.push(0x87);
         for k in 0..256 {
             out.extend(table.get(k).copied().unwrap_or([0, 0, 0]));
         }
@@ -286,6 +297,12 @@ pub fn gif(frames: &[(f64, Frame)], scale: usize) -> Vec<u8> {
     }
     out.push(0x3b);
     out
+}
+
+/// The box of a frame's pixels that are not the `same`, as `[x0, y0, x1, y1]`; one pixel when all are.
+fn changed(f: &Frame, same: &dyn Fn(usize) -> bool) -> [usize; 4] {
+    let at = (0..f.px.len()).filter(|p| !same(*p)).map(|p| (p % f.w, p / f.w));
+    at.fold(None, |b: Option<[usize; 4]>, (x, y)| Some(b.map_or([x, y, x + 1, y + 1], |b| [b[0].min(x), b[1].min(y), b[2].max(x + 1), b[3].max(y + 1)]))).unwrap_or([0, 0, 1, 1])
 }
 
 fn nearest(table: &[Rgb], c: Rgb) -> u8 {
@@ -355,6 +372,17 @@ mod tests {
         assert_eq!(&p[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
         assert_eq!(&p[12..16], b"IHDR");
         assert_eq!(&p[p.len() - 8..p.len() - 4], b"IEND");
+    }
+
+    #[test]
+    fn a_gif_with_no_empty_pixel_stores_what_changed() {
+        let a = Frame { w: 4, h: 3, px: vec![Some([1, 2, 3]); 12] };
+        let mut b = a.clone();
+        b.px[6] = Some([9, 9, 9]);
+        let g = gif(&[(100.0, a), (100.0, b)], 2);
+        // The second picture is the one pixel at 2,1, enlarged, left over the first.
+        let second = [0x21, 0xf9, 4, 5, 10, 0, CLEAR_INDEX, 0, 0x2c, 4, 0, 2, 0, 2, 0, 2, 0, 0x87, 9, 9, 9];
+        assert!(g.windows(second.len()).any(|w| w == second));
     }
 
     #[test]

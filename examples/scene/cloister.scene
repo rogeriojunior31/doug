@@ -5,6 +5,7 @@ use floor ground.char
 use ruin ruins.char
 use duelist ../../skills/doug-sprites/starter/duelist.char variant=above
 use wight wight.char
+use blow blows.char
 
 ground floor views=main,b,c
 
@@ -47,6 +48,20 @@ actor wight 262,117 shadow=14
   play hurt-left to=153,117
   play idle-left until=6050
   play die-left to=166,117
+
+# What the blows leave.
+effect blow hit 111,119 at=3930 up=19
+shake at=3930 by=2
+effect blow dust 88,119 at=4960
+effect blow hit 145,119 at=5010 up=23
+effect blow chips 147,119 at=5060 up=23
+shake at=5010 by=1 for=120
+effect blow dust 102,119 at=6000
+effect blow hit 152,119 at=6050 up=23
+effect blow chips 154,119 at=6100 up=25
+shake at=6050 by=3 for=240
+effect blow thud 163,121 at=6660
+shake at=6660 by=1 for=120
 
 dusk #6878a6
 lamp 98,72 r=96 #ffe2ac

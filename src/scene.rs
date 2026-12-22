@@ -30,6 +30,8 @@ struct Beat {
 enum Look {
     /// A drawing: the main one, or a view.
     Still(Option<String>),
+    /// A clip once, from a time of the scene on; nothing before or after.
+    Once { clip: String, at: f64 },
     Beats(Vec<Beat>),
 }
 
@@ -43,7 +45,17 @@ struct Thing {
     flat: bool,
     mirror: bool,
     shadow: Option<f64>,
+    /// Drawn so many pixels above where it stands.
+    up: f64,
     line: usize,
+}
+
+/// The whole picture jumps, less and less.
+#[derive(Clone, Debug)]
+struct Shake {
+    at: f64,
+    by: f64,
+    ms: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -74,6 +86,7 @@ pub struct Scene {
     things: Vec<Thing>,
     dusk: Option<Rgb>,
     lamps: Vec<Lamp>,
+    shakes: Vec<Shake>,
 }
 
 fn num(s: &str) -> Result<f64, String> {
@@ -139,6 +152,7 @@ fn read(scene: &mut Option<Scene>, acting: &mut bool, line: &str, n: usize) -> R
             things: Vec::new(),
             dusk: None,
             lamps: Vec::new(),
+            shakes: Vec::new(),
         });
         return Ok(());
     }
@@ -194,8 +208,32 @@ fn read(scene: &mut Option<Scene>, acting: &mut bool, line: &str, n: usize) -> R
                 _ => Look::Beats(Vec::new()),
             };
             let shadow = get("shadow").map(num).transpose()?;
-            s.things.push(Thing { who: used(name)?, at: xy(at)?, look, flat: flags.contains(&"flat"), mirror: flags.contains(&"mirror"), shadow, line: n });
+            s.things.push(Thing { who: used(name)?, at: xy(at)?, look, flat: flags.contains(&"flat"), mirror: flags.contains(&"mirror"), shadow, up: 0.0, line: n });
             *acting = !put;
+        }
+        "effect" => {
+            const USE: &str = "effect NAME CLIP X,Y at=MS [up=N] [mirror]";
+            known(&["at", "up"])?;
+            let (name, clip, foot, mirror) = match bare[..] {
+                [n, c, p] => (n, c, p, false),
+                [n, c, p, "mirror"] => (n, c, p, true),
+                _ => return Err(USE.to_string()),
+            };
+            let at = num(get("at").ok_or(USE)?)?;
+            if at < 0.0 {
+                return Err("at is a time of the scene, 0 or more".to_string());
+            }
+            let look = Look::Once { clip: clip.to_string(), at };
+            s.things.push(Thing { who: used(name)?, at: xy(foot)?, look, flat: false, mirror, shadow: None, up: get("up").map_or(Ok(0.0), num)?, line: n });
+        }
+        "shake" => {
+            known(&["at", "by", "for"])?;
+            let v = |k: &str, or: f64| get(k).map_or(Ok(or), num);
+            let k = Shake { at: num(get("at").filter(|_| bare.is_empty()).ok_or("shake at=MS [by=PIXELS] [for=MS]")?)?, by: v("by", 2.0)?, ms: v("for", 200.0)? };
+            if k.at < 0.0 || !(1.0..=20.0).contains(&k.by) || !(40.0..=5000.0).contains(&k.ms) {
+                return Err("at is 0 or more, by from 1 to 20 pixels, for from 40 to 5000 ms".to_string());
+            }
+            s.shakes.push(k);
         }
         "play" => {
             const USE: &str = "play CLIP [times=N|for=MS|until=MS] [to=X,Y]";
@@ -232,7 +270,7 @@ fn read(scene: &mut Option<Scene>, acting: &mut bool, line: &str, n: usize) -> R
             }
             s.lamps.push(Lamp { at: xy(at)?, r, color: color(c)? });
         }
-        k => return Err(format!("unknown line '{}' (scene, back, use, ground, put, actor, play, dusk, lamp)", k)),
+        k => return Err(format!("unknown line '{}' (scene, back, use, ground, put, actor, play, effect, shake, dusk, lamp)", k)),
     }
     Ok(())
 }
@@ -242,10 +280,10 @@ fn view(v: &str) -> Option<String> {
     (v != "main").then(|| v.to_string())
 }
 
-/// One picture of a thing from a time on: which, and where its foot is.
+/// One picture of a thing from a time on: which (None: it is gone), and where its foot is.
 struct Shown {
     from: f64,
-    pic: usize,
+    pic: Option<usize>,
     at: (f64, f64),
 }
 
@@ -268,6 +306,17 @@ fn foot(s: &Sprite, main: &Frame) -> (i32, i32) {
     }
 }
 
+/// A clip's frames, and where the drawing's corner is on them.
+type Drawn = (Vec<(f64, Frame)>, (i32, i32));
+
+fn clip_of(t: &Thing, s: &Sprite, name: &str) -> Result<Drawn, String> {
+    let Some(c) = s.clips.iter().find(|c| c.name == name) else {
+        let has: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
+        return Err(format!("{} has no clip '{}' (has: {})", t.who, name, has.join(", ")));
+    };
+    Ok((anim::render_clip(s, name)?, c.origin))
+}
+
 fn track(t: &Thing, s: &Sprite, till: f64) -> Result<Track, String> {
     let main = s.render(None, false)?;
     let stand = foot(s, &main);
@@ -275,7 +324,18 @@ fn track(t: &Thing, s: &Sprite, till: f64) -> Result<Track, String> {
     let beats = match &t.look {
         Look::Still(v) => {
             let f = if v.is_none() { main } else { s.render(v.as_deref(), false)? };
-            return Ok(Track { pics: vec![turned(f, stand)], shown: vec![Shown { from: 0.0, pic: 0, at: t.at }], end: 0.0 });
+            return Ok(Track { pics: vec![turned(f, stand)], shown: vec![Shown { from: 0.0, pic: Some(0), at: t.at }], end: 0.0 });
+        }
+        Look::Once { clip, at } => {
+            let (frames, origin) = clip_of(t, s, clip)?;
+            let stand = (stand.0 + origin.0, stand.1 + origin.1);
+            let (mut now, mut shown) = (*at, Vec::new());
+            for (i, f) in frames.iter().enumerate() {
+                shown.push(Shown { from: now, pic: Some(i), at: t.at });
+                now += f.0;
+            }
+            shown.push(Shown { from: now, pic: None, at: t.at });
+            return Ok(Track { pics: frames.into_iter().map(|(_, f)| turned(f, stand)).collect(), shown, end: now });
         }
         Look::Beats(b) if b.is_empty() => return Err("an actor needs a `play` line under it".to_string()),
         Look::Beats(b) => b,
@@ -285,16 +345,12 @@ fn track(t: &Thing, s: &Sprite, till: f64) -> Result<Track, String> {
     let (mut now, mut at, mut end) = (0.0, t.at, 0.0);
     for (k, b) in beats.iter().enumerate() {
         if !first.contains_key(b.clip.as_str()) {
-            let Some(c) = s.clips.iter().find(|c| c.name == b.clip) else {
-                let has: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
-                return Err(format!("{} has no clip '{}' (has: {})", t.who, b.clip, has.join(", ")));
-            };
-            let frames = anim::render_clip(s, &b.clip)?;
-            let stand = (stand.0 + c.origin.0, stand.1 + c.origin.1);
+            let (frames, origin) = clip_of(t, s, &b.clip)?;
+            let stand = (stand.0 + origin.0, stand.1 + origin.1);
             let from = pics.len();
             let ms = frames.iter().map(|f| f.0).collect();
             pics.extend(frames.into_iter().map(|(_, f)| turned(f, stand)));
-            first.insert(&b.clip, (from, ms, c.looped));
+            first.insert(&b.clip, (from, ms, s.clips.iter().any(|c| c.name == b.clip && c.looped)));
         }
         let (from, ms, looped) = &first[b.clip.as_str()];
         let once: f64 = ms.iter().sum::<f64>().max(1.0);
@@ -315,7 +371,7 @@ fn track(t: &Thing, s: &Sprite, till: f64) -> Result<Track, String> {
                     break 'beat;
                 }
                 let e = t0 / long;
-                shown.push(Shown { from: now + t0, pic: from + i, at: (start.0 + (to.0 - start.0) * e, start.1 + (to.1 - start.1) * e) });
+                shown.push(Shown { from: now + t0, pic: Some(from + i), at: (start.0 + (to.0 - start.0) * e, start.1 + (to.1 - start.1) * e) });
                 t0 += d.max(1.0);
             }
             if span.is_some() && !*looped {
@@ -377,10 +433,10 @@ pub fn play(s: &Scene, load: &dyn Fn(&Use) -> Result<Sprite, String>) -> Result<
         }
     }
     let stamp = |out: &mut [(Rgb, Rgb)], t: &Thing, k: &Track, w: &Shown| {
-        let (f, foot) = &k.pics[w.pic];
+        let Some((f, foot)) = w.pic.map(|i| &k.pics[i]) else { return };
         let glow = &sprites[t.who.as_str()].glow;
         let by = light(s, w.at.0, w.at.1, false);
-        let (dx, dy) = (w.at.0.round() as i32 - foot.0, w.at.1.round() as i32 - foot.1);
+        let (dx, dy) = (w.at.0.round() as i32 - foot.0, (w.at.1 - t.up).round() as i32 - foot.1);
         for (i, c) in f.px.iter().enumerate() {
             let (x, y) = ((i % f.w) as i32 + dx, (i / f.w) as i32 + dy);
             if let (Some(c), true) = (c, x >= 0 && y >= 0 && x < s.w as i32 && y < s.h as i32) {
@@ -394,7 +450,7 @@ pub fn play(s: &Scene, load: &dyn Fn(&Use) -> Result<Sprite, String>) -> Result<
         stamp(&mut floor, t, k, &k.shown[0]);
     }
 
-    let mut times: Vec<f64> = all.iter().flat_map(|t| t.shown.iter().map(|w| w.from)).filter(|t| *t < long).map(|t| (t / 10.0).round() * 10.0).collect();
+    let mut times: Vec<f64> = all.iter().flat_map(|t| t.shown.iter().map(|w| w.from)).chain(s.shakes.iter().flat_map(jumps)).filter(|t| *t < long).map(|t| (t / 10.0).round() * 10.0).collect();
     times.push(0.0);
     times.sort_by(f64::total_cmp);
     // Two changes nearer than a GIF's shortest frame are one.
@@ -408,7 +464,7 @@ pub fn play(s: &Scene, load: &dyn Fn(&Use) -> Result<Sprite, String>) -> Result<
             .iter()
             .zip(&all)
             .filter(|t| !t.0.flat)
-            .map(|(t, k)| (t, k, k.shown.iter().rev().find(|w| w.from < now + 10.0).unwrap_or(&k.shown[0])))
+            .filter_map(|(t, k)| Some((t, k, k.shown.iter().rev().find(|w| w.from < now + 10.0)?)))
             .collect();
         up.sort_by(|a, b| a.2.at.1.total_cmp(&b.2.at.1));
         for (t, _, w) in &up {
@@ -425,10 +481,36 @@ pub fn play(s: &Scene, load: &dyn Fn(&Use) -> Result<Sprite, String>) -> Result<
         for (t, k, w) in &up {
             stamp(&mut px, t, k, w);
         }
-        let px = px.iter().map(|(c, by)| Some([0, 1, 2].map(|j| (c[j] as f64 * by[j] as f64 / 255.0).round() as u8)));
+        let (dx, dy) = s.shakes.iter().map(|k| jolt(k, now)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        // Past the edge of a picture that jumped, its last pixels go on.
+        let px = (0..s.w * s.h).map(|i| {
+            let (x, y) = ((i % s.w) as i32 - dx, (i / s.w) as i32 - dy);
+            let (c, by) = px[y.clamp(0, s.h as i32 - 1) as usize * s.w + x.clamp(0, s.w as i32 - 1) as usize];
+            Some([0, 1, 2].map(|j| (c[j] as f64 * by[j] as f64 / 255.0).round() as u8))
+        });
         out.push((next - now, Frame { w: s.w, h: s.h, px: px.collect() }));
     }
     Ok(out)
+}
+
+/// How long a shaking picture stays in one place.
+const JUMP: f64 = 40.0;
+
+/// When a shake moves the picture, its end too.
+fn jumps(k: &Shake) -> Vec<f64> {
+    let n = (k.ms / JUMP).ceil() as usize;
+    (0..=n).map(|i| k.at + i as f64 * JUMP).collect()
+}
+
+/// How far the picture is from its place at a time: side to side, a little up and down, dying away.
+fn jolt(k: &Shake, now: f64) -> (i32, i32) {
+    let i = ((now + 10.0 - k.at) / JUMP).floor();
+    let left = 1.0 - i * JUMP / k.ms;
+    if i < 0.0 || left <= 0.0 {
+        return (0, 0);
+    }
+    let by = (k.by * left).ceil() as i32;
+    [(by, 0), (-by, by / 2), (by, -(by / 2)), (-by, 0)][i as usize % 4]
 }
 
 /// A colour in the shade of a figure: darker and a little bluer.
@@ -475,6 +557,20 @@ mod tests {
         assert_eq!(f.iter().map(|x| (x.0, blue(&x.1))).collect::<Vec<_>>(), [(50.0, false), (250.0, true), (100.0, false), (100.0, false)]);
         let e = frames("scene t 30x12\nuse d dot.char\nactor d 5,8\n  play go times=3\n  play go until=300\n").err().expect("late");
         assert!(e.contains("starts at 600 ms"), "{}", e);
+    }
+
+    #[test]
+    fn an_effect_shows_once_above_its_place() {
+        let f = frames("scene t 30x20 ms=400\nuse d dot.char\neffect d fall 5,12 at=100 up=4\n").expect("plays");
+        let seen: Vec<_> = f.iter().map(|x| (x.0, find(&x.1, [255, 0, 0]).len(), find(&x.1, [0, 0, 255]))).collect();
+        assert_eq!(seen, [(100.0, 0, vec![]), (50.0, 2, vec![]), (50.0, 0, vec![(5, 6), (5, 7)]), (200.0, 0, vec![])]);
+    }
+
+    #[test]
+    fn a_shake_dies_away_and_leaves_the_picture_in_place() {
+        let f = frames("scene t 30x20 ms=400\nuse d dot.char\nput d 9,12\nshake at=100 by=3 for=160\n").expect("plays");
+        let x: Vec<_> = f.iter().map(|x| (x.0, find(&x.1, [255, 0, 0])[0].0)).collect();
+        assert_eq!(x, [(100.0, 9), (40.0, 12), (40.0, 6), (40.0, 11), (40.0, 8), (140.0, 9)]);
     }
 
     #[test]

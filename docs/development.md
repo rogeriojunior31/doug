@@ -57,9 +57,9 @@ rendering shared by every warrior, and before a release.
 8. **Artist:** `examples/artist/*.char` (original characters for milestone 9): `doug lint --clips`
    must pass on every drawing and every clip frame, `doug check` must pass, and their drawings and
    clips must match `tests/sprites/artist/` (re-record only after looking at the frames).
-9. **Scene:** `examples/scene/`: the enemy and the ruins pass `doug lint --clips`, the enemy passes
-   `doug check --motion`, `tools/artist/ground.py` writes the ground as it is, and a moment of
-   `cloister.scene` is `docs/media/cloister.png`, pixel for pixel.
+9. **Scene:** `examples/scene/`: the enemy, the ruins and the effects pass `doug lint --clips`, the enemy passes
+   `doug check --motion`, `tools/artist/ground.py` writes the ground as it is, and
+   `cloister.scene` draws `docs/media/cloister.gif`, byte for byte.
 10. **Skill:** `tools/doug/skill_check.sh` runs every ```` ```sh ```` block of
    `skills/doug-sprites/SKILL.md`, `reference/export.md`, `reference/templates.md` and `reference/quality.md` as written,
    in order, in an empty directory (the block running `regress.sh` is skipped), and checks the files

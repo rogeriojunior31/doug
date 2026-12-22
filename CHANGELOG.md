@@ -12,6 +12,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   dusk and lamps. `doug spec scene` is its card.
 - `examples/scene/`: the duel in the drowned cloister, with the Fen Wight (a whole enemy from 4
   sides: idle, walk, swipe, hurt, die), a set of ruins and a wet grass ground of tiles that join.
+- `effect NAME CLIP X,Y at=MS [up=N]` and `shake at=MS [by=N] [for=MS]` in a scene: what a blow
+  leaves. `examples/scene/blows.char` has a spark, chips, dust and a fall.
+
+### Changed (GIF)
+
+- A GIF whose frames have no empty pixel (a scene) stores only what changed since the frame before:
+  the cloister duel went from 6.3 MB to 1.4 MB. Other GIFs are as they were.
 
 ### Fixed (smears)
 
