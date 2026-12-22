@@ -118,6 +118,8 @@ for sh in $sheets; do
 done
 echo "ok: $ok app sheets round-trip byte-identically; the converted warriors' exports match them ($frames frames)"
 "$exe" export examples/vults/knight_motion.char --format aseprite -o "$tmp/knight_motion_aseprite.json"
+# The sheet names the version that wrote it; the recorded one stays as it is.
+sed -i.bak 's/"app":"doug","version":"[^"]*"/"app":"doug","version":"0.1.0"/' "$tmp/knight_motion_aseprite.json"
 for e in json png; do
   if ! cmp -s "$tmp/knight_motion_aseprite.$e" "tests/sprites/sheets/knight_motion_aseprite.$e"; then echo "FAIL: the Aseprite export ($e) changed"; exit 1; fi
 done

@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 ### Added (a body that comes apart)
 
 - `doug check --motion` and `doug make` have the rule `torn`: most of a row of the drawing lands over

@@ -1,5 +1,11 @@
-The first release: pixel-art characters, animations and scenes from text files, written by you or by
+Pixel-art characters, animations and scenes from text files, written by you or by
 an AI agent you talk to. One program, nothing else to install.
+
+**New in this version**
+
+- `doug make` and `doug check --motion` find a body that comes apart: a torso that slides over a skirt
+  standing still (`torn`), with the frame, the row and how to fix it.
+- The Vults mobster stays whole when he throws his gun down.
 
 **Install.** Download the archive for your system, unpack it, and in its folder run:
 
