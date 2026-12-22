@@ -103,7 +103,7 @@ echo "== adapters (app sheets in and out, Aseprite)"
 # both have: all but the app's takeoff and land and Doug's fly). The fixture is the knight's sheet;
 # with the Vults checkout beside Doug, all its sheets (tools/vults/sheets.mjs also checks bytes).
 sheets=tests/sprites/sheets/knight.json
-[ -n "${DOUG_FULL:-}" ] && [ -d ../Vults/ui/src/character/casts/warriors ] && sheets=$(ls ../Vults/ui/src/character/casts/warriors/*.json | grep -v -e cast.json -e pack.json)
+[ -n "${DOUG_FULL:-}" ] && [ -d "${VULTS_DIR:-../Vults}"/ui/src/character/casts/warriors ] && sheets=$(ls "${VULTS_DIR:-../Vults}"/ui/src/character/casts/warriors/*.json | grep -v -e cast.json -e pack.json)
 ok=0; frames=0
 for sh in $sheets; do
   id=$(basename "$sh" .json)

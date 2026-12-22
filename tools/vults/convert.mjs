@@ -18,6 +18,8 @@ mkdirSync(outDir, { recursive: true }); mkdirSync(expDir, { recursive: true });
 const V = load((f, t) => f === "core" ? t.replace("const RAMPS = {", "const RAMPS = globalThis.__R = {") : t);
 const RAMPS = V.render.constructor("return globalThis.__R")();
 writeFileSync(`${outDir}/ramps.txt`, "# Material ramps, dark to light.\n" + Object.entries(RAMPS).map(([k, v]) => `ramp ${k.padEnd(8)} ${v.join(" ")}`).join("\n") + "\n");
+// A drawing's rows written out, as the app reads them.
+const cellsOf = V.render.constructor("return cells")();
 const KEYS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!$%&()*+,-/:;<=>?@[]^_{|}~";
 function pixelText(px, cw, W, H) {
   const key = new Map(); let rows = "";
@@ -29,14 +31,30 @@ mkdirSync(`${expDir}/clips`, { recursive: true });
 const unsupported = [];
 const HEX = /^#[0-9a-f]{6}$/;
 
+// The view a loose gear makes: its cells of the main drawing, moved, over the frame's own view (the hands stay the
+// view's). Named by its place, kept once.
+function looseView(war, a, f, loose) {
+  const [dx, dy] = f.loose, g = a.gear, name = `${f.side}-loose${dx}${dy < 0 ? "" : "+"}${dy}`;
+  if (!loose.has(name)) {
+    const rows = cellsOf(war, f.side).map((r) => r.split("")), inside = (v, r) => !r || (v >= r[0] && v <= r[1]);
+    cellsOf(war).forEach((r, y) => [...r].forEach((c, x) => {
+      if (g.chars.includes(c) && !(g.hands ?? "").includes(c) && inside(y, g.rows) && inside(x, g.cols) && rows[y + dy]?.[x + dx] !== undefined) rows[y + dy][x + dx] = c;
+    }));
+    loose.set(name, [`view ${name}`, ...rows.map((r) => q(r.join(""))), `end`].join("\n"));
+  }
+  return name;
+}
+
 // A frame's pose, items and settings as Doug clip lines, in the order the app's pose() applies them.
-function frameLines(war, a, f, pics, why) {
+function frameLines(war, a, f, pics, why, loose) {
   const L = [`frame ${f.ms}`];
   const sel = (o, chars = true) => [chars && o.chars ? `chars=${o.chars}` : "", o.rows ? `rows=${o.rows[0]}-${o.rows[1]}` : "", o.cols ? `cols=${o.cols[0]}-${o.cols[1]}` : ""].filter(Boolean).join(" ");
   const ch = (c) => (c === "#" || c === '"' ? `"${c}"` : c);
   const col = (c) => { if (!HEX.test(c)) why.add(`colour ${c}`); return c; };
-  for (const k of Object.keys(f)) if (!["ms", "side", "legs", "moves", "hem", "lift", RISE, "head", "gear", "sink", "band", "lean", "blink", "hide", "drop", "dx", "dy", "recolor", "glow", "lamp", "dissolve", "under", "behind", "draw", "vfx", "fx", "vfx2"].includes(k)) why.add(`frame key ${k}`);
-  if (f.side) {
+  for (const k of Object.keys(f)) if (!["ms", "side", "legs", "moves", "hem", "lift", RISE, "head", "gear", "loose", "sink", "band", "lean", "blink", "hide", "drop", "dx", "dy", "recolor", "glow", "lamp", "dissolve", "under", "behind", "draw", "vfx", "fx", "vfx2"].includes(k)) why.add(`frame key ${k}`);
+  // The gear laid loose over a view without it is a view of its own.
+  if (f.loose) L.push(`view ${looseView(war, a, f, loose)}`);
+  else if (f.side) {
     const v = typeof f.side === "string" ? (war.views?.[f.side] ? f.side : null) : war.side ? "side" : null;
     if (v) L.push(`view ${v}`);
   }
@@ -125,7 +143,7 @@ function pixelTextFull(px, cw) {
 // The warrior's rig (head, gear, upper body, eyes, held weapon), pictures and clips, as .char lines; writes the
 // expected frames of each clip beside the other expected pixel text.
 function clipsOf(war, W, H) {
-  const a = V.ANIM[war.name], wp = V.WEAPONS[war.name], set = V.clipSetOf(war), pics = new Map(), body = [];
+  const a = V.ANIM[war.name], wp = V.WEAPONS[war.name], set = V.clipSetOf(war), pics = new Map(), loose = new Map(), body = [];
   const r = (v) => `${v[0]}-${v[1]}`;
   const out = [``, `# The rig the clips move: named selections of cells.`];
   out.push(`group head chars=${a.head.chars}${a.head.rows ? ` rows=${r(a.head.rows)}` : ""}${a.head.cols ? ` cols=${r(a.head.cols)}` : ""}`);
@@ -140,14 +158,14 @@ function clipsOf(war, W, H) {
     body.push(``, `clip ${name} canvas=${cw}x${CH} at=${V.PADX},${V.M} floor${loops ? " loop" : ""}`);
     let exp = `clip ${name} frames=${clip.frames.length}\n`;
     clip.frames.forEach((f0, i) => {
-      body.push(...frameLines(war, a, f0, pics, why).map((l, j) => (j ? "  " + l : l)));
+      body.push(...frameLines(war, a, f0, pics, why, loose).map((l, j) => (j ? "  " + l : l)));
       exp += `frame ${i} ms=${f0.ms}\n` + pixelTextFull(V.render(war, { ...f0, fx: [] }, i % 2, cw), cw);
     });
     body.push(`end`);
     writeFileSync(`${expDir}/clips/${war.id}.${name}.txt`, exp);
     if (why.size) unsupported.push(`${war.id}.${name}: ${[...why].join(", ")}`);
   }
-  return [...out, ...(pics.size ? [``, `# Small pictures the clips place (hands, gloves).`, ...pics.values()] : []), ...body];
+  return [...out, ...(loose.size ? [``, `# The gear loose over a view without it.`, ...loose.values()] : []), ...(pics.size ? [``, `# Small pictures the clips place (hands, gloves).`, ...pics.values()] : []), ...body];
 }
 const list = [];
 for (const war of V.WARRIORS) {

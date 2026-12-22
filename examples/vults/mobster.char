@@ -153,6 +153,198 @@ group gear chars=omMnHDZ rows=18-25 cols=1-29
 group upper rows=0-20
 group eyes chars=ky
 
+# The gear loose over a view without it.
+view bare-loose0-2
+".............................."
+"............hhhhh............."
+"..........hhhhhhhhh..........."
+"..........hhhhhhhhh..........."
+"..........BBBBBBBBB..........."
+"......hhhhhhhhhhhhhhhhh......."
+".........wwwwwwwwwwwww........"
+".........wwwwwwwkyywwcc......."
+".........wwwwwwwwwwwwcbbbb...."
+"..........wwwwwwwwwGGGE.bb...."
+"...........wwwwww............."
+"......uuuuuLWWWLuuuuuu........"
+".....uuUuuuLWrWLuuUuuu........"
+"....aauUuuuLWrWLuQQuUuaa......"
+"....aauUuuuuLrLuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"..ooaammmmmmmmmmmmmmuUaa......"
+"..ooooommmmmmmmmmmmmmMnMnMnMn."
+"..oooooommmmmmmmmmmmmmmmmmmmn."
+"...oouuUuuDDDuuuuUuuuUoH......"
+".....uuUuDDDDDoouUuooU........"
+".......uuDDZDDuuUuuu.........."
+".......uuDDDDDuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuu..uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuuuu...uuuuu.........."
+".......uuuuu...uuuuu.........."
+"......FFfff....FFfff.........."
+".....ffffff...ffffff.........."
+end
+view bare-loose0-3
+".............................."
+"............hhhhh............."
+"..........hhhhhhhhh..........."
+"..........hhhhhhhhh..........."
+"..........BBBBBBBBB..........."
+"......hhhhhhhhhhhhhhhhh......."
+".........wwwwwwwwwwwww........"
+".........wwwwwwwkyywwcc......."
+".........wwwwwwwwwwwwcbbbb...."
+"..........wwwwwwwwwGGGE.bb...."
+"...........wwwwww............."
+"......uuuuuLWWWLuuuuuu........"
+".....uuUuuuLWrWLuuUuuu........"
+"....aauUuuuLWrWLuQQuUuaa......"
+"....aauUuuuuLrLuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"..ooaammmmmmmmmmmmmmuUaa......"
+"..ooooommmmmmmmmmmmmmMnMnMnMn."
+"..oooooommmmmmmmmmmmmmmmmmmmn."
+"...oouuUuuDDDuuuuUuuuUoH......"
+"...HHuuUuDDDDDoouUuooUHH......"
+".....uuUuDDZDDuuuUuuuU........"
+".......uuDDDDDuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuu..uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuuuu...uuuuu.........."
+".......uuuuu...uuuuu.........."
+"......FFfff....FFfff.........."
+".....ffffff...ffffff.........."
+end
+view bare-loose1+2
+".............................."
+"............hhhhh............."
+"..........hhhhhhhhh..........."
+"..........hhhhhhhhh..........."
+"..........BBBBBBBBB..........."
+"......hhhhhhhhhhhhhhhhh......."
+".........wwwwwwwwwwwww........"
+".........wwwwwwwkyywwcc......."
+".........wwwwwwwwwwwwcbbbb...."
+"..........wwwwwwwwwGGGE.bb...."
+"...........wwwwww............."
+"......uuuuuLWWWLuuuuuu........"
+".....uuUuuuLWrWLuuUuuu........"
+"....aauUuuuLWrWLuQQuUuaa......"
+"....aauUuuuuLrLuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuuuuuuUuuUaa......"
+"...aauuUuuuuuuuuuUuuuUaa......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+"...oouummmmmmmmmmmmmmU........"
+"...ooooommmmmmmmmmmmmmMnMnMnMn"
+"...oooooommmmmmmmmmmmmmmmmmmmn"
+"....oo.uuuUDDDuuUuuu...o......"
+".......uuuDDDDDoouuuoo........"
+".......uuuDDZDDuUuuu.........."
+".......uuuDDDDDuUuuu.........."
+".......uuuUuu..uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuUuu...uUuuu.........."
+".......uuuuu...uuuuu.........."
+".......uuuuu...uuuuu.........."
+"......FFfff....FFfff.........."
+".....ffffff...ffffff.........."
+end
+view bare-loose2+6
+".............................."
+"............hhhhh............."
+"..........hhhhhhhhh..........."
+"..........hhhhhhhhh..........."
+"..........BBBBBBBBB..........."
+"......hhhhhhhhhhhhhhhhh......."
+".........wwwwwwwwwwwww........"
+".........wwwwwwwkyywwcc......."
+".........wwwwwwwwwwwwcbbbb...."
+"..........wwwwwwwwwGGGE.bb...."
+"...........wwwwww............."
+"......uuuuuLWWWLuuuuuu........"
+".....uuUuuuLWrWLuuUuuu........"
+"....aauUuuuLWrWLuQQuUuaa......"
+"....aauUuuuuLrLuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuuuuuuUuuUaa......"
+"...aauuUuuuuuuuuuUuuuUaa......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+".....uuUuuuuuuuuuUuuuU........"
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+"....oo.ummmmmmmmmmmmmm........"
+"....ooooommmmmmmmmmmmmmMnMnMnM"
+"....oooooommmmmmmmmmmmmmmmmmmm"
+".....oouuuUuDDDuUuuu....o....."
+".......uuUuDDDDDoouu.oo......."
+".......uuUuDDZDDUuuu.........."
+".......uuUuDDDDDUuuu.........."
+".......uuuuu...uuuuu.........."
+".......uuuuu...uuuuu.........."
+"......FFfff....FFfff.........."
+".....ffffff...ffffff.........."
+end
+view bare-loose3+11
+".............................."
+"............hhhhh............."
+"..........hhhhhhhhh..........."
+"..........hhhhhhhhh..........."
+"..........BBBBBBBBB..........."
+"......hhhhhhhhhhhhhhhhh......."
+".........wwwwwwwwwwwww........"
+".........wwwwwwwkyywwcc......."
+".........wwwwwwwwwwwwcbbbb...."
+"..........wwwwwwwwwGGGE.bb...."
+"...........wwwwww............."
+"......uuuuuLWWWLuuuuuu........"
+".....uuUuuuLWrWLuuUuuu........"
+"....aauUuuuLWrWLuQQuUuaa......"
+"....aauUuuuuLrLuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuruuuuUuuUaa......"
+"....aauUuuuuuuuuuuUuuUaa......"
+"...aauuUuuuuuuuuuUuuuUaa......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+"...HHuuUuuuuuuuuuUuuuUHH......"
+".....uuUuuuuuuuuuUuuuU........"
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuuuuUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuuu.uUuuu.........."
+".......uuuUuu..uUuuu.........."
+".......uuUuu...uUuuu.........."
+".....oouummmmmmmmmmmmmm......."
+".....ooooommmmmmmmmmmmmmMnMnMn"
+".....oooooommmmmmmmmmmmmmmmmmm"
+"......oouuuu.DDDuuuu.....o...."
+"......FFfff.DDDDDoof..oo......"
+".....ffffff.DDZDDfff.........."
+end
+
 # Small pictures the clips place (hands, gloves).
 pic glove-whiteH G=whiteH:3 g=whiteH:1
 .Gg
@@ -3466,20 +3658,65 @@ frame 220
   move gear by=0,-1 fill=side
   fx dots #6e6e78 31,19
 frame 90
+  view bare-loose0-2
   move head by=1,1 fill=below
-  move gear by=0,-2 fill=side
+  set chars=aH rows=12-20 cols=3-6 to=.
+  set chars=aH rows=12-20 cols=21-25 to=.
+  over line 5,13 10,17 suit:3 beside=suit:1
+  over line 10,17 15,20 suit:3 beside=suit:1
+  over dots shirt:2 14,19
+  over pic glove-whiteH 14,19
+  over line 22,13 25,17 suit:3 beside=suit:1
+  over line 25,17 21,20 suit:3 beside=suit:1
+  over dots shirt:2 22,19
+  over pic glove-whiteH 20,19
 frame 380
+  view bare-loose0-3
   move head by=1,1 fill=below
-  move gear by=0,-3 fill=side
+  set chars=aH rows=12-20 cols=3-6 to=.
+  set chars=aH rows=12-20 cols=21-25 to=.
+  over line 5,13 10,16 suit:3 beside=suit:1
+  over line 10,16 15,19 suit:3 beside=suit:1
+  over dots shirt:2 14,18
+  over pic glove-whiteH 14,18
+  over line 22,13 25,17 suit:3 beside=suit:1
+  over line 25,17 21,19 suit:3 beside=suit:1
+  over dots shirt:2 22,19
+  over pic glove-whiteH 20,18
 frame 60
+  view bare-loose1+2
   move head by=1,2 fill=below
-  move gear by=1,2 fill=side
+  set chars=aH rows=12-20 cols=3-6 to=.
+  set chars=aH rows=12-20 cols=21-25 to=.
+  over line 5,13 10,18 suit:3 beside=suit:1
+  over line 10,18 15,23 suit:3 beside=suit:1
+  over dots shirt:2 14,22
+  over pic glove-whiteH 14,22
+  over line 22,13 22,18 suit:3 beside=suit:1
+  over line 22,18 22,23 suit:3 beside=suit:1
+  over dots shirt:2 22,22
+  over pic glove-whiteH 21,22
 frame 60
+  view bare-loose2+6
   move head by=1,2 fill=below
-  move gear by=2,6 fill=side
+  set chars=aH rows=12-20 cols=3-6 to=.
+  set chars=aH rows=12-20 cols=21-25 to=.
+  over line 5,13 9,18 suit:3 beside=suit:1
+  over line 9,18 12,23 suit:3 beside=suit:1
+  over dots shirt:2 11,22
+  over pic glove-whiteH 11,22
+  over line 22,13 20,18 suit:3 beside=suit:1
+  over line 20,18 23,22 suit:3 beside=suit:1
+  over dots shirt:2 22,21
+  over pic glove-whiteH 22,21
 frame 160
+  view bare-loose3+11
   move head by=1,2 fill=below
-  move gear by=3,11 fill=side
+  set chars=aH rows=12-20 cols=21-25 to=.
+  over line 22,13 20,17 suit:3 beside=suit:1
+  over line 20,17 24,20 suit:3 beside=suit:1
+  over dots shirt:2 23,19
+  over pic glove-whiteH 23,19
   fx puff 10,34 r=2 #55545f inner=#7c7b86
   fx puff 22,34 r=2 #55545f inner=#7c7b86
 frame 160
