@@ -14,7 +14,7 @@
 //   333 ms "never still" of the references, with a frame's rounding);
 // - cadence: holds that alternate n and n+1 sixtieths of a second (n up to 5) over four steps,
 //   the judder of an uneven in-between rhythm;
-// - wrap: in a loop, the step from the last frame back to the first changes more pixels than the
+// - wrap: in a loop, the step from the last frame back to the first changes over 1.1 times the pixels of the
 //   biggest step inside it: the loop does not close.
 
 use super::anim::{self, Clip};
@@ -38,6 +38,8 @@ pub const POP_H: i32 = 3;
 pub const EYE: f64 = 4.0;
 pub const PROP: i32 = 5;
 pub const STILL: f64 = 350.0;
+/// The last step may be this many times the biggest inside: a tenth more is pixel rounding.
+pub const WRAP: f64 = 1.1;
 
 /// The head's centre in each frame: the centroid of the cells of group `eyes`, else group `head`,
 /// else bone `head`, as the frame poses them, without the whole body's `shift` (travel is not a
@@ -183,8 +185,8 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
         let diff = |a: &Frame, b: &Frame| (0..a.px.len()).filter(|&j| a.px[j] != b.px[j]).count();
         let inner = (0..n - 1).map(|i| diff(&frames[i].1, &frames[i + 1].1)).max().unwrap_or(0).max(1);
         r.wrap = diff(&frames[n - 1].1, &frames[0].1) as f64 / inner as f64;
-        if r.wrap > 1.0 {
-            r.faults.push(format!("wrap: the loop's last step changes {:.2} times the biggest step inside it (at most 1)", r.wrap));
+        if r.wrap > WRAP {
+            r.faults.push(format!("wrap: the loop's last step changes {:.2} times the biggest step inside it (at most {})", r.wrap, WRAP));
         }
     }
     Ok(r)

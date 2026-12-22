@@ -13,7 +13,7 @@ palette ash pelt=gen:#5c6070 mane=gen:#7a3a3c
 
 slot size 1
 variant ash palette=ash
-variant pup size=0.8
+variant pup size=0.75
 
 # x to its left, y up, z the way it faces; pixels, 0,0,0 the ground under its belly.
 model foot=34,43 pitch=8 scale=${size}
@@ -96,7 +96,8 @@ frame 160 tween=1
   stance rest
 end
 
-clip walk loop
+# From four sides: walk-down, walk-right, walk-up, walk-left.
+clip walk loop dirs=4
 frame 60 tween=2
   stance walk-a yaw=65
 frame 60 tween=2

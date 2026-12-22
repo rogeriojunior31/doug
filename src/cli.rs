@@ -541,6 +541,9 @@ fn make_into(file: &str, dir: &std::path::Path, job: &Job) -> Result<crate::make
     for c in &made.clips {
         save(&c.file(), &c.gif)?;
     }
+    for (n, f) in &made.ways {
+        save(&crate::make::ways_file(n), &crate::io::frame_png(f, 1))?;
+    }
     save("report.json", format!("{}\n", made.json(&file.replace('\\', "/"), &|n| shown(dir, n))).as_bytes())?;
     Ok(made)
 }
@@ -756,6 +759,11 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 }
             };
             let mut out = vec![Text(made.0), Png(crate::io::frame_png(&made.1.look, 1))];
+            // Every way of a clip only when it was asked for by name: they are big pictures.
+            for (n, f) in made.1.ways.iter().filter(|_| job.clips.is_some()) {
+                out.push(Text(format!("{} from every way:", n)));
+                out.push(Png(crate::io::frame_png(f, 1)));
+            }
             if let Some(f) = &made.1.fix {
                 out.push(Text("The pixels to fix, marked:".to_string()));
                 out.push(Png(crate::io::frame_png(f, 1)));
@@ -944,7 +952,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
 fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool) -> Result<(), String> {
     let s = s.clone();
-    let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    let names: Vec<String> = s.clip_names(only.as_deref());
     if names.is_empty() {
         return Err(format!("{}: no clips to export", file));
     }
@@ -1087,7 +1095,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
         return Err("usage: doug check FILE.char [--clips A,B,...] [--motion]".to_string());
     }
     let s = read_sprite(&file)?;
-    let names: Vec<String> = only.unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect());
+    let names: Vec<String> = s.clip_names(only.as_deref());
     if motion {
         let mut bad = 0;
         for n in &names {
@@ -1213,7 +1221,7 @@ fn cmd_lint(args: &[String]) -> Result<(), String> {
         cx.ground = ground;
         let names: Vec<String> = match &clips {
             None => Vec::new(),
-            Some(only) => only.clone().unwrap_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect()),
+            Some(only) => s.clip_names(only.as_deref()),
         };
         let out = crate::review::look(&s, &cx, &names)?;
         let ramps = lint::ramps(&s);

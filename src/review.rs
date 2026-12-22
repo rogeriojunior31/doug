@@ -222,7 +222,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             }
         }
         if let (None, Some(f)) = (&l.clip, &l.frame) {
-            let cells = cut_off(f, cx);
+            let cells = cut_off(f, cx, s.model.is_some());
             if !cells.is_empty() {
                 all.push(Found { rule: "edge", grade: Grade::Warn, at, value: cells.len() as f64, cells, seen: pic, note: None });
             }
@@ -232,7 +232,7 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
         let first = seen.iter().position(|o| o.clip.as_ref().map_or(false, |c| &c.0 == n && c.1 == Some(0)));
         // The body alone: an effect may run off the canvas.
         for (k, (_, f)) in anim::render_clip_bare(s, n)?.iter().enumerate() {
-            let cells = cut_off(f, cx);
+            let cells = cut_off(f, cx, s.model.is_some());
             if !cells.is_empty() {
                 all.push(Found { rule: "edge", grade: Grade::Warn, at: (Some(n.clone()), vec![k]), value: cells.len() as f64, cells, seen: first.map(|i| i + k), note: None });
             }
@@ -337,10 +337,10 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
 }
 
 /// The figure's pixels on the left, top or right side of the frame, where its outline is cut off
-/// (it may stand on the bottom; the outline itself may touch the side).
-fn cut_off(f: &Frame, cx: &lint::Ctx) -> Vec<(i32, i32)> {
+/// (a drawing may stand on the bottom, a model leaves a row for its outline there; the outline itself may touch the side).
+fn cut_off(f: &Frame, cx: &lint::Ctx, model: bool) -> Vec<(i32, i32)> {
     let body = |c: Rgb| c != cx.ink && cx.tone.get(&c).map_or(true, |t| t.1 > 0);
-    (0..f.px.len()).filter(|&j| f.px[j].is_some_and(body)).map(|j| (j % f.w, j / f.w)).filter(|&(x, y)| x == 0 || y == 0 || x + 1 == f.w).map(|(x, y)| (x as i32, y as i32)).collect()
+    (0..f.px.len()).filter(|&j| f.px[j].is_some_and(body)).map(|j| (j % f.w, j / f.w)).filter(|&(x, y)| x == 0 || y == 0 || x + 1 == f.w || (model && y + 1 == f.h)).map(|(x, y)| (x as i32, y as i32)).collect()
 }
 
 /// The view of the model a picture shows, and where the drawing's corner is on it; None when the

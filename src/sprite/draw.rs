@@ -54,6 +54,26 @@ pub enum Item {
 }
 
 impl Item {
+    /// Moved by whole or part pixels.
+    pub fn nudge(&mut self, dx: f64, dy: f64) {
+        let to = |p: (&mut f64, &mut f64)| {
+            *p.0 += dx;
+            *p.1 += dy;
+        };
+        match self {
+            Item::Dots { pts, .. } => pts.iter_mut().for_each(|p| to((&mut p.0, &mut p.1))),
+            Item::Line { a, b, .. } | Item::Strip { a, b, .. } => {
+                to((&mut a.0, &mut a.1));
+                to((&mut b.0, &mut b.1));
+            }
+            Item::Pillar { x0, y0, x1, y1, .. } => {
+                to((x0, y0));
+                to((x1, y1));
+            }
+            Item::Pic { x, y, .. } | Item::Piece { x, y, .. } | Item::Held { x, y, .. } | Item::Disc { x, y, .. } | Item::Arc { x, y, .. } | Item::Ring { x, y, .. } | Item::Burst { x, y, .. } | Item::Puff { x, y, .. } => to((x, y)),
+        }
+    }
+
     /// This item eased `e` of the way from `from` (the same kind of item, in the key before) to
     /// itself: its points, radius and angles; None when `from` is another kind, another picture,
     /// piece or bone, or has another number of points.

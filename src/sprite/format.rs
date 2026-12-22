@@ -626,9 +626,15 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
                 for k in kv.keys() {
-                    if !["canvas", "at", "room"].contains(k) {
-                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room)", k)));
+                    if !["canvas", "at", "room", "dirs"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs)", k)));
                     }
+                }
+                if let Some(v) = kv.get("dirs") {
+                    if s.model.is_none() {
+                        return Err(err("dirs= turns a model: this file has none above the clip".to_string()));
+                    }
+                    c.dirs = crate::model::ways(v).map_err(err)?;
                 }
                 if let Some(v) = kv.get("room") {
                     let p: Vec<i32> = v.split(',').map(|n| n.parse::<i32>()).collect::<Result<_, _>>().map_err(|_| err("room is N or L,T,R,B".to_string()))?;
@@ -1059,6 +1065,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 None => before_yaw,
             };
             let trail = kv.get("trail").map_or(Ok(Vec::new()), |v| v.split(',').map(|j| m.joint(j)).collect::<Result<_, _>>())?;
+            c.home.get_or_insert(yaw);
             f.stance = Some(crate::model::Posed { from: i, to: i, e: 1.0, yaw, trail });
         }
         "move" => {
@@ -1141,12 +1148,42 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             f.dissolve = Some((num(arg(1)?)?, edge));
         }
         "under" | "back" | "over" | "fx" => {
-            let it = item(s, &words[1..])?;
-            match words[0] {
-                "under" => f.under.push(it),
-                "back" => f.back.push(it),
-                "over" => f.over.push(it),
-                _ => f.fx.push(it),
+            // on=JOINT|ground [rest=X,Y,Z]: placed on the model; its points are pixels from there.
+            let rest: Vec<&str> = words[1..].iter().copied().filter(|w| !w.starts_with("on=") && !w.starts_with("rest=")).collect();
+            let pin = match (kv.get("on"), kv.get("rest")) {
+                (None, None) => None,
+                (None, Some(_)) => return Err("rest= goes with on=JOINT".to_string()),
+                (Some(j), r) => {
+                    let m = s.model.as_ref().ok_or("on= places an item on a model: this file has none above the clip")?;
+                    let joint = if *j == "ground" { None } else { Some(m.joint(j)?) };
+                    let at = match r {
+                        Some(r) => {
+                            let v: Vec<f64> = r.split(',').map(num).collect::<Result<_, _>>()?;
+                            <[f64; 3]>::try_from(v).map_err(|_| "rest is X,Y,Z, a point of the model as at rest".to_string())?
+                        }
+                        None => joint.map_or([0.0; 3], |j| m.joints[j].at),
+                    };
+                    Some((joint, at))
+                }
+            };
+            let mut rest = rest;
+            if pin.is_some() && !rest.iter().any(|w| w.contains(',') && !w.contains('=')) {
+                rest.push("0,0");
+            }
+            let it = item(s, &rest)?;
+            let list = match words[0] {
+                "under" => &mut f.under,
+                "back" => &mut f.back,
+                "over" => &mut f.over,
+                _ => &mut f.fx,
+            };
+            list.push(it);
+            let i = list.len() - 1;
+            if let Some((joint, at)) = pin {
+                if f.stance.is_none() {
+                    return Err("on= goes below the frame's `stance`".to_string());
+                }
+                f.pins.push(crate::model::Pin { list: words[0].to_string(), i, joint, at });
             }
         }
         w => return Err(format!("unknown clip line '{}' (frame, follow, view, move, cut, set, turn, pose, reach, shift, afterimage, recolor, lamp, dissolve, under, back, over, fx)", w)),

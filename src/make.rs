@@ -21,6 +21,11 @@ impl Clip {
     }
 }
 
+/// The file name of a turned clip's board.
+pub fn ways_file(clip: &str) -> String {
+    format!("{}-ways.png", clip.replace(['/', '\\', ':'], "_"))
+}
+
 pub struct Made {
     name: String,
     size: (usize, usize),
@@ -31,6 +36,8 @@ pub struct Made {
     pub look: Frame,
     /// The pixels found, marked; None when no check found pixels.
     pub fix: Option<Frame>,
+    /// Each clip made with `dirs=`: its name and every way's pictures, a strip a way.
+    pub ways: Vec<(String, Frame)>,
     pub clips: Vec<Clip>,
     pub todo: Vec<Todo>,
     pub worst: Grade,
@@ -42,7 +49,7 @@ const SIDE: usize = 1560;
 /// Draws and checks a sprite: the clips named, or all. `gifs`: also each clip's GIF, enlarged
 /// `scale` times (by its size when None).
 pub fn make(s: &Sprite, only: Option<&[String]>, gifs: bool, scale: Option<usize>) -> Result<Made, String> {
-    let names: Vec<String> = only.map_or_else(|| s.clips.iter().map(|c| c.name.clone()).collect(), |o| o.to_vec());
+    let names: Vec<String> = s.clip_names(only);
     let cx = Ctx::of(s);
     let seen = review::look(s, &cx, &names)?;
     let todo = review::todos(s, &cx, &seen, &names)?;
@@ -53,7 +60,12 @@ pub fn make(s: &Sprite, only: Option<&[String]>, gifs: bool, scale: Option<usize
         }
     }
     let mut clips = Vec::new();
+    // A clip seen from several ways is one strip here, a picture a way, and a board of its own.
+    let way = |n: &str| s.clips.iter().find(|c| c.name == n).and_then(|c| c.way.clone());
+    let many = |base: &str| names.iter().filter(|n| way(n).is_some_and(|w| w.0 == base)).count() > 1;
+    let mut turned: Vec<(String, Vec<Strip>)> = Vec::new();
     for n in &names {
+        let way = way(n).filter(|w| many(&w.0));
         let mut cells: Vec<Cell> = Vec::new();
         for l in &seen {
             // A picture held over several frames is shown once, as `1-2`.
@@ -67,7 +79,7 @@ pub fn make(s: &Sprite, only: Option<&[String]>, gifs: bool, scale: Option<usize
             }
         }
         // A long clip shows an even choice of its pictures.
-        let (all, most) = (cells.len(), 24);
+        let (all, most) = (cells.len(), if way.is_some() { 8 } else { 24 });
         if all > most {
             let keep: Vec<usize> = (0..most).map(|i| i * (all - 1) / (most - 1)).collect();
             let mut k = 0;
@@ -76,13 +88,27 @@ pub fn make(s: &Sprite, only: Option<&[String]>, gifs: bool, scale: Option<usize
                 keep.contains(&(k - 1))
             });
         }
-        strips.push(Strip { title: n.clone(), cells, still: true });
+        if let Some((base, way)) = way {
+            if turned.last().map_or(true, |t| t.0 != base) {
+                turned.push((base.clone(), Vec::new()));
+                strips.push(Strip { title: base.clone(), cells: Vec::new(), still: false });
+            }
+            if let (Some(c), Some(strip)) = (cells.get(cells.len() / 2), strips.last_mut()) {
+                strip.cells.push(Cell { label: way.clone(), frame: c.frame, marks: Vec::new() });
+            }
+            if let Some(t) = turned.last_mut() {
+                t.1.push(Strip { title: way, cells, still: true });
+            }
+        } else {
+            strips.push(Strip { title: n.clone(), cells, still: true });
+        }
         let frames = anim::render_clip(s, n)?;
         let (w, h) = frames.first().map_or((1, 1), |f| (f.1.w, f.1.h));
         let gif = if gifs { crate::io::gif(&frames, scale.unwrap_or((320 / w.max(h).max(1)).clamp(1, 10))) } else { Vec::new() };
         clips.push(Clip { name: n.clone(), frames: frames.len(), ms: frames.iter().map(|f| f.0).sum(), gif });
     }
     let look = board(&strips, SIDE, SIDE, 8);
+    let ways = turned.iter().map(|(n, t)| (n.clone(), board(t, SIDE, SIDE, 8))).collect();
     // The pixels found, one picture a rule.
     let marked: Vec<Cell> = todo
         .iter()
@@ -96,7 +122,7 @@ pub fn make(s: &Sprite, only: Option<&[String]>, gifs: bool, scale: Option<usize
         .collect();
     let fix = (!marked.is_empty()).then(|| board(&[Strip { title: "TO FIX".to_string(), cells: marked, still: false }], SIDE, SIDE, 12));
     let worst = todo.iter().map(|t| t.grade).max().unwrap_or(Grade::Ok);
-    Ok(Made { name: s.name.clone(), size: (s.w, s.h), model: s.model.is_some(), main: s.render(None, false)?, look, fix, clips, todo, worst })
+    Ok(Made { name: s.name.clone(), size: (s.w, s.h), model: s.model.is_some(), main: s.render(None, false)?, look, fix, ways, clips, todo, worst })
 }
 
 /// Several made sprites' main drawings side by side: a cast. Those of one size share a box, so
@@ -117,6 +143,11 @@ impl Made {
         if !self.clips.is_empty() {
             let each: Vec<String> = self.clips.iter().map(|c| format!("{} ({} frames, {:.0} ms)", c.name, c.frames, c.ms)).collect();
             out.push_str(&format!("  {}: {}\n", if at.is_some() { "a GIF each" } else { "clips" }, each.join(", ")));
+        }
+        for (n, _) in &self.ways {
+            if let Some(at) = at {
+                out.push_str(&format!("  {} from every way  {}\n", n, at(&ways_file(n))));
+            }
         }
         if let (Some(at), Some(_)) = (at, &self.fix) {
             out.push_str(&format!("  marked   {}\n", at("fix.png")));

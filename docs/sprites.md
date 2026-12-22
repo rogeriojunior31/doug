@@ -173,7 +173,7 @@ files the agent names, with the rights of whoever starts it.
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C] [smooth]` | Part of the drawing a frame can place again, turned (a held weapon); `smooth` turns it with clean edges, see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
-| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [loop] [floor]` ... `end` | An animation, see below |
+| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [loop] [floor]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
@@ -246,7 +246,33 @@ end
 ```
 
 A ramp's cells are a group of the ramp's name (`group` lines may replace it), and lint counts each
-ramp as one material. A clip shown from four sides is written once a side, with its `yaw=`.
+ramp as one material. 
+
+### Clips from every side
+
+`clip NAME ... dirs=D` on a clip of stances writes it once and makes a clip a way, `NAME-WAY`: D is `4`
+(down, right, up, left), `8` (the diagonals too), `diagonal` (those four alone, for isometric games)
+or names (`dirs=right,left`). `down` faces the viewer; the names say where the figure goes on the
+screen. Each way is drawn, not mirrored: the light stays where it is and a weapon stays in its hand.
+The first stance's `yaw` is the way itself, and a later `yaw=` turns from it.
+
+An effect must turn with the figure, so in such a clip every item is placed on the model:
+`on=JOINT` puts its points at that joint (`0,0`, or left out, is the joint; other points are pixels
+from it), `rest=X,Y,Z` at a point the joint carries, given as at rest like a solid's, and `on=ground`
+at a point that turns with the figure and does not move with its pose. An `fx`
+whose point the figure hides is drawn beneath it. `on=` works in any clip of stances.
+
+```text
+clip walk loop dirs=8
+frame 60 tween=2
+  stance step-a
+  fx puff #8a8490 r=1 on=ground rest=4,1,-8
+...
+```
+
+`doug make` shows each way once in `look.png` and all their frames in `NAME-ways.png`; `--clips NAME`
+means every way, `--clips NAME-up` one. An export has a row and a tag a way. For a game seen from
+above, `pitch=30` to `40` on the `model` line, and `foot=` higher, as near feet are drawn lower.
 
 ## Clips
 
@@ -552,7 +578,7 @@ afterimages, smears and effects left out) and lists what an animator would call 
 | prop | a piece of 4 pixels or more appears more than 5 px from everything of the frame before |
 | still | a looping idle holds one picture more than 350 ms |
 | cadence | holds alternate n and n+1 sixtieths of a second (n up to 5) over four steps |
-| wrap | a loop's last step changes more pixels than its biggest step inside |
+| wrap | a loop's last step changes over 1.1 times the pixels of its biggest step inside |
 
 The numbers come from the references (see `docs/references.md` and the roadmap). It is a report,
 not yet a gate in `regress.sh`: the fast frames of a strike may snap on purpose (the castellan's

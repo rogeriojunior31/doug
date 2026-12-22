@@ -52,6 +52,9 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 | Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |
 | Effect | joints of their own that `move` and `size`; the biggest change first, then slower (`burst`) |
 
+`dirs=4` or `8` on the `clip` line draws it from every side. Get the side view right first, then look
+at `CLIP-ways.png`: a fault from one way alone is usually a solid to nudge, not a stance to change.
+
 Look at a new stance alone, with a `show` line, before putting it in a clip.
 
 ## What goes wrong

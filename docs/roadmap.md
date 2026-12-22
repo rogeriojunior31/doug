@@ -343,7 +343,8 @@ Today the body barely moves in an attack and turned limbs carry their light with
 - [x] `boil` passes on every rendered clip; per-frame pixel overrides are the frame's `set` and
   `over` lines. `pop` passes, except clips that lunge on purpose (`lint allow motion`: the
   alchemist's combo, the golem's slam).
-- [ ] 4 or 8 directions in one sheet: views are free (`show`), but a clip is written once a side.
+- [x] 4 or 8 directions in one sheet: `dirs=` on a clip draws it from every side, its effects placed on
+  the model (`on=`).
 - Acceptance: a **Dead Cells tier** 50-px hooded alchemist with twin daggers, a fast three-hit
   combo of key poses eased next to the keys, normal map per frame.
 

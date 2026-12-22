@@ -14,6 +14,10 @@
     pillar X0,Y0 X1,Y1 COLOUR [edge=COLOUR]                       a column of light
     pic NAME X,Y        piece NAME X,Y [angle=A]        held BONE X,Y [angle=A]
 
+On a model, `on=JOINT` puts an item at that joint and turns with it: `fx burst #ffd27a r=5 on=hand.R`;
+`rest=X,Y,Z` at a point the joint carries, given as at rest (a blade's tip); `on=ground rest=X,0,Z` on
+the floor. A point `X,Y` is then pixels from there.
+
 COLOUR is `#rrggbb` or `RAMP:STEP`. Dust goes on the ground beside the body, not over it.
 
 A big effect (fire, smoke, magic) reads better as a model: balls on joints of their own that stances

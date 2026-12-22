@@ -144,6 +144,17 @@ pub struct Frame {
 }
 
 impl Sprite {
+    /// The clips asked for (all when None); a clip's name with `dirs=` stands for its every way.
+    pub fn clip_names(&self, only: Option<&[String]>) -> Vec<String> {
+        let Some(only) = only else { return self.clips.iter().map(|c| c.name.clone()).collect() };
+        only.iter()
+            .flat_map(|n| {
+                let ways: Vec<String> = self.clips.iter().filter(|c| c.way.as_ref().is_some_and(|w| &w.0 == n)).map(|c| c.name.clone()).collect();
+                if ways.is_empty() { vec![n.clone()] } else { ways }
+            })
+            .collect()
+    }
+
     /// The region grid of the main drawing (`view` None) or of a named view.
     pub fn grid(&self, view: Option<&str>) -> Result<grid::Grid, String> {
         match view {

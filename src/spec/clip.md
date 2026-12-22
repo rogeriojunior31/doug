@@ -1,6 +1,9 @@
 # clip: animations
 
-    clip NAME [loop] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [floor] ... end
+    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [floor] ... end
+        dirs: a model's clip from every side, a clip a way: NAME-down (facing the viewer),
+        NAME-right, NAME-up, NAME-left, and with 8 NAME-down-right and so on. Write it once;
+        its first yaw is the way itself. Place its items with `on=JOINT` or `on=ground`
         canvas: the frame's size (the sprite's if left out); at: the sprite's corner on it;
         room: space round rows for a part that moves out of the drawing
     frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [from=previous]
@@ -16,7 +19,8 @@ again.
   equal, are one hold).
 - Strike: wind-up held 90 to 160 ms, 1 or 2 fast frames of 35 ms with `trail`, contact with
   `hitstop=50` to `110`, a follow-through held 80 ms, a recovery with `tween=4` or more.
-- Four sides: write the clip once a side, with its `yaw=`.
+- Every side: `dirs=4`. `make` writes `NAME-ways.png`, all its frames from each way. For a game seen
+  from above, `model pitch=30` to `40` and a higher `foot=`.
 
 ```text
 clip slash

@@ -20,6 +20,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug mcp`: a Model Context Protocol server with `doug_spec`, `doug_new`, `doug_make` (which
   returns the pictures) and `doug_export`.
 
+### Added (every side)
+
+- `clip NAME ... dirs=4|8|diagonal|WAY,...`: a model's clip from every side, a clip a way
+  (`walk-down`, `walk-right`, ...), each drawn, not mirrored. `doug make` writes `NAME-ways.png`.
+- `on=JOINT|ground [rest=X,Y,Z]` on `fx`, `over`, `back` and `under`: an item placed on the model.
+- `edge` also finds a model cut off at the bottom of the canvas.
+
+### Changed (checks)
+
+- `check --motion`: a loop's last step may be 1.1 times its biggest inner step (it was 1).
+
 ### Added (creatures, scenery, effects, installers)
 
 - `size JOINT K|X,Y,Z` in a stance: a joint and what it holds bigger, smaller, squashed or gone.

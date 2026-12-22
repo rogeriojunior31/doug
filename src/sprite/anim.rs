@@ -271,6 +271,8 @@ pub struct ClipFrame {
     /// The angle sheet entry each sheet bone takes this frame (bone, entry), settled by `snap`
     /// with hysteresis; a bone not listed takes the entry nearest its angle.
     pub snap: Vec<(usize, usize)>,
+    /// The items placed on the model (`on=JOINT`): `model::build` moves each to its joint.
+    pub pins: Vec<crate::model::Pin>,
     /// The model's stance (`stance NAME`): `model::build` draws it and sets `view`.
     pub stance: Option<crate::model::Posed>,
     /// The drawing without its blades' smears, for the checks that measure the body.
@@ -301,6 +303,13 @@ pub struct Clip {
     pub room: (i32, i32, i32, i32),
     /// Parts that follow others' motion, applied by `finish`.
     pub follows: Vec<Follow>,
+    /// The ways a model's clip is seen (`dirs=`): a name and a yaw each. `model::build` makes a clip
+    /// a way, NAME-WAY.
+    pub dirs: Vec<(String, f64)>,
+    /// Made from a clip with `dirs`: that clip's name and its way.
+    pub way: Option<(String, String)>,
+    /// The yaw of its first stance as written: with `dirs`, the others are turns from it.
+    pub home: Option<f64>,
     pub frames: Vec<ClipFrame>,
 }
 

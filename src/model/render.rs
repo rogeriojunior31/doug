@@ -36,6 +36,21 @@ impl Camera {
     }
 }
 
+/// The pixel a point of the model (carried by a joint, given as at rest; or still) is drawn at, and
+/// whether a part of the figure other than that joint's stands before it.
+pub fn spot(m: &Model, pose: &Pose, yaw: f64, joint: Option<usize>, at: V3) -> (f64, f64, bool) {
+    let pl = pose.places(&m.joints);
+    let p = joint.map_or(at, |j| pl[j].put(at));
+    let cam = Camera::new(m, yaw);
+    let (x, y, _) = cam.see(p);
+    let reach: f64 = m.solids.iter().map(|s| len(sub(pl[s.joint].put(s.shape.bound().0), p)) + 2.0 * s.shape.bound().1).fold(0.0, f64::max);
+    let behind = (2..=reach as usize).any(|t| {
+        let q = add(p, mul(cam.eye, t as f64));
+        m.solids.iter().any(|s| Some(s.joint) != joint && pl[s.joint].size.iter().all(|k| *k > 0.02) && s.dist(pl[s.joint].back(q)) < 0.0)
+    });
+    (x.floor(), y.floor(), behind)
+}
+
 /// The tone of `n` steps for light `v` (the surface's facing, with folds and shade put in): with
 /// five steps, a wide middle, a narrow lit top and a dark kept for what turns away.
 fn tone(v: f64, n: usize) -> usize {

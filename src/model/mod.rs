@@ -9,6 +9,7 @@ pub mod render;
 pub mod solid;
 pub mod vec;
 
+use crate::sprite::anim::Clip;
 use crate::sprite::{Region, Rgb, Sprite};
 use pose::{Joint, Pose, Stance};
 use solid::Solid;
@@ -62,6 +63,75 @@ pub struct Posed {
     pub trail: Vec<usize>,
 }
 
+/// An item placed on the model: which list of the frame and which item, the joint that carries it
+/// (None: the ground, which turns with the model but does not move) and the point, as at rest.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pin {
+    pub list: String,
+    pub i: usize,
+    pub joint: Option<usize>,
+    pub at: V3,
+}
+
+/// The ways a clip can be seen, an eighth of a turn apart, from facing the viewer.
+pub const WAYS: [&str; 8] = ["down", "down-right", "right", "up-right", "up", "up-left", "left", "down-left"];
+
+/// `dirs=`: 4, 8, `diagonal`, or names.
+pub fn ways(v: &str) -> Result<Vec<(String, f64)>, String> {
+    let pick = |from: usize, step: usize| WAYS.iter().enumerate().skip(from).step_by(step).map(|(i, w)| (w.to_string(), i as f64 * 45.0)).collect();
+    Ok(match v {
+        "4" => pick(0, 2),
+        "8" => pick(0, 1),
+        "diagonal" => pick(1, 2),
+        _ => {
+            let mut out: Vec<(String, f64)> = Vec::new();
+            for n in v.split(',') {
+                let i = WAYS.iter().position(|w| *w == n).ok_or_else(|| format!("dirs: '{}' is not 4, 8, diagonal or names of {}", n, WAYS.join(", ")))?;
+                if out.iter().any(|o| o.0 == n) {
+                    return Err(format!("dirs: '{}' is there twice", n));
+                }
+                out.push((n.to_string(), i as f64 * 45.0));
+            }
+            out
+        }
+    })
+}
+
+/// Each clip with `dirs=` as a clip a way, NAME-WAY, its frames turned; what the file allows the
+/// clip, it allows each.
+fn turn_clips(s: &mut Sprite) -> Result<(), String> {
+    for c in std::mem::take(&mut s.clips) {
+        if c.dirs.is_empty() {
+            s.clips.push(c);
+            continue;
+        }
+        for (i, f) in c.frames.iter().enumerate() {
+            if f.stance.is_none() {
+                return Err(format!("clip {}: with dirs= every frame needs a stance", c.name));
+            }
+            let items = [("under", f.under.len()), ("back", f.back.len()), ("over", f.over.len()), ("fx", f.fx.len())];
+            if let Some((l, _)) = items.iter().find(|(l, n)| f.pins.iter().filter(|p| p.list == *l).count() < *n) {
+                return Err(format!("clip {} (frame {} as drawn): with dirs=, place each `{}` item on the model: on=JOINT or on=ground", c.name, i, l));
+            }
+        }
+        for (way, yaw) in &c.dirs {
+            let mut d = Clip { name: format!("{}-{}", c.name, way), dirs: Vec::new(), way: Some((c.name.clone(), way.clone())), ..c.clone() };
+            for p in d.frames.iter_mut().filter_map(|f| f.stance.as_mut()) {
+                p.yaw = (p.yaw - c.home.unwrap_or(0.0) + yaw).rem_euclid(360.0);
+            }
+            let same: Vec<_> = s.lint_allow.iter().filter(|a| a.0 != "hue" && a.1 == c.name).map(|a| (a.0.clone(), d.name.clone(), a.2.clone())).collect();
+            s.lint_allow.extend(same);
+            s.clips.push(d);
+        }
+    }
+    let mut names: Vec<&String> = s.clips.iter().map(|c| &c.name).collect();
+    names.sort();
+    match names.windows(2).find(|w| w[0] == w[1]) {
+        Some(w) if s.model.is_some() => Err(format!("clip {}: there twice (dirs= makes clips of these names)", w[0])),
+        _ => Ok(()),
+    }
+}
+
 impl Posed {
     /// Part way from `a` to this one (both keys).
     pub fn after(&self, a: &Posed, e: f64) -> Posed {
@@ -84,6 +154,9 @@ const LETTERS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /// Draws the model's shows and the clips' stances into the sprite's drawings.
 pub fn build(s: &mut Sprite) -> Result<(), String> {
+    if s.clips.iter().any(|c| !c.dirs.is_empty()) {
+        turn_clips(s)?;
+    }
     let Some(m) = s.model.take() else { return Ok(()) };
     if s.w == 0 || s.h == 0 {
         return Err("model: the `sprite NAME WxH` line goes above it".to_string());
@@ -120,6 +193,28 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         for (i, f) in c.frames.iter_mut().enumerate() {
             let Some(p) = &stances[i] else { continue };
             let pose = at(p);
+            let mut behind: Vec<usize> = Vec::new();
+            for pin in &f.pins {
+                let (x, y, hid) = render::spot(&m, &pose, p.yaw, pin.joint, pin.at);
+                // `under` and `fx` are fixed on the canvas; the others move with the body already.
+                let (list, by) = match pin.list.as_str() {
+                    "under" => (&mut f.under, f.shift),
+                    "back" => (&mut f.back, (0, 0)),
+                    "over" => (&mut f.over, (0, 0)),
+                    _ => (&mut f.fx, f.shift),
+                };
+                if let Some(it) = list.get_mut(pin.i) {
+                    it.nudge(x + by.0 as f64, y + by.1 as f64);
+                    if hid && pin.list == "fx" {
+                        behind.push(pin.i);
+                    }
+                }
+            }
+            // A spark on a hand behind the body shines from behind it.
+            behind.sort();
+            for i in behind.into_iter().rev() {
+                f.under.push(f.fx.remove(i));
+            }
             // The frame before (in a loop, the last one's), for the smear.
             let before = if i > 0 { Some(i - 1) } else if c.looped { Some(stances.len() - 1) } else { None };
             let before = before.and_then(|b| stances[b].as_ref()).filter(|_| !p.trail.is_empty()).map(&at);
@@ -217,6 +312,31 @@ mod tests {
         let n = seen.len();
         seen.dedup();
         assert!(n >= 3 && seen.len() == n, "every frame is its own picture");
+    }
+
+    #[test]
+    fn a_clip_with_dirs_is_a_clip_a_way_with_its_items_on_the_model() {
+        let clip = "lint allow motion c because it lunges\nclip c loop dirs=4\nframe 100\nstance rest yaw=30\nfx puff #ffffff r=1 on=arm.L rest=7,8,0\nframe 100\nstance rest yaw=40\nend\n";
+        let s = read(&format!("{}show main\nend\n{}", HEAD, clip)).expect("parses");
+        assert_eq!(s.clip_names(None), ["c-down", "c-right", "c-up", "c-left"]);
+        assert_eq!(s.clip_names(Some(&["c".to_string()])).len(), 4);
+        assert_eq!(s.lint_allow.len(), 5);
+        // The first frame's yaw is the way itself; the second turns 10 more.
+        let yaw = |c: usize, f: usize| s.clips[c].frames[f].stance.as_ref().unwrap().yaw;
+        assert_eq!((yaw(0, 0), yaw(0, 1), yaw(3, 1)), (0.0, 10.0, 280.0));
+        // Its left arm: right of the middle from the front, left of it from behind.
+        let x = |c: usize| match s.clips[c].frames[0].fx[0] {
+            crate::sprite::draw::Item::Puff { x, .. } => x,
+            _ => panic!("a puff"),
+        };
+        assert_eq!((x(0), x(2)), (19.0, 5.0));
+        // From the right, the left arm is behind the body: its puff goes beneath.
+        let under: Vec<usize> = s.clips.iter().map(|c| c.frames[0].under.len()).collect();
+        assert_eq!(under, [0, 1, 0, 0]);
+        let err = |c: &str| read(&format!("{}show main\nend\n{}", HEAD, c)).err().expect("an error");
+        assert!(err("clip c dirs=4\nframe 100\nstance rest\nfx puff 3,3 #ffffff r=1\nend\n").contains("on=JOINT"));
+        assert!(err("clip c dirs=4\nframe 100\nend\n").contains("needs a stance"));
+        assert!(err("clip c dirs=north\nframe 100\nstance rest\nend\n").contains("not 4, 8"));
     }
 
     #[test]

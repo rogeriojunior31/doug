@@ -73,6 +73,9 @@ contact, passing, each `tween=2`, the first one too so the loop closes. A strike
 one or two fast frames, a contact with `hitstop=`, a recovery. `size` squashes and stretches. The
 timing of each kind: [model.md](reference/model.md), "Clips of a model".
 
+For a game that shows every side, `dirs=4` or `dirs=8` on the `clip` line makes a clip a way from the
+one you wrote (`doug spec clip`); look at `out/NAME/CLIP-ways.png`.
+
 **Done when** you have looked at every frame of every clip, and the loop's last frame leads into
 its first.
 
