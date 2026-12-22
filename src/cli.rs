@@ -1,5 +1,7 @@
 // The command line: the only module that reads or writes files.
 
+mod live;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "doug: pixel-art characters and animations from text files
@@ -22,12 +24,16 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
+  doug live [DIR|FILE] [--port N] [--no-open]
+      a page in your browser that shows the characters as they change, from the first sketch to the
+      clips: play, step, compare versions, and leave a note on a pixel for your agent
+  doug notes FILE.char [--done N ANSWER]   the notes left on the page
   doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]
       characters and scenery on one picture, each playing its clips (doug spec scene)
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | setup | mcp | spec | new | export | import | diff | check | lint | watch | scene (each alone prints its usage)
+Commands: doug sprite | make | setup | mcp | spec | new | export | import | diff | check | lint | watch | live | notes | scene (each alone prints its usage)
 ";
 
 /// How a file is read: its slots' values, the colourway and the file's own variant.
@@ -93,6 +99,8 @@ pub fn run() {
         Some("lint") => cmd_lint(&args[2..]),
         Some("watch") => cmd_watch(&args[2..]),
         Some("scene") => cmd_scene(&args[2..]),
+        Some("live") => live::cmd_live(&args[2..]),
+        Some("notes") => live::cmd_notes(&args[2..]),
         Some("setup") => cmd_setup(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
@@ -628,7 +636,7 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
     if job.pick.variant.as_deref() != Some("all") && each.is_empty() {
         let made = make_into(&file, &dir, &job)?;
         let at = |n: &str| shown(&dir, n);
-        print!("{}", if json { format!("{}\n", made.json(&file.replace('\\', "/"), &at)) } else { made.text(Some(&at)) });
+        print!("{}", if json { format!("{}\n", made.json(&file.replace('\\', "/"), &at)) } else { made.text(Some(&at)) + &live::waiting(&file) });
         return if made.worst == Grade::Fail { Err(String::new()) } else { Ok(()) };
     }
     let jobs = cast_jobs(&file, &job, &each)?;
@@ -759,6 +767,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             }
             room(&file)?;
             cmd_new(&[starter, "-o".to_string(), file.clone()])?;
+            live::keep(&file);
             let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
             Ok(vec![Text(format!("{} written. Next: doug_make with this file, to see it. Its text:\n\n{}", whole(&file), text))])
         }
@@ -785,6 +794,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                             parse_pick(&new, &load, &Pick { variant: None, ..job.pick.clone() }).map_err(|e| format!("not written, {} is as it was: {}", f, explain(&new, &load, &Pick::default(), e)))?;
                         }
                         room(&f)?;
+                        live::keep(&f);
                         std::fs::write(&f, new).map_err(|e| format!("{}: {}", f, e))?;
                     }
                     let f = whole(&f);
@@ -794,7 +804,8 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                         return Ok(vec![Text(cast_text(&dir, &all)), Png(crate::io::frame_png(&crate::make::cast(&all), 1))]);
                     }
                     let m = make_into(&f, &dir, &job)?;
-                    (m.text(Some(&|n| shown(&dir, n))), m)
+                    live::keep(&f);
+                    (m.text(Some(&|n| shown(&dir, n))) + &live::waiting(&f), m)
                 }
             };
             let mut out = vec![Text(made.0), Png(crate::io::frame_png(&made.1.look, 1))];
@@ -828,6 +839,15 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             std::fs::write(&gif, crate::io::gif(&frames, 3)).map_err(|e| format!("{}: {}", gif.display(), e))?;
             let long: f64 = frames.iter().map(|f| f.0).sum();
             Ok(vec![Text(format!("{} {}x{}, {:.0} ms. The GIF, for the user to open: {}\nTwelve moments, left to right, top to bottom, {:.0} ms apart:", s.name, s.w, s.h, long, shown(&dir, "scene.gif"), long / 12.0)), Png(look)])
+        }
+        "doug_live" => live::open_page(args.get("open").and_then(|v| v.as_bool()) != Some(false)).map(|t| vec![Text(t)]),
+        "doug_notes" => {
+            let f = need("file")?;
+            let f = if f.ends_with(".scene") { f } else { char_file(f)? };
+            let done = args.get("done").and_then(|v| v.as_arr()).unwrap_or(&[]);
+            let done = done.iter().map(|d| d.get("id").and_then(|v| v.as_i64()).and_then(|v| usize::try_from(v).ok()).zip(d.get("answer").and_then(|v| v.as_str()).map(|a| a.to_string()))).collect::<Option<Vec<_>>>().ok_or("each of 'done' has an 'id' and an 'answer'")?;
+            let (t, pic) = live::notes(&whole(&f), &done)?;
+            Ok(std::iter::once(Text(t)).chain(pic.map(|p| Png(crate::io::frame_png(&p, 1)))).collect())
         }
         "doug_read" => match word("file") {
             Some(f) if [".char", ".scene", ".style", ".parts"].iter().any(|e| f.ends_with(e)) => std::fs::read_to_string(&f).map(|t| vec![Text(t)]).map_err(|e| format!("{}: {}", f, e)),
@@ -1547,8 +1567,10 @@ fn watch_paths(root: &std::path::Path) -> Vec<std::path::PathBuf> {
             let line = raw.split('#').next().unwrap_or("").trim();
             let mut w = line.split_whitespace();
             let Some(k) = w.next() else { continue };
-            if matches!(k, "style" | "parts" | "extends" | "include") {
-                if let Some(rel) = w.next() {
+            // A scene names its characters: `use NAME FILE`.
+            let used = k == "use" && path.extension().is_some_and(|e| e == "scene");
+            if used || matches!(k, "style" | "parts" | "extends" | "include") {
+                if let Some(rel) = w.nth(used as usize) {
                     if !rel.contains("${") {
                         let next = norm_path(&dir.join(rel));
                         if seen.insert(next.clone()) {
@@ -1681,9 +1703,13 @@ fn watch_render_once(opts: &WatchOpts) -> Result<(String, Vec<std::path::PathBuf
 /// lint summary, and keeps running on parse errors.
 /// A scene file and its frames, each with its time.
 fn scene_frames(file: &str) -> Result<(crate::scene::Scene, Vec<(f64, crate::sprite::Frame)>), String> {
-    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
+    scene_text_frames(file, &std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?)
+}
+
+/// The same for a text read as if it were the file's.
+fn scene_text_frames(file: &str, text: &str) -> Result<(crate::scene::Scene, Vec<(f64, crate::sprite::Frame)>), String> {
     let named = |e: String| format!("{}: {}", file, e);
-    let s = crate::scene::parse(&text).map_err(named)?;
+    let s = crate::scene::parse(text).map_err(named)?;
     // The characters' files are named from the scene's folder.
     let dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let load = |u: &crate::scene::Use| read_explained(&dir.join(&u.file).to_string_lossy(), &Pick { sets: u.sets.clone(), palette: u.palette.clone(), variant: u.variant.clone() });

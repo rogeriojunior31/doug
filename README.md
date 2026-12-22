@@ -61,11 +61,23 @@ The agent draws, looks at the picture, fixes what is wrong and tells you where t
 for changes as you would to an artist. The [getting started guide](docs/getting-started.md) has each
 app step by step, where the files are, and what to do when something fails.
 
+### Watch it being drawn, and point at what is wrong
+
+Say "open the live page", or run `doug live` in the folder. It follows the agent from the first sketch
+to the last clip: play and step through frames, put any earlier version beside the present one, and
+click a pixel to leave a note. The agent gets the clip, the frame, the pixel and the material there,
+and its answer shows on the page. It runs on your computer only.
+
+<p align="center">
+  <img src="docs/media/live.png" width="860" alt="The live page: a friar's attack stopped on frame 10 with a note on his belt, the frames below with their times, and three versions of the file">
+</p>
+
 ### Or in a terminal
 
 ```sh
 doug new hound -o fox.char            # a whole animal to change; also golem, duelist, alchemist, shrine, burst
 doug make fox.char                    # out/fox/look.png: every view and frame; a GIF a clip; what to fix
+doug live                             # a page that shows every change, with notes and versions
 doug spec start                       # the language, on short cards
 doug export fox.char --format aseprite -o fox.json   # a sheet for a game engine
 ```

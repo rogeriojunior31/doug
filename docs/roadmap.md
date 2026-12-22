@@ -378,6 +378,12 @@ Today the body barely moves in an attack and turned limbs carry their light with
   server that is enough by itself (edits, scenes, reading, ready requests).
 - [x] The installers and the release workflow: each archive is installed and draws a golem on Windows,
   Linux and macOS (Apple chip) before the draft release is made.
+- [x] The live page (`doug live`, `doug_live`): follows the agent from the first sketch, plays and steps
+  clips, compares versions and goes back to one, and takes notes on a pixel that reach the agent with
+  the frame, the solid and the material.
+- [ ] The live page shows a file as it is written: no choice of slots, `palette` or `variant` yet. Its
+  words are English only. A scene's checks are not listed.
+- [ ] A note waits until the agent draws or reads it: an MCP server cannot wake an idle agent.
 - [ ] The Intel macOS program is built but never run, and no program is signed.
 
 ## Open points (not yet assigned)

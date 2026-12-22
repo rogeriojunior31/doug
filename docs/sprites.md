@@ -50,6 +50,8 @@ doug sprite examples/vults/knight_motion.char --angles sword --compare -o sword.
 doug check examples/vults/knight_motion.char                        # held items show in every frame
 doug check examples/artist/castellan.char --motion                  # pops, head jumps, stillness, cadence
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
+doug live [DIR|FILE] [--port N] [--no-open]                         # a page in the browser that follows every change
+doug notes imp.char [--done N "ANSWER"] [-o MARKED.png]              # the notes left on that page
 doug watch imp.char [--clip idle] [-o OUT] [--scale 6]              # re-render on save, one-line lint summary
 doug scene examples/scene/cloister.scene -o duel.gif               # characters and scenery on one picture (see Scenes)
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
@@ -136,6 +138,31 @@ doug make rocky.char --variant all      # out/rocky/cast.png: every version side
 64, with no `variant` lines. In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
 only for some values.
 
+### The live page
+
+`doug live [DIR|FILE]` opens a page in your browser that shows the characters and scenes of a folder
+(and the folders in it) as they change, from the first sketch to the finished clips. It goes to
+whatever file changed last, and to the clip that is new in it, while "Follow my agent" is on.
+
+- **Play**: each clip at its own times, at 1x, 0.5x or 0.25x, frame by frame (Space, Left, Right), with
+  the frame before behind it (onion skin), on several grounds, enlarged by whole steps. Frames count
+  from 0, as in the file and in every report.
+- **Notes**: click the pixel that is wrong and write why. The note keeps the clip, the frame and the
+  pixel; `doug make` and `doug notes` tell the agent these, with the pixel's place on the drawing, its
+  solid and its material, and `-o` marks it on a picture. `--done N "ANSWER"` answers note N, and the
+  answer shows on the page. An agent that is not working is not woken: the page gives you the line to
+  tell it.
+- **Versions**: every text of the file that reads is kept, up to 300, named by what it changed. Pick one
+  to see it beside the present one, both playing, or to go back to it; what was there is kept too. A
+  version is the file's own text: a style or library it reads is taken as it is now.
+- **Checks**: what `doug make` would list, each with its frame.
+
+A file that does not read keeps its last picture, with the message over it. Versions and notes are
+files in `out/NAME/` beside the character: `versions/` and `notes.json` (`scene-notes.json` for a
+scene). The page is served to this computer only (127.0.0.1, port 4177 or the next free one; `--port`
+sets it), refuses requests that other sites send, loads nothing from the network, and stops with the
+command. `--no-open` only prints the address.
+
 ### For agents: the MCP server
 
 `doug mcp [--dir DIR]` serves the same work over the Model Context Protocol on stdin and stdout, so an
@@ -151,6 +178,8 @@ made when it is not there, for an app with no project folder.
 | `doug_new` | A starter written to a file, and its text |
 | `doug_make` | The picture, the list and the marked pixels. `edits` (each `old` text, there exactly once, becomes `new`) or `text` changes the file first; edits that would break it write nothing. `text` with no `file` is a preview |
 | `doug_scene` | A scene's twelve moments, or the one `at` a time, and its GIF; `edits` and `text` as above |
+| `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
+| `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
 | `doug_export` | An Aseprite-style sheet |
 

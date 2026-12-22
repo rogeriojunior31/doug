@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the live page)
+
+- `doug live [DIR|FILE] [--port N] [--no-open]`: a page in the browser that shows the characters and
+  scenes of a folder as they change. Clips play at their times and step frame by frame with onion skin;
+  every version is kept, compared side by side and gone back to; a click on a pixel leaves a note.
+- `doug notes FILE.char [--done N "ANSWER"] [-o MARKED.png]`: the notes that wait, each with its frame,
+  its pixel on the drawing, its solid and material; `doug make` ends with them.
+- MCP tools `doug_live` and `doug_notes`. `doug_new` and `doug_make` keep each version of the file in
+  `out/NAME/versions/`.
+- `doug watch` on a file that uses others, and the live page, follow a scene's characters.
+
 ## [0.1.1] - 2026-12-22
 
 ### Added (a body that comes apart)

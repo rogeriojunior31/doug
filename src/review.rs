@@ -169,6 +169,8 @@ pub struct Todo {
     pub notes: Vec<String>,
     /// The worst picture (an index into what `look` saw) and its cells.
     pub worst: Option<(usize, Vec<(i32, i32)>)>,
+    /// Every picture it was found in (indices as `worst`), with its cells.
+    pub spots: Vec<(usize, Vec<(i32, i32)>)>,
     value: f64,
 }
 
@@ -325,13 +327,14 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
             solids: on.into_iter().take(3).map(|c| c.0).collect(),
             notes: here.iter().filter_map(|f| f.note.clone()).collect(),
             worst: here[worst].seen.map(|i| (i, here[worst].cells.clone())),
+            spots: here.iter().filter_map(|f| f.seen.map(|i| (i, f.cells.clone()))).collect(),
             value: here.len() as f64,
         });
     }
     let ramps: Vec<_> = lint::ramps(s).into_iter().filter(|r| !r.warn.is_empty()).collect();
     if !ramps.is_empty() {
         let notes = ramps.iter().map(|r| format!("{}: {}", r.name, r.warn.join("; "))).collect();
-        out.push(Todo { rule: "ramp", grade: Grade::Warn, places: ramps.iter().map(|r| format!("ramp {}", r.name)).collect(), parts: Vec::new(), solids: Vec::new(), notes, worst: None, value: 0.0 });
+        out.push(Todo { rule: "ramp", grade: Grade::Warn, places: ramps.iter().map(|r| format!("ramp {}", r.name)).collect(), parts: Vec::new(), solids: Vec::new(), notes, worst: None, spots: Vec::new(), value: 0.0 });
     }
     out.sort_by(|a, b| b.grade.cmp(&a.grade).then(b.value.partial_cmp(&a.value).unwrap_or(std::cmp::Ordering::Equal)));
     Ok(out)
@@ -367,6 +370,32 @@ fn solids_of(s: &Sprite, l: &Seen, cells: &[(i32, i32)]) -> Vec<String> {
     let at = |x: i32, y: i32| if x < 0 || y < 0 || x >= s.w as i32 || y >= s.h as i32 { None } else { pic[y as usize * s.w + x as usize] };
     const NEAR: [(i32, i32); 9] = [(0, 0), (0, 1), (1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
     cells.iter().filter_map(|&(x, y)| NEAR.iter().find_map(|n| at(x - dx + n.0, y - dy + n.1))).map(|k| own.names[k].clone()).collect()
+}
+
+/// One pixel of one picture, for a person's note about it.
+pub struct Spot {
+    pub frame: Frame,
+    /// Where it is on the drawing, when it is on it.
+    pub cell: Option<(i32, i32)>,
+    pub solid: Option<String>,
+    pub material: Option<String>,
+}
+
+/// What a pixel of a drawing, or of a clip's frame, is; None when the file has no such picture.
+pub fn spot(s: &Sprite, name: &str, still: bool, k: usize, at: Option<(i32, i32)>) -> Option<Spot> {
+    let (label, clip, frame, corner) = if still {
+        (format!("drawing {}", name), None, s.render((name != "main").then_some(name), false).ok()?, (0, 0))
+    } else {
+        let c = s.clips.iter().find(|c| c.name == name)?;
+        let f = c.frames.get(k)?;
+        let frame = anim::render_clip_untrailed(s, name).ok()?.into_iter().nth(k)?.1;
+        (String::new(), Some((name.to_string(), Some(k))), frame, (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1))
+    };
+    let Some((x, y)) = at else { return Some(Spot { frame, cell: None, solid: None, material: None }) };
+    let l = Seen { label, clip, frame: None, findings: Vec::new() };
+    let cell = Some((x - corner.0, y - corner.1)).filter(|c| c.0 >= 0 && c.1 >= 0 && c.0 < s.w as i32 && c.1 < s.h as i32);
+    let color = if x >= 0 && y >= 0 && (x as usize) < frame.w && (y as usize) < frame.h { frame.px[y as usize * frame.w + x as usize] } else { None };
+    Some(Spot { cell, solid: solids_of(s, &l, &[(x, y)]).pop(), material: color.and_then(|c| material(s, &lint::Ctx::of(s), c)), frame })
 }
 
 /// The solids that hardly show in any picture, and the small paired ones (eyes) that a view turned

@@ -236,4 +236,4 @@ the only place colour is decided.
 
 - The `.char` syntax in detail (settled in milestone 1 with a real character in it).
 - RotSprite-style rotation versus redrawing a part per key angle for very small parts.
-- Whether a live preview (`doug watch`) needs a window or a browser page.
+- Whether a live preview (`doug watch`) needs a window or a browser page. (A browser page: `doug live`.)

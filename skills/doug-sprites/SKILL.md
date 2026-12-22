@@ -18,13 +18,17 @@ The user wants a picture, not a file format.
   game: about 48 pixels tall, an idle and a walk) and say what you chose in one line. Ask first only
   when the request could mean two very different things.
 - Talk about the drawing ("the tail now swings behind the body"), not about joints and stances.
+- They can watch and point: offer the live page once when you start (`doug_live`, or `doug live` left
+  running in the background). They click a pixel and write what is wrong; `doug_make` and `doug make`
+  end with the notes that wait. Do each, look at that frame, then answer it in their language
+  (`doug_notes` with `done`, or `doug notes FILE.char --done N "what you changed"`).
 - After the first version that reads well, show it: the full path of the GIF, and an offer of two or
   three changes. Then change what they ask and show it again.
 
 ## Which way in
 
 - The `doug_make` tool is there (the `doug` MCP server): use `doug_spec`, `doug_new`, `doug_make`,
-  `doug_scene`, `doug_read` and `doug_export` in place of the commands below. `doug_make` with
+  `doug_scene`, `doug_read`, `doug_live`, `doug_notes` and `doug_export` in place of the commands below. `doug_make` with
   `edits` changes the file and returns the picture in one call.
 - `doug help` answers in a terminal: use the commands below, and open the pictures they write.
 - Neither: run `install.sh` or `install.ps1` from the Doug checkout or download (or `cargo build
@@ -75,6 +79,12 @@ doug make fox.char --clips idle
 2. Read the list. Each fault gives its place, the **solids it is on**, and how to fix it;
    `out/fox/fix.png` marks the pixels. `fail` must go; a `warn` is worth a look, not always a change.
 3. Change the file, a few lines at a time, and make again.
+
+```sh
+doug notes fox.char
+```
+
+prints what the user marked on the live page, when they use it.
 
 Work in this order, looking at each: trunk, head and limbs in the front, side and three-quarter
 views; then clothes and gear; then stances; then clips. More on each: [model.md](reference/model.md).

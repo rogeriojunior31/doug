@@ -61,7 +61,15 @@ What helps: say what it is for (a game, a sticker, an avatar), how big, seen fro
 above), and two or three traits that make it *this* character. Then ask for changes as you would to
 an artist: "the tail is too thin", "slower walk", "darker coat".
 
-## 4. Where the files are
+## 4. Watch, and point
+
+Ask the agent to "open the live page", or run `doug live` in the folder of your characters. The page
+follows what the agent changes. Click the picture where something is wrong and write why: the agent
+gets the exact frame and pixel the next time it draws. When it is not working, press the copy button
+and paste the line in your chat. The strip at the bottom keeps every version: pick one to compare it,
+or to go back to it. More: [sprites.md](sprites.md#the-live-page).
+
+## 5. Where the files are
 
 Beside each `fox.char`, a folder `out/fox/` holds:
 
@@ -71,6 +79,7 @@ Beside each `fox.char`, a folder `out/fox/` holds:
 | `look.png` | Every drawing and every frame on one picture |
 | `fix.png` | The pixels the checks found, marked (only when there are some) |
 | `report.json` | The list of what to fix, for programs |
+| `versions/`, `notes.json` | Each text the character had, and your notes, once you use the live page or an agent edits it through the MCP server |
 
 The `.char` file is the drawing itself: keep it, and everything else can be made again. A scene is a
 `.scene` file, with its GIF in `out/NAME/scene.gif`.
@@ -98,6 +107,7 @@ Change the file, make it again. Every line and option is in [sprites.md](sprites
 | The app does not list doug | Restart it. In Claude Code, `claude mcp list` shows whether it connects |
 | "no `claude` command was found" | Claude Code is not installed for this terminal; the skill is in place, and the message has the line to run later |
 | The app works, but I cannot find the files | Ask the agent for the full path; `doug_read` with no file lists what is in its folder |
+| The live page says Disconnected | The `doug live` command, or the agent's session that opened it, ended: start it again |
 | Files land in a strange folder | Add `"--dir", "YOUR FOLDER"` after `"mcp"` in the app's config |
 | `not touched: ... is not this skill` | A different skill has that folder name: move it, then run setup again |
 

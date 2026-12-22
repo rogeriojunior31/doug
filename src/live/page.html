@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="doug" content="{{token}}">
+<title>doug live</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23237a63' d='M1 1h4v1h1v1h1v2H6v1H5v1H1z'/%3E%3Cpath fill='%23fff' d='M3 3h1v2H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 3v10l8-5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 16 16"><path d="M3.5 8h9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+</svg>
+
+<header>
+  <h1>doug</h1>
+  <label class="pick"><span class="sr">Character</span><select id="file"></select></label>
+  <label class="check" title="Go to whatever your agent changes"><input type="checkbox" id="follow" checked> Follow my agent</label>
+  <p id="link" role="status">Connecting</p>
+</header>
+
+<main id="work" hidden>
+  <nav id="strips" aria-label="Drawings and clips"></nav>
+
+  <section id="stage" aria-label="Picture">
+    <div id="error" role="alert" hidden></div>
+    <div id="view">
+      <figure id="old" hidden><figcaption></figcaption><div class="paper"><canvas class="art"></canvas></div></figure>
+      <figure id="now"><figcaption hidden>Now</figcaption><div class="paper"><canvas class="art"></canvas><canvas class="over"></canvas></div></figure>
+    </div>
+    <div id="bar">
+      <div class="group" id="transport">
+        <button id="prev" class="icon" aria-label="Previous frame" title="Previous frame (Left)"><svg><use href="#i-prev"/></svg></button>
+        <button id="play" class="icon" aria-label="Play" title="Play or pause (Space)"><svg><use href="#i-play"/></svg></button>
+        <button id="next" class="icon" aria-label="Next frame" title="Next frame (Right)"><svg><use href="#i-next"/></svg></button>
+        <label><span class="sr">Speed</span><select id="speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option></select></label>
+      </div>
+      <p id="where"></p>
+      <div class="group">
+        <label class="check" id="onionl" title="The frame before, behind this one"><input type="checkbox" id="onion"> Onion skin</label>
+        <label class="check" title="The pixels the checks found"><input type="checkbox" id="marks"> Faults</label>
+        <label><span class="sr">Ground</span><select id="ground"><option value="mid">On grey</option><option value="dark">On dark</option><option value="light">On light</option><option value="grass">On grass</option><option value="check">On checks</option></select></label>
+      </div>
+      <div class="group">
+        <button id="out" class="icon" aria-label="Smaller" title="Smaller (-)"><svg><use href="#i-minus"/></svg></button>
+        <button id="fit" title="Fit the space (0)">8x</button>
+        <button id="in" class="icon" aria-label="Larger" title="Larger (+)"><svg><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <ol id="frames" aria-label="Frames"></ol>
+  </section>
+
+  <aside>
+    <section aria-labelledby="notesh">
+      <h2 id="notesh">Notes for your agent</h2>
+      <form id="write">
+        <p id="pin"></p>
+        <label class="sr" for="said">Note</label>
+        <textarea id="said" rows="3" maxlength="2000" placeholder="The cape goes through the leg here"></textarea>
+        <div class="row"><button type="submit" class="main" id="save">Save note</button><button type="button" id="unpin" hidden>Whole frame</button></div>
+        <p id="writeerr" role="alert" hidden></p>
+      </form>
+      <ul id="notes"></ul>
+      <div id="tell" hidden><p>Your agent reads these the next time it draws. To have it done now, tell it:</p><button id="copy"></button></div>
+    </section>
+    <section aria-labelledby="fixh">
+      <h2 id="fixh">Found by the checks</h2>
+      <ul id="fix"></ul>
+    </section>
+  </aside>
+
+  <section id="history" aria-labelledby="histh">
+    <div class="row">
+      <h2 id="histh">Versions</h2>
+      <p id="seen"></p>
+      <span id="oldtools" hidden><button id="restore">Go back to this version</button><button id="same">Close comparison</button></span>
+    </div>
+    <ol id="versions"></ol>
+  </section>
+</main>
+
+<section id="empty" hidden>
+  <h2>No character here yet</h2>
+  <p>Ask your agent for one. It shows up here from the first sketch, and changes as the agent works.</p>
+  <button class="main" id="ask">Copy: Draw me a fox in pixel art with doug</button>
+  <p>This page looks in <span id="dir"></span></p>
+</section>
+<script src="/page.js"></script>
+</body>
+</html>
