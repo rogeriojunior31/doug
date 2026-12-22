@@ -374,8 +374,9 @@ Today the body barely moves in an attack and turned limbs carry their light with
   slopes, even silhouette steps, steady loops.
 - [x] One command to connect an agent (`doug setup claude`), the skill inside the program, and an MCP
   server that is enough by itself (edits, scenes, reading, ready requests).
-- [ ] `install.sh` was run on Linux and `install.ps1` on Windows; macOS and the release workflow have
-  not been run yet (the workflow runs on the first `v*` tag).
+- [x] The installers and the release workflow: each archive is installed and draws a golem on Windows,
+  Linux and macOS (Apple chip) before the draft release is made.
+- [ ] The Intel macOS program is built but never run, and no program is signed.
 
 ## Open points (not yet assigned)
 
