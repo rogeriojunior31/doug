@@ -10,6 +10,7 @@ mod make;
 mod mcp;
 mod model;
 mod review;
+mod scene;
 mod spec;
 mod sprite;
 

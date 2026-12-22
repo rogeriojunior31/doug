@@ -1,0 +1,52 @@
+# The duel in the drowned cloister: the duelist walks in, the Fen Wight drags itself out of the dark,
+# strikes first, and falls. `doug scene examples/scene/cloister.scene -o cloister.gif`.
+scene cloister 288x162
+use floor ground.char
+use ruin ruins.char
+use duelist ../../skills/doug-sprites/starter/duelist.char variant=above
+use wight wight.char
+
+ground floor views=main,b,c
+
+put ruin 60,112 view=slab flat
+put ruin 86,121 view=slab2 flat
+put ruin 112,110 view=slab flat
+put ruin 139,119 view=slab2 flat
+put ruin 165,109 view=slab flat
+put ruin 192,118 view=slab flat mirror
+put ruin 220,108 view=slab2 flat
+
+put ruin 52,62 view=wall shadow=22
+put ruin 128,56 shadow=11
+put ruin 172,60 view=stump shadow=11
+put ruin 236,66 view=tree shadow=11
+put ruin 98,76 clip=burn shadow=6
+put ruin 270,92 view=grave shadow=8
+put ruin 24,100 view=rock shadow=10
+put ruin 14,150 view=reeds
+put ruin 32,157 view=reeds mirror
+put ruin 268,152 view=rock mirror shadow=10
+put ruin 246,160 view=reeds
+put ruin 205,72 view=reeds mirror
+
+actor duelist 14,118 shadow=11
+  play walk-right times=3 to=104,118
+  play idle-right until=3930
+  play hurt-right to=94,118
+  play idle-right until=4700
+  play lunge-right to=108,118
+  play lunge-right to=122,118
+  play idle-right until=8400
+
+# Its claws land at 3930; the two lunges land on it at 5010 and 6050.
+actor wight 262,117 shadow=14
+  play idle-left until=900
+  play walk-left times=3 to=160,117
+  play swipe-left to=146,117
+  play idle-left until=5010
+  play hurt-left to=153,117
+  play idle-left until=6050
+  play die-left to=166,117
+
+dusk #6878a6
+lamp 98,72 r=96 #ffe2ac

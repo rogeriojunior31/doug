@@ -226,7 +226,7 @@ frame 60 tween=2 ease=out
 frame 110
   stance draw
 frame 40 tween=1 ease=in
-  stance lunge trail=hand.R
+  stance lunge
 frame 60 hitstop=70
   stance lunge
 frame 120

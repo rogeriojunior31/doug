@@ -20,10 +20,12 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug check FILE.char [--clips A,B,...] [--motion]
   doug lint FILE.char ... [--clips [A,B,...]] [--json] [--strict] [--summary]
   doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
+  doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]
+      characters and scenery on one picture, each playing its clips (doug spec scene)
   doug version
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | mcp | spec | new | export | import | diff | check | lint | watch (each alone prints its usage)
+Commands: doug sprite | make | mcp | spec | new | export | import | diff | check | lint | watch | scene (each alone prints its usage)
 ";
 
 /// How a file is read: its slots' values, the colourway and the file's own variant.
@@ -88,6 +90,7 @@ pub fn run() {
         Some("check") => cmd_check(&args[2..]),
         Some("lint") => cmd_lint(&args[2..]),
         Some("watch") => cmd_watch(&args[2..]),
+        Some("scene") => cmd_scene(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -1536,6 +1539,55 @@ fn watch_render_once(opts: &WatchOpts) -> Result<(String, Vec<std::path::PathBuf
 /// [--bones] [--set SLOT=VALUE ...]`: polls FILE.char and the files it reads (`style`, `parts`,
 /// `extends`, `include`); on every save writes the PNG (or GIF with `--clip`), prints a one-line
 /// lint summary, and keeps running on parse errors.
+/// `doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]`: a scene as a GIF, as one moment
+/// (`--at`), or as a PNG of twelve moments, to look over.
+fn cmd_scene(args: &[String]) -> Result<(), String> {
+    const USE: &str = "usage: doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]";
+    let (mut file, mut out, mut at, mut scale) = (String::new(), String::new(), None, None);
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let val = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("{} needs a value", a));
+        match a {
+            "-o" | "--out" => { out = val(i)?; i += 1; }
+            "--at" => { at = Some(val(i)?.parse::<f64>().ok().filter(|v| *v >= 0.0).ok_or("--at is a time in ms")?); i += 1; }
+            "--scale" => { scale = Some(val(i)?.parse().ok().filter(|n: &usize| (1..=20).contains(n)).ok_or("--scale is a whole number from 1 to 20")?); i += 1; }
+            _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
+            _ => return Err(format!("scene: unknown argument '{}'", a)),
+        }
+        i += 1;
+    }
+    if file.is_empty() || out.is_empty() {
+        return Err(USE.to_string());
+    }
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file, e))?;
+    let named = |e: String| format!("{}: {}", file, e);
+    let s = crate::scene::parse(&text).map_err(named)?;
+    // The characters' files are named from the scene's folder.
+    let dir = std::path::Path::new(&file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let load = |u: &crate::scene::Use| read_explained(&dir.join(&u.file).to_string_lossy(), &Pick { sets: u.sets.clone(), palette: u.palette.clone(), variant: u.variant.clone() });
+    let frames = crate::scene::play(&s, &load).map_err(named)?;
+    let long: f64 = frames.iter().map(|f| f.0).sum();
+    let moment = |ms: f64| {
+        let mut t = 0.0;
+        frames.iter().find(|f| { t += f.0; t > ms }).unwrap_or(&frames[frames.len() - 1]).1.clone()
+    };
+    let bytes = if let Some(ms) = at {
+        crate::io::frame_png(&moment(ms), scale.unwrap_or(4))
+    } else if out.ends_with(".gif") {
+        crate::io::gif(&frames, scale.unwrap_or(3))
+    } else if out.ends_with(".png") {
+        let n = frames.len().min(12);
+        let some: Vec<crate::sprite::Frame> = (0..n).map(|k| moment(long * (k as f64 + 0.5) / n as f64)).collect();
+        crate::io::frame_png(&crate::io::tile(&some.iter().collect::<Vec<_>>(), 3, 2, Some([10, 10, 14])), scale.unwrap_or(2))
+    } else {
+        return Err(USE.to_string());
+    };
+    std::fs::write(&out, bytes).map_err(|e| format!("{}: {}", out, e))?;
+    println!("{} {}x{}: {} frames, {:.0} ms -> {}", s.name, s.w, s.h, frames.len(), long, out);
+    Ok(())
+}
+
 fn cmd_watch(args: &[String]) -> Result<(), String> {
     let mut file = String::new();
     let mut out = String::new();

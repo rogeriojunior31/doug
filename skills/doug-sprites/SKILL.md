@@ -101,6 +101,20 @@ a version, `--normals` a normal map. More: [export.md](reference/export.md).
 
 **Done when** the files exist and you have looked at the sheet.
 
+## 7. A scene
+
+To see it in its place, with others and scenery, write a `.scene` file (`doug spec scene`):
+
+```sh
+doug spec scene
+```
+
+`doug scene FILE.scene -o OUT.png` shows twelve moments, `-o OUT.gif` plays it. Give every file in it
+one `pitch`.
+
+**Done when** the figures stand apart from the ground at a glance, and a blow and its hurt land on
+the same frame.
+
 ## More
 
 - [reference/model.md](reference/model.md): bodies from solids, in order, and what goes wrong.

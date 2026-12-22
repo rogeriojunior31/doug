@@ -13,6 +13,7 @@ const CARDS: &[(&str, &str)] = &[
     ("rig", include_str!("rig.md")),
     ("style", include_str!("style.md")),
     ("cast", include_str!("cast.md")),
+    ("scene", include_str!("scene.md")),
 ];
 
 /// Whole characters `doug new NAME` starts from.
@@ -116,6 +117,17 @@ mod tests {
         for (name, text) in STARTERS {
             passes(name, text);
         }
+    }
+
+    #[test]
+    fn the_scene_on_its_card_plays_with_the_starters() {
+        let s = crate::scene::parse(&blocks(card("scene").expect("a card").as_str(), "scene")[0]).expect("reads");
+        let load = |u: &crate::scene::Use| {
+            let text = STARTERS.iter().find(|k| format!("{}.char", k.0) == u.file).expect("a starter").1;
+            let v = crate::sprite::template::variants(text, &|_: &str| Err("no files".to_string()))?.into_iter().find(|v| Some(&v.name) == u.variant.as_ref());
+            crate::sprite::format::parse_in(text, &|_: &str| Err("no files".to_string()), &v.map_or(Vec::new(), |v| v.sets), None)
+        };
+        assert!(crate::scene::play(&s, &load).expect("plays").len() > 20);
     }
 
     #[test]

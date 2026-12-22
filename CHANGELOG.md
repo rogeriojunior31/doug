@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (scenes)
+
+- `doug scene FILE.scene -o OUT.gif|OUT.png [--at MS]`: ground, scenery and characters from `.char`
+  files on one picture, each playing its clips on one clock, the lower one in front, with shadows,
+  dusk and lamps. `doug spec scene` is its card.
+- `examples/scene/`: the duel in the drowned cloister, with the Fen Wight (a whole enemy from 4
+  sides: idle, walk, swipe, hurt, die), a set of ruins and a wet grass ground of tiles that join.
+
+### Fixed (smears)
+
+- A blade's smear was lost on a model with loose joints: the alchemist's combo has its arcs again.
+  The duelist's lunge no longer asks for one: a thrust sweeps nothing.
+
 ### Added (make and spec)
 
 - `doug make FILE.char`: one picture of every view and every clip's frames, a GIF a clip, the pixels

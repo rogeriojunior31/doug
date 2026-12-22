@@ -14,6 +14,7 @@ Each character in `examples/artist/` is written by a script here. Edit the scrip
 | `rider.py`, `rider_rig.txt`, `rider_clips.txt` | `examples/artist/rider.char` (a quadruped: four leg bones, a `despeckle` pass for its 24-px scale) |
 | `monk.py`, `monk_rig.txt`, `monk_clips.txt` | `examples/artist/monk.char` (three drawings: `write_char(..., views=)` writes the front and back as `view` blocks) |
 | (none) | `examples/artist/alchemist.char` is a model (`docs/sprites.md`, "Models"), not a painted drawing: edit the `.char` itself |
+| `ground.py` | `examples/scene/ground.char` (three 64x64 grass tiles that join on every side). The other files in `examples/scene/` are models: edit them directly |
 | `paint.py` | The painter they share (plain Python 3, no packages) |
 
 ## How a script paints

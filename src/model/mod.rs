@@ -243,7 +243,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             let before = if i > 0 { Some(i - 1) } else if c.looped { Some(stances.len() - 1) } else { None };
             let before = before.and_then(|b| posed[b].as_ref()).filter(|_| !p.trail.is_empty());
             let mut draw = |trail: Option<&Pose>, tag: &str| {
-                let key = format!("{:?} {}", (p.from, p.to, p.e, p.yaw), if trail.is_some() || loose { format!("{} {}", c.name, i) } else { String::new() });
+                let key = format!("{:?} {}", (p.from, p.to, p.e, p.yaw), if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
                 known
                     .entry(key)
                     .or_insert_with(|| {
@@ -399,6 +399,15 @@ mod tests {
         assert!(e.contains("no face 'none' (has: calm, shut)"), "{}", e);
         let e = read(&HEAD.replace("stance rest", "face f hips 0,8,3 front=kk/k k=#00ff00\nstance rest")).err().expect("fails");
         assert!(e.contains("every row is as long as the first"), "{}", e);
+    }
+
+    #[test]
+    fn a_blade_smears_beside_a_loose_part() {
+        let head = HEAD.replace("stance rest", "joint tail hips 0,6,0 axis=0,-1,0 loose=1\nsolid hips a blade 0,8,0 0,18,0 width=2\nstance rest");
+        let s = read(&format!("{}end\nclip c\nframe 40\nstance rest\nframe 40\nstance lean trail=hips\nend\n", head)).expect("parses");
+        let f = &s.clips[0].frames[1];
+        let (a, b) = (f.view.as_ref().expect("drawn"), f.bare_view.as_ref().expect("drawn"));
+        assert!(a != b && s.views[a] != s.views[b]);
     }
 
     #[test]

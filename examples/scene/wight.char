@@ -1,0 +1,208 @@
+# The Fen Wight: a hunched thing of bark and wet cloth behind a bone mask, roots for antlers, claws
+# to the ground. Joints and simple solids; the mask's face is drawn. Its clips are drawn from 4 sides
+# in the duelist's scale and light: idle, walk, swipe, hurt, die.
+sprite wight 116x96
+ink #12121a
+pass rim side=right steps=1 ramps=cloak,bark,moss
+pass outline mode=selective soften=0.0 tones=1
+glow #58e0c0 #d8fff0
+
+ramp cloak gen=#4a4a5e steps=5 hue=26 sat=0.3 spread=0.38
+ramp bark gen=#6a5040 steps=4 hue=24 sat=0.35 spread=0.32
+ramp moss gen=#5a7440 steps=4 hue=28 sat=0.4 spread=0.36
+ramp bone gen=#c4b494 steps=4 hue=26 sat=0.4 spread=0.32
+
+slot pitch 35
+variant level pitch=8
+
+model foot=58,72 pitch=${pitch}
+  joint hips 0,16,0
+  joint chest hips 0,20,0
+  joint head chest 0,33,6
+  joint rag chest 0,30,-6 axis=0,-1,-.35 loose=.45
+  joint arm.L chest 7.5,32,1 mirror
+  joint elbow.L arm.L 12,23,-1 mirror
+  joint hand.L elbow.L 12.5,13,2 axis=0,0,1 mirror
+  joint hem 0,0,0
+
+  # the wet cloth, down to roots on the ground
+  solid hem cloak cloth y=1.5,24 r=11,6 deep=.95 folds=7
+  solid hem bark limb 6,3,5 9,1.2,9 r=2.2,1.1 mirror
+  solid hem bark limb 8,3,-3 12.5,1.2,-5 r=2.2,1.1 mirror
+  solid hips cloak limb 0,18,0 0,26,1 r=6.6,7
+  solid chest cloak ball 0,30,0 r=9.6,7.4,8.4 folds=5
+  solid chest moss ball 1,35.4,-2 r=7.4,3,6 folds=4
+  solid rag cloak limb 0,31,-6 0,20,-10 0,9,-12 r=5.4,5,3 flat=2 strands=3
+
+  # long arms of bark, claws of bone
+  solid arm.L bark limb 7.5,32,1 12,23,-1 r=3.4,2.4 mirror
+  solid elbow.L bark limb 12,23,-1 12.5,14.5,1.6 r=2.6,2.2 mirror
+  solid hand.L bark ball 12.5,13,2 r=2.7 mirror
+  solid hand.L bone limb 14.6,12.6,3.4 15.6,11.8,9 r=1.3,.8 mirror
+  solid hand.L bone blade 12.5,13,3.6 12.5,11.4,12 width=2.6 curve=.6 edge=0,-1,0 mirror
+  solid hand.L bone limb 10.4,12.6,3.4 9.4,11.8,9 r=1.3,.8 mirror
+
+  # the mask and its roots
+  solid head bark ball 0,34,6 r=5.2,5.6,4.6
+  solid head bone ball 0,33.6,9.4 r=4.8,6.4,3
+  solid head bark limb 3,38,8 8,41.4,7 9,48.6,8 r=1.9,1.6,1 mirror
+  solid head bark limb 8,41.4,7 13,44,6 r=1.4,.9 mirror
+
+  face mask head 0,33.4,11 front=.ddddd./ddd.ddd/dgd.dgd/.d...d./...d.../...d.../..d.d.. quarter=.dddd/ddd.d/dgddg/.d..d/...d./...d./..d.. side=.dd/ddd/ddg/.dd/.../.d./... d=#12121a g=#58e0c0
+  face glare head 0,33.4,11 front=dd...dd/dgd.dgd/ggd.dgg/.d...d./..ddd../..ddd../..ddd.. quarter=dd..d/dgd.d/dggdg/.d..d/..dd./..dd./..dd. side=dd./dgd/dgg/.dd/.../.dd/.dd d=#12121a g=#58e0c0
+  face out head 0,33.4,11 front=......./ddd.ddd/ddd.ddd/.d...d./...d.../...d.../....... quarter=...../ddd.d/ddddd/.d..d/...d./...d./..... side=.../ddd/ddd/.dd/.../.d./... d=#12121a
+
+  stance lurk
+  turn chest 12,0,0
+  turn head -8,0,0
+  reach hand.L 13,9,4 bend=1,.2,-.6
+  reach hand.R -13,9,3 bend=-1,.2,-.6
+  stance heave from=lurk
+  move hips 0,1.4,0
+  turn chest 7,0,0
+  turn head -3,0,0
+  reach hand.L 14,10.6,3 bend=1,.2,-.6
+  reach hand.R -14,10.6,2 bend=-1,.2,-.6
+
+  # it drags itself on its hands, one after the other
+  stance drag1 from=lurk
+  move hips 0,-.6,.4
+  turn chest 13,5,-3
+  turn head -10,-12,3
+  turn hem 0,5,0
+  reach hand.R -11,6,14 bend=-1,.3,-.4
+  reach hand.L 14,10,-4 bend=1,.2,-.6
+  stance haul1 from=lurk
+  move hips 0,1,0
+  turn chest 10,2,-2
+  reach hand.R -12,7,6 bend=-1,.3,-.6
+  reach hand.L 14,14,6 bend=1,.2,-.6
+  stance drag2 from=lurk
+  move hips 0,-.6,.4
+  turn chest 13,-5,3
+  turn head -10,12,-3
+  turn hem 0,-5,0
+  reach hand.L 11,6,14 bend=1,.3,-.4
+  reach hand.R -14,10,-4 bend=-1,.2,-.6
+  stance haul2 from=lurk
+  move hips 0,1,0
+  turn chest 10,-2,2
+  reach hand.L 12,7,6 bend=1,.3,-.6
+  reach hand.R -14,14,6 bend=-1,.2,-.6
+
+  # the swipe: reared up, one arm far back, then across
+  stance rear from=lurk
+  face glare
+  move hips 0,3,-4
+  turn chest -10,-34,6
+  turn head 2,30,0
+  reach hand.R -17,42,-6 bend=-1,.4,-.6
+  aim hand.R -.4,.8,.3
+  reach hand.L 13,20,8 bend=1,0,-.6
+  stance rake from=lurk
+  face glare
+  move hips 0,-2,6
+  turn chest 26,36,-6
+  turn rag -24,0,0
+  turn head -16,-30,0
+  turn hem 6,10,0
+  reach hand.R 5,14,23 bend=-1,.4,0
+  aim hand.R .6,-.35,.7
+  reach hand.L 15,14,-8 bend=1,.2,-.6
+
+  stance struck from=lurk
+  face glare
+  move hips 0,1,-6
+  turn chest -24,16,8
+  turn head -18,-8,-10
+  turn hem -8,0,0
+  reach hand.L 19,17,-3 bend=1,0,-.6
+  reach hand.R -18,14,-2 bend=-1,0,-.6
+
+  # the end: the cloth falls in on itself and the mask lies on it
+  stance slump from=struck
+  face out
+  move hips 0,-7,0
+  turn chest 30,6,4
+  turn rag -28,0,0
+  turn head 14,0,10
+  size hem 1.12,.62,1.12
+  reach hand.L 15,4,9 bend=1,.4,-.4
+  reach hand.R -14,4,12 bend=-1,.4,-.4
+  stance heap from=slump
+  move hips 0,-14.6,1
+  turn chest 42,8,4
+  turn rag -34,0,0
+  size chest 1.08,.72,1.08
+  turn head -52,-6,14
+  size hem 1.25,.2,1.25
+  size hips 1.1,.7,1.1
+  reach hand.L 17,2.6,6 bend=1,.2,-.4
+  reach hand.R -16,2.6,11 bend=-1,.2,-.4
+
+  show main stance=lurk yaw=30
+  show front stance=lurk yaw=0
+  show side stance=lurk yaw=90
+  show back stance=lurk yaw=180
+end
+
+lint allow motion swipe because the claws cross the whole reach in one drawing by design
+lint allow motion hurt because the blow throws it back in one drawing by design
+lint allow motion die because the body falls in on itself
+
+clip idle loop dirs=4
+frame 130
+  stance lurk yaw=0
+frame 190 tween=2 ease=in-out
+  stance heave
+frame 170 tween=2 ease=in-out
+  stance lurk
+end
+
+clip walk loop dirs=4
+frame 72 tween=3
+  stance drag1 yaw=0
+frame 72 tween=3
+  stance haul1
+frame 72 tween=3
+  stance drag2
+frame 72 tween=3
+  stance haul2
+end
+
+clip swipe dirs=4
+frame 70 tween=3 ease=out
+  stance rear yaw=0
+frame 190
+  stance rear
+frame 40 tween=2 ease=in
+  stance rake trail=hand.R
+frame 60 hitstop=60
+  stance rake
+frame 130
+  stance rake
+frame 70 tween=4 ease=in-out
+  stance lurk
+end
+
+clip hurt dirs=4
+frame 50 hitstop=60
+  stance struck yaw=0
+frame 90
+  stance struck
+frame 70 tween=3 ease=in-out
+  stance lurk
+end
+
+clip die dirs=4
+frame 60 hitstop=80
+  stance struck yaw=0
+frame 80 tween=3 ease=in
+  stance slump
+frame 120
+  stance slump
+frame 60 tween=3 ease=in
+  stance heap
+frame 300
+  stance heap
+end

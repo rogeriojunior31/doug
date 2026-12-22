@@ -51,6 +51,7 @@ doug check examples/vults/knight_motion.char                        # held items
 doug check examples/artist/castellan.char --motion                  # pops, head jumps, stillness, cadence
 doug lint examples/vults/knight.char                                # artist quality checks (see Lint)
 doug watch imp.char [--clip idle] [-o OUT] [--scale 6]              # re-render on save, one-line lint summary
+doug scene examples/scene/cloister.scene -o duel.gif               # characters and scenery on one picture (see Scenes)
 doug sprite examples/vults/knight.char --clip signature -o out/slash --scale 4
     # every frame of a clip: out/slash.txt (pixel text), .png (sheet) + .json, .gif
 doug sprite examples/vults/knight.char --clip signature \
@@ -102,7 +103,7 @@ when something fails. `--clips A,B` keeps to some clips, `--set` and `--palette`
 mistake in the file is shown with its line and the card to read.
 
 `doug spec [TOPIC]` prints the language on short cards built into the program: `start`, `model`,
-`stance`, `clip`, `frame`, `item`, `colour`, `rows`, `rig`, `style`, `fix` (what each fault means), or
+`stance`, `clip`, `frame`, `item`, `colour`, `rows`, `rig`, `style`, `cast`, `scene`, `fix` (what each fault means), or
 `all`. The whole files on the cards are drawn and checked by the unit tests.
 
 `doug new STARTER -o NEW.char` writes a whole file built into the program, named after the new file:
@@ -665,6 +666,33 @@ writes only that one. `--scale N` enlarges the PNG and the GIF.
 one timeline: each loops on its own, the whole lasts as long as the longer one, and a frame lasts
 until either side changes (GIF delays are whole hundredths of a second, at least 2, so very short
 frames there are rounded).
+
+## Scenes
+
+`doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]` puts `.char` files on one picture
+and plays their clips on one clock. A GIF is the whole scene (3x by default); a PNG is twelve moments
+of it, to look over (2x); `--at MS` is the picture at that time (4x).
+
+| Line | Meaning |
+|---|---|
+| `scene NAME WxH [ms=MS]` | The first line. The scene ends when every actor has done its `play` lines, or at `ms=` (120000 at most) |
+| `back #rrggbb` | The colour where no ground is |
+| `use NAME FILE.char [variant=V] [palette=P] [SLOT=VALUE ...]` | A file by a short name, from the scene's folder |
+| `ground NAME [X0,Y0 X1,Y1] [views=A,B,...]` | The drawing as tiles over the picture or that area; with `views=`, one of those each tile (`main` is the main drawing), always the same ones |
+| `put NAME X,Y [view=V\|clip=C] [shadow=R] [mirror] [flat]` | A thing with its foot at `X,Y`: a model's `foot`, else the middle under the drawing. `flat` lies on the ground, beneath all that stands |
+| `actor NAME X,Y [shadow=R] [mirror]` | A character, then its `play` lines |
+| `play CLIP [times=N\|for=MS\|until=MS] [to=X,Y]` | The clip once, `N` times, for a time, or till a time of the scene, its foot going to `X,Y` meanwhile. A clip that is no loop holds its last picture. The last `play` with no length goes on to the end |
+| `dusk #rrggbb` | The light where no lamp reaches: every colour is multiplied by it |
+| `lamp X,Y r=R [#rrggbb]` | A pool of light on the ground, in three rings; it needs `dusk`. What stands in it is lit whole, by where its foot is |
+
+Who stands lower on the picture is in front. `shadow=R` is an ellipse on the ground, `R` wide and half
+as deep from the foot. Colours on a file's `glow` line keep their light in the dark. A GIF holds 255
+colours a frame: past that the nearest is taken.
+
+`examples/scene/cloister.scene` is a whole one: the duelist (`variant=above`), the Fen Wight
+(`wight.char`), a set of ruins (`ruins.char`: one model, a joint a prop, a `show` each that sizes the
+others to 0) and a ground (`ground.char`, tiles that join on every side, written by
+`tools/artist/ground.py`). All have `pitch` 35, so they are seen from one height.
 
 ## Templates
 

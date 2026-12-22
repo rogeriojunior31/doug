@@ -17,7 +17,7 @@
 
 ## What it makes
 
-Every picture on this page comes out of `doug sprite` from a text file in this repo. Nothing was
+Every picture on this page comes out of Doug from text files in this repo. Nothing was
 touched up afterwards.
 
 <table>
@@ -52,6 +52,13 @@ touched up afterwards.
     <td align="center"><sub>kneeling idle</sub></td>
   </tr>
 </table>
+
+Whole scenes, characters and scenery on one clock: the duelist meets the Fen Wight
+([`examples/scene/`](examples/scene), `doug scene`).
+
+<p align="center">
+  <img src="docs/media/cloister.png" width="864" alt="A swamp at dusk with ruins and a lit lantern: a hunched creature in a bone mask swipes its claws at a red-haired duelist, who staggers back">
+</p>
 
 Fast action at 36 pixels: the night courier dashes, slashes in one frame, and rolls.
 
@@ -245,6 +252,7 @@ cp ../../examples/vults/vults.style .                          # the style it na
 doug sprite imp.char -o imp.png --scale 10                     # draw it
 doug sprite imp.char --grid -o imp.grid.txt                    # its rows, one char per pixel, to edit
 doug sprite imp.char --clip idle -o imp_idle --scale 6         # its idle clip: .png, .json, .gif, .txt
+doug scene ../../examples/scene/cloister.scene -o duel.gif     # characters and scenery on one picture
 doug watch imp.char --clip idle -o imp_idle.gif --scale 6     # re-render on every save (Ctrl-C to stop)
 doug sprite ../../examples/artist/hunter.char --every-clip -o clips   # every clip, as text
 doug lint imp.char --clips                                     # the artist's checks, every frame
