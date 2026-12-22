@@ -13,7 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   wrong, on one frame, several or the whole clip, leaves a note.
 - The trail of a long blade (over 20 pixels) is whole: it was drawn from 40 points whatever the length,
   and came out striped on a great sword.
-- `lint allow tile DRAWING because REASON`: a tile that covers the ground is not judged as a figure.
+- `lint allow tile DRAWING because REASON`: a tile that covers the ground, or a layer of a
+  stage, is not judged as a figure.
 - The live page fits the figure itself, not the empty canvas round it: a small character on a wide
   canvas shows larger (the duelist at 8x, was 5x).
 - The goblin starter and the skill's imp carry their own look: where the skill is installed, they no longer

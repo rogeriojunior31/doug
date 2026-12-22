@@ -238,7 +238,8 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
         }
         if let (None, Some(f)) = (&l.clip, &l.frame) {
             let cells = cut_off(f, cx, s.model.is_some());
-            if !cells.is_empty() {
+            let tile = allowed(s, "tile", l.label.trim_start_matches("drawing ").trim_end_matches(" (odd)")).is_some();
+            if !cells.is_empty() && !tile {
                 all.push(Found { rule: "edge", grade: Grade::Warn, at, value: cells.len() as f64, cells, seen: pic, note: None });
             }
         }
