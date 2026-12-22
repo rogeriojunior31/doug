@@ -200,6 +200,12 @@ pub fn parse_with(text: &str, load: &Loader, sets: &[(String, String)]) -> Resul
 /// As `parse_with`, in one of the file's colourways (`palette NAME ...` lines): its ramps replace
 /// the drawing's before anything is built from them (the angle sheets keep the new colours).
 pub fn parse_in(text: &str, load: &Loader, sets: &[(String, String)], palette: Option<&str>) -> Result<Sprite, String> {
+    parse_only(text, load, sets, palette, None)
+}
+
+/// As `parse_in`, keeping only some of a model's clips (all when one of `only` is not there, so
+/// the caller can say which): the others' stances, a drawing each, are then never drawn.
+pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette: Option<&str>, only: Option<&[String]>) -> Result<Sprite, String> {
     let expanded;
     let text = if super::template::uses_templates(text) {
         expanded = super::template::expand(text, load, sets)?;
@@ -230,6 +236,9 @@ pub fn parse_in(text: &str, load: &Loader, sets: &[(String, String)], palette: O
         for (ramp, tones) in rows {
             s.ramps.insert(ramp, tones);
         }
+    }
+    if let Some(only) = only.filter(|only| s.model.is_some() && only.iter().all(|n| s.clips.iter().any(|c| &c.name == n))) {
+        s.clips.retain(|c| only.contains(&c.name));
     }
     crate::model::build(&mut s)?;
     build_sheets(&mut s)?;
@@ -1398,6 +1407,18 @@ pub fn clip_text(name: &str, frames: &[(f64, Frame)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_asked_clips_of_a_model_are_drawn() {
+        let text = "sprite s 12x12\nramp r #101010 #808080\nmodel\n  joint hips 0,4,0\n  solid hips r ball 0,4,0 r=3\n  stance a\n  stance b\n  move hips 0,2,0\n  show main\nend\nclip one\nframe 50\n  stance a\nend\nclip two\nframe 50\n  stance b\nend\n";
+        let none = |_: &str| Err("no files".to_string());
+        let names = |only: &[&str]| -> Vec<String> {
+            let only: Vec<String> = only.iter().map(|n| n.to_string()).collect();
+            super::parse_only(text, &none, &[], None, Some(&only)).unwrap().clips.iter().map(|c| c.name.clone()).collect()
+        };
+        assert_eq!(names(&["two"]), ["two"]);
+        assert_eq!(names(&["two", "three"]), ["one", "two"]);
+    }
 
     #[test]
     fn a_piece_takes_smooth_and_no_other_bare_word() {

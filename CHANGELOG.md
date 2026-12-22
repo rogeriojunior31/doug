@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed (speed)
+
+- A model's drawings are shared among the machine's cores: a character of 29 clips reads about three
+  times faster, its pixels the same.
+- `doug export --clips A,B` draws only those clips of a model, not all of them first.
+
 ### Added (events)
 
 - `frame MS event=NAME[,NAME]`: what happens in the game while the frame shows (a hit, a step). It holds for the

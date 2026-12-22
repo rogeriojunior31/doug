@@ -14,6 +14,7 @@ use crate::sprite::{Region, Rgb, Sprite};
 use pose::{Joint, Pose, Stance};
 use solid::Solid;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use vec::V3;
 
 /// What a solid is made of: a ramp of the file, or one colour.
@@ -167,6 +168,38 @@ pub struct Owners {
 
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+/// What `f` makes of each job, in the jobs' order, the work shared among the machine's cores.
+fn each<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let hands = std::thread::available_parallelism().map_or(1, |n| n.get()).min(jobs.len());
+    let work = || {
+        let mut done = Vec::new();
+        while let Some((i, job)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, jobs.get(i)?))) {
+            done.push((i, f(job)));
+        }
+        done
+    };
+    let mut all: Vec<(usize, R)> = std::thread::scope(|t| {
+        let others: Vec<_> = (1..hands).map(|_| t.spawn(work)).collect();
+        let mut all = work();
+        for o in others {
+            all.extend(o.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
+        }
+        all
+    });
+    all.sort_by_key(|d| d.0);
+    all.into_iter().map(|d| d.1).collect()
+}
+
+/// A clip frame's picture still to draw: its place among the pictures, the pose, the yaw, and the
+/// pose its blades smear from with the joints that carry them.
+struct Job {
+    place: usize,
+    pose: Pose,
+    yaw: f64,
+    trail: Option<(Pose, Vec<usize>)>,
+}
+
 /// Draws the model's shows and the clips' stances into the sprite's drawings.
 pub fn build(s: &mut Sprite) -> Result<(), String> {
     if s.clips.iter().any(|c| !c.dirs.is_empty()) {
@@ -200,15 +233,20 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     for v in &m.shows {
         let pose = v.stance.map_or(&rest, |i| &poses[i]);
         let (g, o) = render::draw(&m, s.w, s.h, pose, v.yaw, &steps, None);
-        for (k, solid) in m.solids.iter().enumerate() {
-            let one = Model { solids: vec![solid.clone()], faces: Vec::new(), ..m.clone() };
-            let n = render::draw(&one, s.w, s.h, pose, v.yaw, &steps, None).1.iter().flatten().count();
+        let bare = Model { solids: Vec::new(), faces: Vec::new(), ..m.clone() };
+        let alone = each(&m.solids, |solid| {
+            let one = Model { solids: vec![solid.clone()], ..bare.clone() };
+            render::draw(&one, s.w, s.h, pose, v.yaw, &steps, None).1.iter().flatten().count()
+        });
+        for (k, n) in alone.into_iter().enumerate() {
             own.alone[k] = own.alone[k].max(n);
         }
         own.pics.insert(if v.view == "main" { String::new() } else { v.view.clone() }, (v.yaw, o));
         made.push(((v.view != "main").then(|| v.view.clone()), g));
     }
     let mut known: HashMap<String, String> = HashMap::new();
+    let mut jobs: Vec<Job> = Vec::new();
+    let mut steady: Vec<Vec<String>> = Vec::new();
     let mut clips = std::mem::take(&mut s.clips);
     for c in clips.iter_mut() {
         let stances: Vec<Option<Posed>> = c.frames.iter().map(|f| f.stance.clone()).collect();
@@ -248,9 +286,8 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
                     .entry(key)
                     .or_insert_with(|| {
                         let name = format!("{}#{}{}", c.name, i, tag);
-                        let (g, o) = render::draw(&m, s.w, s.h, pose, p.yaw, &steps, trail.map(|t| (t, &p.trail[..])));
-                        own.pics.insert(name.clone(), (p.yaw, o));
-                        made.push((Some(name.clone()), g));
+                        jobs.push(Job { place: made.len(), pose: pose.clone(), yaw: p.yaw, trail: trail.map(|t| (t.clone(), p.trail.clone())) });
+                        made.push((Some(name.clone()), Vec::new()));
                         name
                     })
                     .clone()
@@ -261,16 +298,24 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
                 None => f.bare_view.clone(),
             };
         }
-        // A loop's shading is steadied, when each of its frames has a drawing of its own.
-        let names: Vec<&String> = c.frames.iter().filter_map(|f| f.view.as_ref()).collect();
+        let names: Vec<String> = c.frames.iter().filter_map(|f| f.view.clone()).collect();
         if c.looped && loose && names.len() == c.frames.len() {
-            let mut of: Vec<(usize, &mut Vec<render::Cell>)> =
-                made.iter_mut().filter_map(|(v, g)| names.iter().position(|n| v.as_ref() == Some(*n)).map(|i| (i, g))).collect();
-            of.sort_by_key(|o| o.0);
-            let mut of: Vec<&mut Vec<render::Cell>> = of.into_iter().map(|o| o.1).collect();
-            let whose: Vec<&Vec<Option<usize>>> = names.iter().map(|n| &own.pics[*n].1).collect();
-            render::settle(&mut of, s.w, |i, j, mat| whose[i][j].map_or(true, |k| m.solids[k].mat != mat));
+            steady.push(names);
         }
+    }
+    let drawn = each(&jobs, |j| render::draw(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..]))));
+    for (j, (g, o)) in jobs.iter().zip(drawn) {
+        let (name, cells) = &mut made[j.place];
+        *cells = g;
+        own.pics.insert(name.clone().unwrap_or_default(), (j.yaw, o));
+    }
+    // A loop's shading is steadied, when each of its frames has a drawing of its own.
+    for names in &steady {
+        let mut of: Vec<(usize, &mut Vec<render::Cell>)> = made.iter_mut().filter_map(|(v, g)| names.iter().position(|n| v.as_ref() == Some(n)).map(|i| (i, g))).collect();
+        of.sort_by_key(|o| o.0);
+        let mut of: Vec<&mut Vec<render::Cell>> = of.into_iter().map(|o| o.1).collect();
+        let whose: Vec<&Vec<Option<usize>>> = names.iter().map(|n| &own.pics[n].1).collect();
+        render::settle(&mut of, s.w, |i, j, mat| whose[i][j].map_or(true, |k| m.solids[k].mat != mat));
     }
     s.clips = clips;
     // A letter for each material and tone in use, then private chars.
@@ -325,6 +370,13 @@ mod tests {
     fn red(s: &Sprite, rows: &[String]) -> usize {
         let c = s.regions.iter().find(|r| matches!(r.1, crate::sprite::Region::Flat([255, 0, 0]))).map(|r| *r.0);
         rows.iter().flat_map(|r| r.split(' ')).filter(|t| t.chars().nth(1) == c).count()
+    }
+
+    #[test]
+    fn work_shared_among_cores_comes_back_in_order() {
+        let jobs: Vec<usize> = (0..500).collect();
+        assert_eq!(super::each(&jobs, |j| j * 3), jobs.iter().map(|j| j * 3).collect::<Vec<_>>());
+        assert!(super::each(&Vec::<usize>::new(), |j| *j).is_empty());
     }
 
     #[test]

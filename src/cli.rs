@@ -477,8 +477,12 @@ fn read_pick(file: &str, pick: &Pick) -> Result<crate::sprite::Sprite, String> {
 }
 
 fn parse_pick(text: &str, load: &crate::sprite::format::Loader, pick: &Pick) -> Result<crate::sprite::Sprite, String> {
+    parse_pick_only(text, load, pick, None)
+}
+
+fn parse_pick_only(text: &str, load: &crate::sprite::format::Loader, pick: &Pick, only: Option<&[String]>) -> Result<crate::sprite::Sprite, String> {
     let p = pick.settled(text, load)?;
-    crate::sprite::format::parse_in(text, load, &p.sets, p.palette.as_deref())
+    crate::sprite::format::parse_only(text, load, &p.sets, p.palette.as_deref(), only)
 }
 
 /// The names of a file's variants; an error when it has none.
@@ -1146,7 +1150,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
     }
     let mut wrote = Vec::new();
     for (name, p) in picks {
-        let s = parse_pick(&text, &load, &p).map_err(|e| format!("{}: {}", file, e))?;
+        let s = parse_pick_only(&text, &load, &p, o.only.as_deref()).map_err(|e| format!("{}: {}", file, e))?;
         let to = match name {
             Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
             None => out.to_string(),
