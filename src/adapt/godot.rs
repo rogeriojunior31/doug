@@ -172,7 +172,7 @@ pub fn scene(sheet: &Json, frames: &str, o: &SceneOpts) -> Result<String, String
         // To the tenth of a pixel, as the sheet has them.
         (((at(0) - ox) * 10.0).round() / 10.0, ((at(1) - oy) * 10.0).round() / 10.0)
     };
-    let poly = |f: &Json, joint: &str| -> Vec<(f64, f64)> { f.get("hulls").and_then(|h| h.get(joint)).and_then(|v| v.as_arr()).unwrap_or(&[]).iter().map(xy).collect() };
+    let poly = |f: &Json, key: &str, joint: &str| -> Vec<(f64, f64)> { f.get(key).and_then(|h| h.get(joint)).and_then(|v| v.as_arr()).unwrap_or(&[]).iter().map(xy).collect() };
     let packed = |p: &[(f64, f64)]| format!("PackedVector2Array({})", p.iter().map(|(x, y)| format!("{}, {}", n(*x), n(*y))).collect::<Vec<_>>().join(", "));
     let mut subs = String::new();
     let mut lib = Vec::new();
@@ -195,10 +195,11 @@ pub fn scene(sheet: &Json, frames: &str, o: &SceneOpts) -> Result<String, String
         let every = |v: &dyn Fn(usize, &Json) -> String| fs.iter().enumerate().map(|(k, f)| (k, v(k, f))).collect::<Vec<_>>();
         tracks.push(("Sprite:animation".into(), vec![(0, format!("&{}", quoted(name)))]));
         tracks.push(("Sprite:frame".into(), every(&|k, _| k.to_string())));
-        for (group, joints, hit) in [("Hitbox", &o.hit, true), ("Hurtbox", &o.hurt, false)] {
+        // The hit polygons are `hulls`; the hurt ones `hurtHulls` (the body without the weapon).
+        for (group, joints, hit, key) in [("Hitbox", &o.hit, true, "hulls"), ("Hurtbox", &o.hurt, false, "hurtHulls")] {
             for j in joints {
                 let path = format!("{}/{}", group, node_name(j));
-                let shapes: Vec<Vec<(f64, f64)>> = fs.iter().map(|f| poly(f, j)).collect();
+                let shapes: Vec<Vec<(f64, f64)>> = fs.iter().map(|f| poly(f, key, j)).collect();
                 tracks.push((format!("{}:polygon", path), shapes.iter().enumerate().map(|(k, p)| (k, packed(if p.len() >= 3 { p } else { &[] }))).collect()));
                 tracks.push((format!("{}:disabled", path), shapes.iter().enumerate().map(|(k, p)| (k, (p.len() < 3 || (hit && !hits[k])).to_string())).collect()));
             }
@@ -335,9 +336,9 @@ mod tests {
         let sheet = json::parse(
             r#"{"frames": [
             {"frame": {"x": 0, "y": 0, "w": 10, "h": 12}, "spriteSourceSize": {"x": 0, "y": 0, "w": 10, "h": 12}, "sourceSize": {"w": 10, "h": 12}, "duration": 100,
-             "points": {"tip": [7, 3]}, "hulls": {"hand.R": [[6, 2], [9, 2], [9, 5]], "chest": [[2, 4], [6, 4], [6, 10], [2, 10]]}},
+             "points": {"tip": [7, 3]}, "hulls": {"hand.R": [[6, 2], [9, 2], [9, 5]]}, "hurtHulls": {"chest": [[2, 4], [6, 4], [6, 10], [2, 10]]}},
             {"frame": {"x": 0, "y": 0, "w": 10, "h": 12}, "spriteSourceSize": {"x": 0, "y": 0, "w": 10, "h": 12}, "sourceSize": {"w": 10, "h": 12}, "duration": 50, "events": ["hit"], "hitstop": 70,
-             "points": {"tip": [8, 3]}, "hulls": {"hand.R": [[7, 2], [10, 2], [10, 5]], "chest": [[2, 4], [6, 4]]}},
+             "points": {"tip": [8, 3]}, "hulls": {"hand.R": [[7, 2], [10, 2], [10, 5]]}, "hurtHulls": {"chest": [[2, 4], [6, 4]]}},
             {"frame": {"x": 0, "y": 0, "w": 10, "h": 12}, "spriteSourceSize": {"x": 0, "y": 0, "w": 10, "h": 12}, "sourceSize": {"w": 10, "h": 12}, "duration": 40}],
             "meta": {"image": "a.png", "layers": [{"name": "duelist"}], "frameTags": [{"name": "lunge", "from": 0, "to": 1, "repeat": "1"}, {"name": "idle", "from": 2, "to": 2}],
             "slices": [{"name": "drawing", "keys": [{"frame": 0, "bounds": {"x": 0, "y": 0, "w": 10, "h": 12}}]},

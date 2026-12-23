@@ -2165,6 +2165,13 @@ mod tests {
         let s = read("require clips light,block\nrequire event hit in light,heavy\n").unwrap();
         assert_eq!(s.unmet(), vec!["require: no clip 'block'".to_string(), "require: clip 'heavy' has no frame with event=hit".to_string()]);
         assert!(read("require hit\n").is_err());
+        // A clip seen from several sides is required in each: the duelist's lunge has dirs=4.
+        let duelist = crate::spec::STARTERS.iter().find(|s| s.0 == "duelist").expect("a starter").1;
+        let parse = |t: &str| crate::sprite::format::parse(t, &|_| Err("none".into())).unwrap();
+        assert!(parse(duelist).unmet().is_empty(), "{:?}", parse(duelist).unmet());
+        let missed = parse(&duelist.replace(" event=hit", "")).unmet();
+        assert_eq!(missed.len(), 4, "{:?}", missed);
+        assert!(missed[0].starts_with("require: clip 'lunge-"), "{:?}", missed);
         assert_eq!(read("require colours 24\n").unwrap().colours, Some(24));
         assert!(read("require colours 1\n").is_err() && read("require colours many\n").is_err());
     }

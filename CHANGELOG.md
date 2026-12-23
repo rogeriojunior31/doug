@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the Godot bridge, phase 4)
+
+- `--hurt JOINT,...` gives the body apart from the weapon: each hurt joint without what the hit
+  joints and the other hurt joints carry (`-NAME` leaves a joint out, a cape say), as `hurt` and
+  `hurtHulls` in the JSON and the scene's Hurtbox. At the duelist's lunge contact the body ends at
+  x 84 and the blade at 103; the chest's polygon used to reach the blade's tip.
+- The duelist starter's lunge lands: `event=hit` on its contact frame, `point tip` on the blade,
+  `require event hit in lunge` and a `game` line, so `doug export duelist.char --scene` is a ready
+  fighter (frame data 21, 4, 33 at 60 a second).
+
+### Fixed
+
+- `require ... in CLIP` with a clip seen from several sides (`dirs=`) looked for a clip of that
+  very name and never found it; it now asks it of every way (`lunge-right`, `lunge-left`, ...).
+
 ### Added (the Godot bridge, phase 2)
 
 - `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ`: what `--scene` reads when

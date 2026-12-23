@@ -1168,9 +1168,18 @@ aseprite`, `--godot` and `--hitstop data`, and `--hull 8` when there are areas. 
 | root (the sprite's name) | `Node2D`, script `res://addons/doug/doug_character.gd` | `metadata/hitstop` (`{clip: {frame: ms}}`); 0,0 is where the character stands (`origin`) |
 | `Sprite` | `AnimatedSprite2D` on `OUT.tres` | not playing, `centered = false`, `offset = -origin`; the player sets its animation and frame |
 | `Hitbox` | `Area2D` | a `CollisionPolygon2D` a `--areas` joint, on only on frames with a `hit...` event |
-| `Hurtbox` | `Area2D` | a `CollisionPolygon2D` a `--hurt` joint, on on every frame it has 3 corners or more |
+| `Hurtbox` | `Area2D` | a `CollisionPolygon2D` a `--hurt` joint, on on every frame it has 3 corners or more: the body apart from the weapon (below) |
 | `Points` | `Node2D` | a `Marker2D` a `--points` name, moved each frame |
 | `AnimationPlayer` | `AnimationPlayer` | an animation a clip (`loop_mode` 1 for a clip with `loop`), discrete tracks for the sprite, each polygon, its `disabled` and each point, and a method track calling `_doug_event(name, frame)` on each event; stepped on the physics tick |
+
+A hurt joint is what it carries without what the hit joints and the other hurt joints carry:
+`--areas hand.R --hurt head,chest,hips` gives the head; the trunk and arms without the sword hand;
+the hips and legs. They never hold the weapon nor each other, so a blade that touches the other's
+blade is a parry, not a hit. A joint written `-NAME` is left out of the body (`--hurt
+head,chest,hips,-cape,-braid`: no hurt on cape or braid). The JSON has them per frame as `hurt`
+(capsules) and `hurtHulls` (polygons), beside `areas` and `hulls`; an unknown joint is an error.
+At the duelist's lunge contact the body's polygons end at x 84, the blade at 103 (before, the
+chest's reached the blade's tip).
 
 Positions are pixels less the origin, times the frames' durations in seconds. Godot keeps `.`, `:`,
 `@`, `/`, `"` and `%` out of node names, so each becomes `_` (`hand.R` is `Hitbox/hand_R`). With

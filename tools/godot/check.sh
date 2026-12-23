@@ -20,7 +20,8 @@ cp tools/godot/check.gd "$tmp/"
   cd "$tmp"
   "$exe" godot-init . >/dev/null
   "$exe" new duelist -o art/duelist.char
-  "$exe" export art/duelist.char --scene --areas hand.R --hurt head,chest,hips --points foot.L,foot.R,hand.R -o art/duelist.json
+  # The duelist's game line says its hit, hurt and points; its lunge lands (event=hit).
+  "$exe" export art/duelist.char --scene -o art/duelist.json
   "$exe" new golem -o art/golem.char
   # The golem's slam lands on its 70 ms frame: a hit event, so its fists' window is checked too.
   sed 's/^frame 70 hitstop=90 shake=1$/frame 70 hitstop=90 shake=1 event=hit/' art/golem.char > art/golem_hit.char

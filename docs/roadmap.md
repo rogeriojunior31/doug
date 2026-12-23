@@ -277,13 +277,16 @@ version: the game's (4.8), pinned in CI too.
   file; with `build --watch` running, a new lunge timing saved is in the scene 388 ms later, the
   same bytes as a cold export, and Godot checks it (20 clips). A file saved while a round builds
   starts the next round at once.
-- [ ] **Phase 4, body and weapon apart; a blow has an active window.** `render::area` gives a
+- [x] **Phase 4, body and weapon apart; a blow has an active window.** `render::area` gives a
   joint everything under it: the duelist's `chest` reaches the blade's tip. `area_except` stops at
   the hit joints and the other hurt joints (`-JOINT` leaves cape or braid out), written as
   `hurt`/`hurtHulls` per frame. The game's duelist (a copy, in the game) gets `point tip`,
   `event=hit` and `require event hit in lunge`; Doug's own test uses one of its examples. Done
   when: at the lunge's contact the hurt hulls stop short of the blade, `frame_data` is written,
-  and `doug check` fails when the hit event is taken away.
+  and `doug check` fails when the hit event is taken away. Done: at the duelist's lunge contact
+  the body's polygons end at x 84.3, the blade at 103.2; `frame_data` is 21, 4, 33; check fails
+  without the event. The duelist starter itself got the hit (`event=hit`, `point tip`, `require`,
+  `game`). Found and fixed: `require` never found a clip with `dirs=`.
 - [ ] **Phase 5, a versioned contract, tested in Godot on every push.** `FORMAT` and the Doug
   version in the `.tres` and the scene; the addon errors on a newer format ("run doug
   godot-init"); `docs/godot.md` holds the contract (nodes, tracks, units, mirroring by

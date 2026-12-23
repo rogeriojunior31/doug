@@ -6,7 +6,7 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
    event=hit` (the weight's hit-stop and shake), the wind-up `frame anticipation`, `ease=back` on
    the recovery. Idle and guard: `breathe=chest`.
 2. `require clips idle,walk,light,hurt` and `require event hit in light,heavy` at the top: `doug
-   check` fails while the game would miss one.
+   check` fails while the game would miss one (a clip with `dirs=` in each of its ways).
 3. `doug check FILE --motion`: each clip's frames, length, dead hold, and what moves wrong; a
    blow's `startup, active, recovery` frames at 60 a second (active: from the first frame with an
    event `hit...` to the end of the last; hit-stop left out), the numbers a fighting game tunes.
@@ -20,7 +20,8 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
                            active, recovery), points, areas, hulls as metadata; its origin
                            is the model's foot= (stand it at position.y = the floor)
     --scene [--hurt JOINT,...]   a ready Godot scene OUT.doug.tscn (implies --godot --hitstop
-                           data, --hull 8): Sprite, Hitbox (--areas), Hurtbox (--hurt) polygons,
+                           data, --hull 8): Sprite, Hitbox (--areas), Hurtbox (--hurt: the body
+                           without what the hit joints carry; -NAME leaves a joint out) polygons,
                            Points (--points), an AnimationPlayer a clip; the game instances it,
                            calls play(clip) and listens to doug_event(name, clip, frame). Once
                            per project: `doug godot-init DIR` writes its script

@@ -1718,10 +1718,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            // The sheet carries the hurt joints' areas too; the scene sorts them.
-            let mut areas = o.areas.clone();
-            areas.extend(o.hurt.iter().filter(|h| !o.areas.contains(h)).cloned());
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, &o.hurt, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
             if o.godot {
                 // The JSON is BASE.json whether or not `-o` named it so.
                 let base = to.strip_suffix(".json").unwrap_or(&to);
@@ -1738,7 +1735,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 // The ready scene, on the colour sheet's resource beside it.
                 if o.scene {
-                    let opts = crate::adapt::godot::SceneOpts { hit: o.areas.clone(), hurt: o.hurt.clone(), points: o.points.clone() };
+                    let opts = crate::adapt::godot::SceneOpts { hit: o.areas.clone(), hurt: o.hurt.iter().filter(|h| !h.starts_with('-')).cloned().collect(), points: o.points.clone() };
                     let tscn = crate::adapt::godot::scene(&sheet, &format!("{}.tres", name), &opts)?;
                     let path = format!("{}.doug.tscn", base);
                     crate::io::write_atomic(std::path::Path::new(&path), tscn.as_bytes()).map_err(|e| format!("{}: {}", path, e))?;
@@ -1780,7 +1777,19 @@ fn cmd_godot_init(args: &[String]) -> Result<(), String> {
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool, ticks: Option<f64>) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], hurt: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool, ticks: Option<f64>) -> Result<(), String> {
+    // The hurt joints (`-NAME`: left out of the body), each without what the hit joints and the
+    // other hurt joints carry, so a body's polygons never hold the weapon nor each other.
+    let (cut, body): (Vec<String>, Vec<String>) = hurt.iter().cloned().partition(|h| h.starts_with('-'));
+    let cut: Vec<String> = cut.iter().map(|h| h[1..].to_string()).collect();
+    let areas_asked: &[String] = areas;
+    if !hurt.is_empty() {
+        let Some(m) = s.model.as_ref() else { return Err(format!("{}: --hurt names a model's joints: this file has no model", file)) };
+        if let Some(a) = body.iter().chain(&cut).chain(areas).find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
+            let have: Vec<&str> = m.joints.iter().map(|j| j.name.as_str()).collect();
+            return Err(format!("{}: --hurt/--areas: no joint '{}' (has: {})", file, a, have.join(", ")));
+        }
+    }
     if !mask.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --mask names a model's joints: this file has no model", file)) };
         if let Some(a) = mask.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1865,7 +1874,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() });
             frames = bare;
         }
         // Named points on the canvas: the drawing's spot moved as the frame is (its shift, the
@@ -1882,6 +1891,17 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             areas.iter().filter_map(|a| m.area(a, pose, *yaw).map(|caps| (a.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))).collect()
         };
         let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
+        let hurt_of = |f: &crate::sprite::anim::ClipFrame| -> Vec<(String, Vec<[f64; 5]>)> {
+            let (Some(m), Some((pose, yaw))) = (s.model.as_ref(), f.posed.as_ref()) else { return Vec::new() };
+            let (dx, dy) = ((c.origin.0 + f.shift.0) as f64, (c.origin.1 + f.shift.1) as f64);
+            body.iter()
+                .filter_map(|j| {
+                    let skip: Vec<String> = areas_asked.iter().chain(&body).chain(&cut).filter(|o| *o != j).cloned().collect();
+                    m.area_except(j, &skip, pose, *yaw).map(|caps| (j.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))
+                })
+                .collect()
+        };
+        let hurt = if body.is_empty() { Vec::new() } else { c.frames.iter().map(hurt_of).collect() };
         // What the rays meet in each frame (solid and normal), traced once a pose: a hold or a
         // repeated pose is one trace, and the normals and the masks share it.
         let traced = traced_by.get(n).map_or(&[][..], |t| t.as_slice());
@@ -1965,9 +1985,9 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 }
                 (*ms, crate::sprite::Frame { w: pic.w, h: pic.h, px })
             });
-            masked = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: out, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
+            masked = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: out, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() });
         }
-        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, deep };
+        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, hurt, deep };
         if stops {
             let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
             clip.holds_as_data(&held);
@@ -2063,7 +2083,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (p.1, p.2) = (p.1 * 2.0, p.2 * 2.0);
                 }
             }
-            for a in c.areas.iter_mut().flatten() {
+            for a in c.areas.iter_mut().chain(c.hurt.iter_mut()).flatten() {
                 for cap in a.1.iter_mut() {
                     cap.iter_mut().for_each(|v| *v *= 2.0);
                 }
@@ -2975,6 +2995,40 @@ mod tests {
             }
         }
         assert!(std::fs::read_to_string(p("g_weapon.tres")).unwrap().contains("path=\"g_weapon.png\""));
+    }
+
+    #[test]
+    fn the_duelists_body_is_hurt_apart_from_its_sword_and_its_lunge_lands() {
+        let dir = temp_dir("hurt");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["duelist", "-o", &p("d.char")])).unwrap();
+        cmd_export(&a(&[&p("d.char"), "--scene", "--clips", "lunge", "-o", &p("d.json")])).unwrap();
+        let sheet = crate::adapt::json::parse(&std::fs::read_to_string(p("d.json")).unwrap()).unwrap();
+        let frames = sheet.get("frames").unwrap().as_arr().unwrap();
+        let tag = sheet.get("meta").unwrap().get("frameTags").unwrap().as_arr().unwrap().iter().find(|t| t.get("name").unwrap().as_str() == Some("lunge-right")).unwrap();
+        let (from, to) = (tag.get("from").unwrap().as_f64().unwrap() as usize, tag.get("to").unwrap().as_f64().unwrap() as usize);
+        let hit = frames[from..=to].iter().find(|f| f.get("events").is_some()).expect("the lunge lands on a frame");
+        let most_x = |key: &str, only: Option<&str>| -> f64 {
+            hit.get(key).unwrap().as_obj().unwrap().iter().filter(|(n, _)| only.is_none_or(|o| o == n)).flat_map(|(_, v)| v.as_arr().unwrap().iter().map(|c| c.as_arr().unwrap()[0].as_f64().unwrap())).fold(f64::MIN, f64::max)
+        };
+        let (body, blade) = (most_x("hurtHulls", None), most_x("hulls", Some("hand.R")));
+        // The sword reaches past 100; the body's polygons stop short of it (before: the chest's went
+        // as far as the blade).
+        assert!(blade > 100.0 && body < 90.0, "body {} blade {}", body, blade);
+        assert!(std::fs::read_to_string(p("d.tres")).unwrap().contains("metadata/frame_data = {\"lunge-down\": Vector3i("));
+        cmd_check(&a(&[&p("d.char")])).unwrap();
+        std::fs::write(p("e.char"), std::fs::read_to_string(p("d.char")).unwrap().replace(" event=hit", "")).unwrap();
+        assert!(cmd_check(&a(&[&p("e.char")])).is_err(), "a lunge that never lands fails check");
+        // `-cape` leaves the cape out of the body: the chest's first frame has fewer capsules.
+        let chest = |hurt: &str| {
+            cmd_export(&a(&[&p("d.char"), "--scene", "--clips", "idle", "--hurt", hurt, "-o", &p("c.json")])).unwrap();
+            let j = crate::adapt::json::parse(&std::fs::read_to_string(p("c.json")).unwrap()).unwrap();
+            j.get("frames").unwrap().as_arr().unwrap()[0].get("hurt").unwrap().get("chest").unwrap().as_arr().unwrap().len()
+        };
+        let (with, without) = (chest("chest"), chest("chest,-cape"));
+        assert!(without < with, "with the cape {} capsules, without {}", with, without);
+        assert!(cmd_export(&a(&[&p("d.char"), "--scene", "--hurt", "chest,-coat", "-o", &p("x.json")])).is_err(), "an unknown joint is said");
     }
 
     #[test]

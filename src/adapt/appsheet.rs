@@ -142,6 +142,9 @@ pub struct Rendered {
     /// Each frame's hit areas (`--areas`): per joint asked, capsules `[x0, y0, x1, y1, r]` on the
     /// canvas; empty when none were asked.
     pub areas: Vec<Vec<(String, Vec<[f64; 5]>)>>,
+    /// Each frame's hurt areas (`--hurt`): per joint, what it carries but not what the hit joints
+    /// and the other hurt joints carry, the same capsules; empty when none were asked.
+    pub hurt: Vec<Vec<(String, Vec<[f64; 5]>)>>,
     /// Each frame's normals from a model's solids (`--normals`), on the canvas and encoded as a
     /// normal map is; None where no solid was met. Empty when not asked or not a model.
     pub deep: Vec<Frame>,
@@ -151,7 +154,7 @@ impl Rendered {
     /// The same clip with other pictures (its normals, a mask, its packed form), frame for frame,
     /// without copying its own pictures first.
     pub fn with_frames(&self, frames: Vec<(f64, Frame)>) -> Rendered {
-        Rendered { name: self.name.clone(), looped: self.looped, origin: self.origin, frames, events: self.events.clone(), hitstop: self.hitstop.clone(), points: self.points.clone(), areas: self.areas.clone(), deep: Vec::new() }
+        Rendered { name: self.name.clone(), looped: self.looped, origin: self.origin, frames, events: self.events.clone(), hitstop: self.hitstop.clone(), points: self.points.clone(), areas: self.areas.clone(), hurt: self.hurt.clone(), deep: Vec::new() }
     }
 
     /// Every frame's time put on whole ticks of a game running at `hz` a second: the clip's
@@ -574,7 +577,7 @@ mod tests {
     #[test]
     fn times_on_ticks_keep_the_clip_and_show_each_frame_for_whole_ticks() {
         let f = Frame { w: 1, h: 1, px: vec![None] };
-        let mut r = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: [22.0, 22.0, 22.0, 34.0, 8.0, 60.0].iter().map(|ms| (*ms, f.clone())).collect(), events: Vec::new(), hitstop: vec![0.0, 0.0, 0.0, 70.0, 0.0, 0.0], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        let mut r = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: [22.0, 22.0, 22.0, 34.0, 8.0, 60.0].iter().map(|ms| (*ms, f.clone())).collect(), events: Vec::new(), hitstop: vec![0.0, 0.0, 0.0, 70.0, 0.0, 0.0], points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
         r.on_ticks(60.0);
         let ticks: Vec<f64> = r.frames.iter().map(|(ms, _)| *ms * 60.0 / 1000.0).collect();
         assert!(ticks.iter().all(|t| (t - t.round()).abs() < 0.001 && *t < t.round() && t.round() >= 1.0), "{:?}", ticks);
@@ -612,6 +615,7 @@ mod tests {
             hitstop: Vec::new(),
             points: Vec::new(),
             areas: Vec::new(),
+            hurt: Vec::new(),
             deep: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));

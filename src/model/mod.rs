@@ -206,6 +206,14 @@ impl Model {
         let j = self.joints.iter().position(|j| j.name == joint)?;
         Some(render::area(self, pose, yaw, j))
     }
+
+    /// As `area`, without what the joints of `skip` (and those under them) carry: `None` when a
+    /// joint is not the model's.
+    pub fn area_except(&self, joint: &str, skip: &[String], pose: &Pose, yaw: f64) -> Option<Vec<[f64; 5]>> {
+        let at = |n: &str| self.joints.iter().position(|j| j.name == n);
+        let skip = skip.iter().map(|n| at(n)).collect::<Option<Vec<usize>>>()?;
+        Some(render::area_except(self, pose, yaw, at(joint)?, &skip))
+    }
 }
 
 impl Posed {
@@ -736,6 +744,12 @@ mod tests {
             assert!(caps.iter().all(|c| c[4] > 0.5 && c[4] < 2.0));
             // The hips carry the arms: their area holds both arms' too.
             assert_eq!(m.area("hips", pose, *yaw).unwrap().len(), 1 + 3 + 1);
+            // Without the left arm (the sword hand), the hips keep their own ball and the right
+            // arm's; no capsule of the blade is left in it.
+            let body = m.area_except("hips", &["arm.L".to_string()], pose, *yaw).unwrap();
+            assert_eq!(body.len(), 1 + 1, "{:?}", body);
+            assert!(body.iter().all(|c| !caps.contains(c)), "the blade and fist are out: {:?}", body);
+            assert!(m.area_except("hips", &["nothing".to_string()], pose, *yaw).is_none());
         }
         assert!(m.area("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
     }

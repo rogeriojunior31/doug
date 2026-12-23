@@ -60,11 +60,12 @@ func _initialize() -> void:
 			var evs: Array = f.get("events", [])
 			events += evs.size()
 			var hits := evs.any(func(e): return String(e).begins_with("hit"))
-			for group in [["Hitbox", hit, true], ["Hurtbox", hurt, false]]:
+			# Hit polygons are the JSON's hulls; hurt ones its hurtHulls (the body without the weapon).
+			for group in [["Hitbox", hit, true, "hulls"], ["Hurtbox", hurt, false, "hurtHulls"]]:
 				for jn in group[1]:
 					var node: CollisionPolygon2D = ch.get_node("%s/%s" % [group[0], jn])
 					var want := PackedVector2Array()
-					var hulls: Dictionary = f.get("hulls", {})
+					var hulls: Dictionary = f.get(group[3], {})
 					for key in hulls:
 						if String(key).replace(".", "_") == String(jn):
 							for p in hulls[key]:
