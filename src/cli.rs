@@ -1602,9 +1602,11 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
             }
             export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon)?;
             if o.godot {
-                let sheet = std::fs::read_to_string(&to).map_err(|e| format!("{}: {}", to, e))?;
-                let sheet = crate::adapt::json::parse(&sheet)?;
+                // The JSON is BASE.json whether or not `-o` named it so.
                 let base = to.strip_suffix(".json").unwrap_or(&to);
+                let at = format!("{}.json", base);
+                let sheet = std::fs::read_to_string(&at).map_err(|e| format!("{}: {}", at, e))?;
+                let sheet = crate::adapt::json::parse(&sheet)?;
                 let name = std::path::Path::new(base).file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
                 // The sheet, and each sheet laid out as it, on its own image.
                 let side = [("", true), ("_fx", o.split), ("_mask", !o.mask.is_empty()), ("_n", o.normals), ("_p", o.packed)];
@@ -2748,6 +2750,8 @@ mod tests {
         let ex = |more: &[&str]| cmd_export(&[a(&[&p("g.char"), "--format", "aseprite", "--clips", "slam", "-o", &p("g.json")]), a(more)].concat());
         assert!(ex(&["--weapon"]).is_err(), "--weapon needs --mask");
         ex(&["--mask", "fist.L,fist.R", "--weapon", "--godot", "--trim"]).unwrap();
+        let bare = cmd_export(&a(&[&p("g.char"), "--format", "aseprite", "--clips", "slam", "-o", &p("h"), "--godot"]));
+        assert!(bare.is_ok() && dir.join("h.tres").exists(), "an -o without .json still gets its .tres: {:?}", bare);
         let doc = |n: &str| crate::adapt::json::parse(&std::fs::read_to_string(p(n)).unwrap()).unwrap();
         let (body, arm) = (doc("g.json"), doc("g_weapon.json"));
         let size = |d: &crate::adapt::json::Json| ["w", "h"].map(|k| d.get("meta").unwrap().get("size").unwrap().get(k).unwrap().as_f64().unwrap());

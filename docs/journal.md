@@ -195,3 +195,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - Doug 0.2.1 released (godot-export merged into main). `doug contact`: the light fighter's four
   clips on one sheet in 0.27 s; the hit frames and stops read at a glance (light 396 ms, heavy
   944 ms with a 90 ms stop).
+- Timing the export: the heavy fighter's plain sheet 0.8 s, everything (normals, packed, mask,
+  weapon, effects, Godot) 3.7 s. Found and fixed on the way: `--godot` failed after writing when
+  `-o` had no `.json`. Normals and packed draw the clips a second time (62 ms becomes 384 ms) and
+  the side sheets' writing is not timed: about 0.7 s of each option goes unseen by `DOUG_TIME`.

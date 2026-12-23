@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `doug export --godot` with an `-o` that does not end in `.json` wrote the sheets and then failed:
+  it read the JSON at the path as given, not at `OUT.json` where the export writes it.
+
 ### Added (a contact sheet)
 
 - `doug contact FILE.char [--clips A,B] [--scale N]`: every clip on one sheet, each frame with its
