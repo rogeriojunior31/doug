@@ -171,3 +171,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   shoulders and helm a pixel higher at 9, the plume after them. `dead` measured on the three
   fighters: 45 to 510 ms, the long ones held wind-ups, recoveries and the rest after a death; at
   100 ms as a fault it would fail most of their blows, so it is a measure.
+- `frame impact`: the light fighter's heavy, `hitstop=90 shake=1` written as `frame impact` in a
+  `weight=heavy` clip: the export's hitting frame says `"hitstop": 100`, and the clip is 944 ms
+  with the two settle frames (854 before). The generated in-between when the trunk jumps over
+  12 px (the same roadmap item) is not done: the heavy's contact jumps 23 px in one step by
+  design (a smash), and filling it would soften the blow.

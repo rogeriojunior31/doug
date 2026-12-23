@@ -54,7 +54,7 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 |---|---|
 | Idle, `loop` | rest, breathe: 140 ms, 260 `tween=1`, 160 back. Chest and head move against each other; one loose part (tail, cloth) as well |
 | Walk, `loop` | contact A, passing A, contact B, passing B, 60 ms with `tween=2` each, the first too. Hips lowest in contact, highest in passing; four legs move corner to corner (`hound`) |
-| Strike | wind-up away from the target held 100 to 160 ms, 2 frames of 35 `ease=in` with `trail=`, contact with `hitstop=`, follow-through held 80, recovery `tween=4` or more (`golem`, `alchemist`) |
+| Strike | wind-up away from the target held 100 to 160 ms, 2 frames of 35 `ease=in` with `trail=`, `frame impact` (the clip's weight gives its hit-stop and shake), follow-through held 80, recovery `tween=4` or more (`golem`, `alchemist`) |
 | Hurt | the head and chest thrown back at once with `recolor`, held 80, recovery `tween=3` |
 | Death | struck, the knees held 160, over backward `ease=in`, the ground held 300; feet `reach` ahead, hips down and `turn hips -86,0,0`; `lint allow motion` with the reason (`duelist`) |
 | Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |

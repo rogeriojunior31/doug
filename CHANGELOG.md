@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (life on holds)
 
+- `frame impact`: a contact that lands, its hit-stop and shake from the clip's `weight=` (light
+  50 ms and none, medium 70 ms and 1 px, heavy 100 ms and 2 px) unless the frame gives them.
+
 - `clip NAME breathe=JOINT[,MS[,PX]]` on a model: the joint rises PX and settles back every MS
   (2200 and 1 unless given) on top of the clip's poses, the loose joints following; a loop holds a
   whole number of breaths, and one shorter than a breath plays again till it holds one.

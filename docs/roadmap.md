@@ -383,7 +383,11 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   and an `ease=back` recovery. Done: the game fighter's heavy with `weight=heavy` alone drags its
   blades, settles after the contact and lands softly (pops 10, allowed for a leap; `torn` 0).
   Found: a settle kicks the loose skirt, which still swings on the recovery (2 pops of 1 to 3 px).
-- [ ] Weight presets, next: anticipation, follow-through and hit-stop times from the weight
+- [x] Hit-stop from the weight: `frame impact` takes the clip's weight's hit-stop and shake
+  (light 50 ms, medium 70 ms and 1 px, heavy 100 ms and 2 px). Done: the light fighter's heavy
+  with `weight=heavy` and `frame impact` in place of `hitstop=90 shake=1` exports
+  `"hitstop": 100` on its hitting frame and the heavy settle after it.
+- [ ] Weight presets, next: anticipation and follow-through times from the weight
   (sword 100/50/50/50/100/50 ms and so on), `style=brute|nimble` on a model, spring stiffness.
   Done when: a game's own clip retiming script is no longer needed.
 - [x] Stepping feet: `clip ... steps` lifts a planted foot that two stances put 1 to 24 units
@@ -392,8 +396,9 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
 - [ ] Planted feet and weight shift, the rest: a foot that should not move held (the light's back
   foot slides 2 px, under a unit, between its stances), `shift=auto` putting the hips over the
   support foot. The "slide" metric is measured (`check --motion`); a fault once tuned on clips.
-- [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one
-  generated in-between when the trunk jumps more than 12 px.
+- [ ] Impact frames, the rest: `frame impact` has the weight's hit-stop and shake (above); not yet
+  a squash, an optional flash, and one generated in-between when the trunk jumps more than 12 px
+  (found: a smash's contact jumps 23 px on purpose, so it should be asked for, not automatic).
 - [x] A first key's `tween` starts from rest or the guard: `clip ... from=STANCE` (same frame
   count, so a game's frame indexes hold). Not a warning: the game's fighter writes
   `frame 35 tween=2` first in 10 clips, and a note on every check would be noise.

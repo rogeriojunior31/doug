@@ -1110,7 +1110,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 i += 1;
                 num(w)?
             }
-            None => kind.map(|k| k.ms()).ok_or("frame MS: missing duration (or a kind: anticipation, hold, contact, recovery, squash, stretch)")?,
+            None => kind.map(|k| k.ms()).ok_or("frame MS: missing duration (or a kind: anticipation, hold, contact, impact, recovery, squash, stretch)")?,
         };
         let (bare, kv) = split_words(&words[i..]);
         if let Some(b) = bare.first() {
@@ -1141,9 +1141,11 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 num(v).ok().filter(|t| (0.0..=1.0).contains(t)).ok_or("frame: tension is from 0 (Catmull-Rom) to 1 (straight)")?
             }
         };
-        let hitstop = kv.get("hitstop").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: hitstop is a time in ms"))?;
+        // `frame impact`: the clip's weight gives the hit-stop and shake it does not.
+        let blow = (kind == Some(anim::Kind::Impact)).then(|| c.weight.unwrap_or(anim::Weight::Medium));
+        let hitstop = kv.get("hitstop").map_or(Ok(blow.map_or(0.0, |w| w.hitstop())), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: hitstop is a time in ms"))?;
         let settle = kv.get("settle").map(|v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: settle is a time in ms (both settling frames)")).transpose()?;
-        let shake = kv.get("shake").map_or(Ok(0), |v| v.parse::<i32>().map_err(|_| "frame: shake is whole pixels"))?;
+        let shake = kv.get("shake").map_or(Ok(blow.map_or(0, |w| w.shake())), |v| v.parse::<i32>().map_err(|_| "frame: shake is whole pixels"))?;
         if kv.contains_key("shake") && hitstop == 0.0 {
             return Err("frame: shake= goes with hitstop=".to_string());
         }

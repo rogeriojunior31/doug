@@ -114,6 +114,9 @@ pub enum Kind {
     Hold,
     /// The hit: 67 ms, the in-betweens gathering speed into it.
     Contact,
+    /// A hit that lands: a contact with the hit-stop and shake of the clip's weight (medium when
+    /// it has none) unless the frame gives its own.
+    Impact,
     /// The way back to rest after an action: 100 ms, slow at both ends.
     Recovery,
     /// A body pressed down (a landing, a crouch before a jump): 67 ms, settling.
@@ -128,6 +131,7 @@ impl Kind {
             "anticipation" => Kind::Anticipation,
             "hold" => Kind::Hold,
             "contact" => Kind::Contact,
+            "impact" => Kind::Impact,
             "recovery" => Kind::Recovery,
             "squash" => Kind::Squash,
             "stretch" => Kind::Stretch,
@@ -139,7 +143,7 @@ impl Kind {
     pub fn ms(self) -> f64 {
         match self {
             Kind::Anticipation | Kind::Hold => 167.0,
-            Kind::Contact | Kind::Squash => 67.0,
+            Kind::Contact | Kind::Impact | Kind::Squash => 67.0,
             Kind::Recovery => 100.0,
             Kind::Stretch => 33.0,
         }
@@ -150,7 +154,7 @@ impl Kind {
     /// they slow down (bunched at this one); a recovery is slow at both ends.
     pub fn ease(self) -> Ease {
         match self {
-            Kind::Contact | Kind::Stretch => Ease::In,
+            Kind::Contact | Kind::Impact | Kind::Stretch => Ease::In,
             Kind::Recovery => Ease::InOut,
             _ => Ease::Out,
         }
@@ -1173,6 +1177,22 @@ impl Weight {
             Weight::Heavy => 25.0,
         }
     }
+    /// The hit-stop of a blow that lands (`frame impact`), in ms: 3, 4 and 6 sixtieths.
+    pub fn hitstop(self) -> f64 {
+        match self {
+            Weight::Light => 50.0,
+            Weight::Medium => 70.0,
+            Weight::Heavy => 100.0,
+        }
+    }
+    /// The shake of that hit-stop, in px.
+    pub fn shake(self) -> i32 {
+        match self {
+            Weight::Light => 0,
+            Weight::Medium => 1,
+            Weight::Heavy => 2,
+        }
+    }
     /// The settle after a hit-stop, in ms.
     pub fn settle(self) -> f64 {
         match self {
@@ -2141,6 +2161,20 @@ mod tests {
         let mut light = Clip { weight: None, frames: vec![key(80.0, None, 4)], ..Clip::default() };
         weigh(&mut light);
         assert_eq!((light.frames[0].settle, light.frames[0].ease), (None, None), "no weight, no defaults");
+    }
+
+    #[test]
+    fn an_impact_takes_its_hit_stop_and_shake_from_the_weight_unless_told() {
+        let read = |clip: &str, frame: &str| {
+            let s = crate::sprite::format::parse(&format!("sprite t 2x1\nregion a #ff0000\nrows\naa\nend\nclip c{}\nframe 40\nframe {}\nend\n", clip, frame), &|_: &str| Err("none".to_string())).unwrap();
+            let k = s.clips[0].frames.iter().position(|f| f.hitstop > 0.0 || f.kind == Some(Kind::Impact));
+            k.map(|k| (s.clips[0].frames[k].hitstop, s.clips[0].frames[k].shake))
+        };
+        assert_eq!(read(" weight=heavy", "impact"), Some((100.0, 2)));
+        assert_eq!(read(" weight=light", "impact"), Some((50.0, 0)));
+        assert_eq!(read("", "impact"), Some((70.0, 1)), "no weight: a medium blow");
+        assert_eq!(read(" weight=heavy", "impact hitstop=30 shake=0"), Some((30.0, 0)), "the frame's own win");
+        assert_eq!(read(" weight=heavy", "contact"), None, "a contact keeps none");
     }
 
     #[test]

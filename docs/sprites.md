@@ -654,8 +654,11 @@ frame 70 tween=3 ease=out                     # 3 frames of 70 ms up to the rais
 ```
 
 **Key-pose kinds.** In place of `MS`, a frame may name its kind, which gives its time:
-`anticipation` and `hold` 167 ms, `contact` and `squash` 67 ms, `recovery` 100 ms, `stretch` 33 ms
+`anticipation` and `hold` 167 ms, `contact`, `impact` and `squash` 67 ms, `recovery` 100 ms, `stretch` 33 ms
 (the strike timing of the references: a short wind-up, a fast active part, a longer recovery).
+`impact` is a contact that lands: unless the frame says its own, it takes the hit-stop and shake
+of the clip's `weight=` (light 50 ms and none, medium 70 ms and 1 px, heavy 100 ms and 2 px;
+medium when the clip has no weight), and so the weight's settle after it.
 `frame anticipation 300` names the kind and overrides the time. `ease=spline tension=T` eases
 through the keys on a Catmull-Rom curve. On a model's stances every joint flows through the key
 before and the one after (its turn as a quaternion spline), so a long tween bends into an arc
