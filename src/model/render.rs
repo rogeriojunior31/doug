@@ -38,6 +38,13 @@ impl Camera {
 
 /// The pixel a point of the model (carried by a joint, given as at rest; or still) is drawn at, and
 /// whether a part of the figure other than that joint's stands before it.
+/// Where a point carried by `joint` (given as at rest) is seen on the drawing, unrounded.
+pub fn seen(m: &Model, pose: &Pose, yaw: f64, joint: usize, at: V3) -> (f64, f64) {
+    let pl = pose.places(&m.joints);
+    let (x, y, _) = Camera::new(m, yaw).see(pl[joint].put(at));
+    (x, y)
+}
+
 pub fn spot(m: &Model, pose: &Pose, yaw: f64, joint: Option<usize>, at: V3) -> (f64, f64, bool) {
     let pl = pose.places(&m.joints);
     let p = joint.map_or(at, |j| pl[j].put(at));

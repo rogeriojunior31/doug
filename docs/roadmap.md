@@ -276,8 +276,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   hitting frame, instead of 944 ms with the hold drawn; the default output is unchanged.
 - [ ] The game asks for `--hitstop data` and freezes from `hitstop` only on contact (its own
   freeze in `impact.gd` then replaces the drawn hold).
-- [ ] Per-frame named points (`export points hand.R tip feet`) in the Aseprite and Godot exports,
-  for blade hitboxes and body hurtboxes. Done when: a game can take reach from the art.
+- [x] Per-frame named points: `point NAME JOINT X,Y,Z` in a model, `export --points` in the
+  Aseprite JSON (cell pixels, the frame's final pose). Done: the game fighter's heavy with its two
+  blade tips, a foot and the head marked on the sheet, every mark on its place through the swing
+  and the smear. Not yet: the Godot export (no Godot export yet), hurtbox shapes (boxes per
+  solid), points of grid sprites (bones).
 - [ ] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on.
 - [ ] Detached parts (`piece ARM spin=8`) with their resting pose, for severed limbs and thrown
   weapons.

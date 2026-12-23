@@ -12,6 +12,9 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
         mirror: NAME.L also makes NAME.R
     solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
         strands: locks of hair round a ball's crown or along a limb; also a pleated cape
+    point NAME JOINT X,Y,Z
+        a point the joint carries, as at rest (a blade's tip); export --points NAME,... gives
+        each frame its place in the cell (a game's hitbox)
     face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP|#rrggbb ...
         drawn over the solids: rows split by `/`, `.` empty; turned ones face the screen's right;
         X,Y,Z a little inside the front of the face; the first is worn until a stance says `face NAME`

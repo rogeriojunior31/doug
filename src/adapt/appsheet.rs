@@ -136,6 +136,8 @@ pub struct Rendered {
     pub events: Vec<Vec<String>>,
     /// Each frame's hit-stop in ms, as data (`--hitstop data`); empty when it is drawn as frames.
     pub hitstop: Vec<f64>,
+    /// Each frame's named points (`--points`), on the canvas; empty when none were asked.
+    pub points: Vec<Vec<(String, f64, f64)>>,
 }
 
 impl Rendered {
@@ -144,18 +146,23 @@ impl Rendered {
     pub fn holds_as_data(&mut self, held: &[bool]) {
         let mut frames = Vec::new();
         let mut events = Vec::new();
+        let mut points = Vec::new();
         let mut stops: Vec<f64> = Vec::new();
         for (k, f) in std::mem::take(&mut self.frames).into_iter().enumerate() {
             match stops.last_mut() {
                 Some(s) if held.get(k).copied().unwrap_or(false) => *s += f.0,
                 _ => {
                     events.push(self.events.get(k).cloned().unwrap_or_default());
+                    if let Some(p) = self.points.get(k) {
+                        points.push(p.clone());
+                    }
                     frames.push(f);
                     stops.push(0.0);
                 }
             }
         }
         self.frames = frames;
+        self.points = points;
         self.events = if events.iter().any(|e| !e.is_empty()) { events } else { Vec::new() };
         self.hitstop = stops;
     }
@@ -534,6 +541,7 @@ mod tests {
             frames: crate::sprite::anim::render_clip(&s, &c.name).unwrap(),
             events: Vec::new(),
             hitstop: Vec::new(),
+            points: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));
         let a = read(SHEET).unwrap();

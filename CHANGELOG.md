@@ -37,6 +37,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
   `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
   6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+- `point NAME JOINT X,Y,Z` in a model and `doug export --points NAME,...` (and `points` in the MCP
+  `doug_export`): each frame's JSON says where those points (or joints) are in its cell, from the
+  frame's final pose, for a game's hitboxes on a blade's tip, a fist or a foot.
 
 ### Added (motion)
 

@@ -37,3 +37,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   rebuilding all 340 frames from the packed sheet and the JSON and comparing with the full sheet:
   0 pixels differ, colours and normal map. MCP `doug_export` takes `trim`; skill and docs say it.
   Peak memory of the fighter's export: 211 MB, 133 MB trimmed.
+- Named points for hitboxes: `point NAME JOINT X,Y,Z` and `export --points`. Each frame keeps its
+  final pose (`ClipFrame.posed`) from the model's build, so a point follows loose joints, overlap
+  and splines exactly. Checked by marking the points on the heavy's frames: blade tips at the
+  tips, the foot on the foot, through the smear frame. Unit tests: a point turns with its joint;
+  points land in cell pixels, leave with a hold, are absent where none were asked.

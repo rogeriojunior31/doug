@@ -48,7 +48,7 @@ pub struct Stance {
 }
 
 /// A solved stance: each joint's own turn and move, and the points its planted joints keep.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Pose {
     own: Vec<Own>,
     pins: Vec<(usize, V3)>,

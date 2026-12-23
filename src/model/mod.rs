@@ -11,7 +11,8 @@ pub mod vec;
 
 use crate::sprite::anim::Clip;
 use crate::sprite::{Region, Rgb, Sprite};
-use pose::{Joint, Pose, Stance};
+pub use pose::Pose;
+use pose::{Joint, Stance};
 use solid::Solid;
 use std::collections::HashMap;
 use crate::par::each;
@@ -62,6 +63,9 @@ pub struct Model {
     pub faces: Vec<Face>,
     pub stances: Vec<Stance>,
     pub shows: Vec<Show>,
+    /// Named points a joint carries (`point NAME JOINT X,Y,Z`, as at rest): a blade's tip, a fist,
+    /// a foot's sole, for an export to say where they are in each frame.
+    pub points: Vec<(String, usize, V3)>,
     /// How many solids the last `solid` line made (`cut` reads it).
     last: usize,
     /// The last `solid` was left out by its `when=`, and its cuts with it.
@@ -148,6 +152,21 @@ fn turn_clips(s: &mut Sprite) -> Result<(), String> {
     match names.windows(2).find(|w| w[0] == w[1]) {
         Some(w) if s.model.is_some() => Err(format!("clip {}: there twice (dirs= makes clips of these names)", w[0])),
         _ => Ok(()),
+    }
+}
+
+impl Model {
+    /// Where a named point (or a joint, by its name) is on the drawing in a frame posed `pose`
+    /// and seen at `yaw`, in pixels from the drawing's top-left. None: no such point or joint.
+    pub fn point(&self, name: &str, pose: &Pose, yaw: f64) -> Option<(f64, f64)> {
+        let (j, at) = match self.points.iter().find(|p| p.0 == name) {
+            Some(p) => (p.1, p.2),
+            None => {
+                let j = self.joints.iter().position(|j| j.name == name)?;
+                (j, self.joints[j].at)
+            }
+        };
+        Some(render::seen(self, pose, yaw, j, at))
     }
 }
 
@@ -259,6 +278,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         let loose = pose::hang(&m.joints, &mut posed, &ms, c.looped);
         for (i, f) in c.frames.iter_mut().enumerate() {
             let (Some(p), Some(pose)) = (&stances[i], &posed[i]) else { continue };
+            f.posed = Some((pose.clone(), p.yaw));
             let mut behind: Vec<usize> = Vec::new();
             for pin in &f.pins {
                 let (x, y, hid) = render::spot(&m, pose, p.yaw, pin.joint, pin.at);
@@ -477,6 +497,25 @@ mod tests {
         let f = &s.clips[0].frames[1];
         let (a, b) = (f.view.as_ref().expect("drawn"), f.bare_view.as_ref().expect("drawn"));
         assert!(a != b && s.views[a] != s.views[b]);
+    }
+
+    #[test]
+    fn a_point_turns_with_its_joint_and_each_frame_keeps_its_pose() {
+        let head = HEAD.replace("stance rest", "point fist arm.L 7,8,0\nstance rest");
+        let s = read(&format!("{}end\nclip c\nframe 40\nstance rest\nframe 40\nstance lean\nend\n", head)).expect("parses");
+        let m = s.model.as_ref().expect("a model");
+        let at = |k: usize, name: &str| {
+            let (pose, yaw) = s.clips[0].frames[k].posed.as_ref().expect("posed");
+            m.point(name, pose, *yaw).expect("a point")
+        };
+        // At rest the fist is 7 units right of the hips' middle, at its height (foot at 12,20).
+        let (x, y) = at(0, "fist");
+        assert!((x - 19.0).abs() < 1e-9 && (y - 12.0).abs() < 1e-9, "{} {}", x, y);
+        // Leaning 40 degrees, it swings up with the hips; a joint is a point too.
+        assert!(at(1, "fist").1 < y - 3.0);
+        assert!(at(1, "arm.L") != at(0, "arm.L") && m.point("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
+        // A point may not take a joint's name.
+        assert!(read(&HEAD.replace("stance rest", "point hips arm.L 0,0,0\nstance rest")).is_err());
     }
 
     #[test]

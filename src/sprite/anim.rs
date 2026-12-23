@@ -291,6 +291,8 @@ pub struct ClipFrame {
     pub stance: Option<crate::model::Posed>,
     /// The drawing without its blades' smears, for the checks that measure the body.
     pub bare_view: Option<String>,
+    /// A model's frame: its final pose (loose joints swung) and yaw, for named points.
+    pub posed: Option<(crate::model::Pose, f64)>,
 }
 
 impl ClipFrame {

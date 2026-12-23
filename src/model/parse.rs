@@ -325,6 +325,16 @@ impl Model {
                 st.face.retain(|&o| faces[o].joint != j);
                 st.face.push(k);
             }
+            "point" => {
+                // point NAME JOINT X,Y,Z: a point the joint carries, as at rest.
+                l.known(&[])?;
+                let [name, joint, at] = l.bare[..] else { return Err("point NAME JOINT X,Y,Z (a point the joint carries, as at rest)".to_string()) };
+                if self.points.iter().any(|p| p.0 == name) || self.joints.iter().any(|j| j.name == name) {
+                    return Err(format!("point '{}': the name is taken", name));
+                }
+                let j = self.joint(joint)?;
+                self.points.push((name.to_string(), j, v3(at)?));
+            }
             "face" => {
                 // face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=COLOUR ...
                 const USE: &str = "face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP|#rrggbb ...";

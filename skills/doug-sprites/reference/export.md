@@ -44,6 +44,10 @@ the cell); check that the game's importer does before switching.
 doug export imp.char --format aseprite --trim -o imp_trim.json
 ```
 
+For hitboxes, a model's file names points (`point edge.R hand.R 0,8,30`, the blade's far end as at
+rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's JSON
+(`"points": {"edge.R": [x, y]}`, in the cell's pixels), following the swing exactly.
+
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
 after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this
 is much faster than one `doug` a sheet (and never run several `doug build` at once).

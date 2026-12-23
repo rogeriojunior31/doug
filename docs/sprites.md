@@ -194,7 +194,7 @@ made when it is not there, for an app with no project folder.
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
-| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it (see Aseprite) |
+| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it, `points` names points each frame carries (see Aseprite) |
 | `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time |
 
 It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
@@ -267,6 +267,7 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [spring=F,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `loose` (0 to 5, 1 a braid) lets it swing by itself in clips, below; `mirror` on a `NAME.L` or `.R` joint makes its twin |
 | `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `strands` parts it into N locks round a ball's crown or along a limb (hair, a pleated cape); `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
+| `point NAME JOINT X,Y,Z` | A named point the joint carries, given as at rest (a blade's tip: the blade's far end); `export --points` says where it is in every frame. A joint's name is a point too |
 | `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
 | `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the six lines below fill it |
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
@@ -974,6 +975,14 @@ Aseprite writes a trimmed sheet: a reader draws the piece at the cell's corner p
 `spriteSourceSize.x, .y`. A fighter's 340 frames go from 6000x3640 to 1326x1302 (the PNG three
 times faster to write and less than half the bytes), each frame the same pixels. `--normals` comes
 out in the same layout; `--split-fx` does not go with it yet.
+
+`--points NAME,...` (a model's file) gives each frame the places of the model's named points
+(`point` lines) or joints: `"points": {"edge.L": [158, 96.7], "foot.L": [115.4, 125.4]}`, in the
+cell's pixels from its top-left (the space of `spriteSourceSize`, so a trimmed frame needs no other
+offset), to a tenth of a pixel. They follow the frame's final pose (loose joints swung, overlap,
+splines), its shift and the clip's corner; `--upscale 2` doubles them, `--hitstop data` drops them
+with the hold. A game puts its hitboxes on them: a blade's tip, a fist, a foot. In a `floor` clip
+a body pressed onto its feet is not followed.
 
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
