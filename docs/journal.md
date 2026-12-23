@@ -96,3 +96,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   bytes of a piece), joined by an empty stored block; Adler-32 in pieces too, joined by its sum
   rule. 235 to 46 ms; 617 bytes more in 958 KB; Python's zlib reads it and checks the sum. Under
   a piece nothing changes, so the regression's reference sheet stays byte for byte.
+- 120 of the game's jobs (`doug build --force`): 20.7 s before tonight (b25e809), 18.7 s now. In a
+  build the jobs already ran side by side, so the PNG on one core cost less than in one export.
+  Summed over the jobs: model drawn 28 s, clips 6 s, PNG 4.5 s, layout 1 s. In one draw the ray
+  loop is 72% (1.01 of 1.41 s on one core), the passes after it 0.18 s, the shading 0.06 s. What
+  is left there changes where rays stop, so bytes; not done blind.
