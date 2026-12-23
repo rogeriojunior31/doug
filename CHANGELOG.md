@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-23
+
 ### Added (parts for models)
 
 - `build JOINT [long=K] [wide=K] [thick=K] [mirror]` in a model: a longer bone, a wider offset or

@@ -3,18 +3,17 @@ an AI agent you talk to. One program, nothing else to install.
 
 **New in this version**
 
-- Faster: a model's drawings, an export and the PNG writing run on every core, a ray stops at the
-  nearest solid, repeated poses are drawn once. A game fighter's sheet exports in 1 to 2 s instead
-  of 3 to 6.6 s, the same bytes. `DOUG_THREADS=N` caps the cores, `DOUG_TIME=1` times each step.
-- For a game engine: `doug export --trim` (frames cut to their pixels, packed), `--normals` from a
-  model's solids, `--packed` (one RGBA texture: palette index, normal, shine in grey steps, with a
-  32-wide palette, `--skins` a row each), `--colours N`, `--areas` and `--hull N` (hit areas as
-  capsules and convex polygons), `--mask` (what a hand carries, lit), `--points`, `--hitstop data`,
-  `--split-fx`.
-- Livelier motion: `overlap=`, `ease=spline`, `ease=back`, `settle=`, `weight=light|medium|heavy`,
-  springs on loose joints, `steps` for a planted foot, `from=STANCE`, events on frames.
-- `doug build` runs many exports in one process and skips what has not changed; `doug live`,
-  `doug look` and `doug notes` to see and review; MCP tools for each.
+- Godot 4: `doug export --godot` writes a `SpriteFrames` `.tres` Godot loads as it is (an
+  animation per clip, loops, durations, the trimmed PNG as atlas pieces), with events, hit-stop,
+  points, hit areas and polygons as metadata, and one for each sheet laid out with it (packed,
+  normals, mask, effects).
+- `--weapon` (with `--mask`): what the hands carry on an atlas of its own, to draw over the body
+  exported without it.
+- Motion: `breathe=JOINT` keeps a held pose breathing, `frame impact` takes its hit-stop and shake
+  from the clip's weight, and `check --motion` measures each clip's dead hold.
+- Bodies: `part` ... `end part` and `use NAME on=JOINT` put a helm, shield or pauldron on any
+  body, `build JOINT long= wide= thick=` reshapes one with its solids following, and
+  `doug make --each ... --pick N --seed S` picks a few mixes for a crowd.
 
 **Install.** Download the archive for your system, unpack it, and in its folder run:
 
