@@ -328,6 +328,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     let mut up2 = false;
     let mut gradient: Option<Vec<crate::sprite::Rgb>> = None;
     let mut mirror = false;
+    let mut shadow: Option<[u8; 3]> = None;
     let mut rim: Option<crate::sprite::Rgb> = None;
     let mut i = 0;
     while i < args.len() {
@@ -338,6 +339,16 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             "--set" => { sets.push(slot_value(&val(i)?)?); i += 1; }
             "--normals" => normals = true,
             "--mirror" => mirror = true,
+            "--silhouette" => {
+                // Every pixel of the figure in one flat colour (black unless given): does it read?
+                match args.get(i + 1).filter(|v| v.starts_with('#')) {
+                    Some(v) => {
+                        shadow = Some(crate::sprite::hex(v).ok_or("--silhouette takes a colour #rrggbb")?);
+                        i += 1;
+                    }
+                    None => shadow = Some([0, 0, 0]),
+                }
+            }
             "--rim" => { rim = Some(crate::sprite::hex(&val(i)?).ok_or("--rim is a colour #rrggbb")?); i += 1; }
             "--gradient" => {
                 // #c0,#c1,... dark to light, or gen=#base[:steps] for a generated ramp.
@@ -405,6 +416,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
        --water [#rrggbb] shows it at a water's edge with its rippling reflection
        --gradient #c0,#c1,...|gen=#base[:steps] recolours it through a ramp by value (a biome, a mood)
        --mirror flips it to face the other way
+       --silhouette [#rrggbb] fills the figure with one flat colour (black): read by its shape alone
        --rim #rrggbb sets the rim colour of the light (the edge away from it)
        --upscale 2 doubles it with MMPX (pixel-art aware, no new colour) before --scale".to_string());
     }
@@ -413,6 +425,9 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     }
     if normals && light.is_some() {
         return Err("--normals and --light: pick one".to_string());
+    }
+    if shadow.is_some() && (normals || light.is_some() || gradient.is_some()) {
+        return Err("--silhouette is one flat colour: it does not go with --normals, --light or --gradient".to_string());
     }
     // A still picture draws none of a model's clips (their stances are a drawing each).
     let s = if clip.is_none() && !every && !grid && angles.is_none() {
@@ -435,6 +450,9 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             None => f,
         };
         let f = if mirror { crate::sprite::light::mirror(&f) } else { f };
+        if let Some(c) = shadow {
+            return crate::sprite::Frame { px: f.px.iter().map(|p| p.map(|_| c)).collect(), ..f };
+        }
         if normals {
             return normal_map(&f, &cxl);
         }
@@ -2254,6 +2272,25 @@ mod tests {
                 (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
             }
         }
+    }
+
+    #[test]
+    fn a_silhouette_is_the_figure_in_one_flat_colour() {
+        let dir = temp_dir("silhouette");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        std::fs::write(p("a.char"), "sprite a 3x1\nregion a #ff0000\nregion b #00ff00\nrows\nab.\nend\n").unwrap();
+        let run = |extra: &[&str]| {
+            let mut args: Vec<String> = vec![p("a.char"), "-o".into(), p("s.txt")];
+            args.extend(extra.iter().map(|s| s.to_string()));
+            cmd_sprite(&args)
+        };
+        run(&["--silhouette"]).expect("draws");
+        let text = std::fs::read_to_string(p("s.txt")).unwrap();
+        assert!(text.contains("#000000") && !text.contains("#ff0000") && !text.contains("#00ff00"), "{}", text);
+        run(&["--silhouette", "#203040"]).expect("draws");
+        assert!(std::fs::read_to_string(p("s.txt")).unwrap().contains("#203040"));
+        assert!(run(&["--silhouette", "--light", "day"]).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

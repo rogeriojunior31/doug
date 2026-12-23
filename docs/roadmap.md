@@ -278,6 +278,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   weapon's mesh, per frame"). Done: the fighter's swords and boots, checked drawn over the frames.
   Not yet: a `point` on a straight blade does not follow the small turn that evens the blade's
   steps (up to 0.7 px off the drawn tip); the areas do.
+- [x] A silhouette view: `doug sprite --silhouette` fills the figure black (the game's phase 0
+  silhouette test). Done: today's four fighters side by side read apart.
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

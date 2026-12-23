@@ -30,7 +30,8 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
    `foot.L`. Write one side with `mirror`. Feet are `steady`; a hand that holds a weapon gets
    `axis=` along it.
 3. **Big solids** (trunk, head, limbs), then look at front, side and three-quarter views. Fix the
-   silhouette before any detail.
+   silhouette before any detail: `doug sprite FILE --silhouette -o s.png --scale 4` fills it black,
+   and a cast's characters should each be told apart by that alone.
 4. **Clothes and gear**: `cloth` for skirts, coats and capes, `cut` for hood openings and coat
    fronts, `blade` for weapons. A detail under 1.5 pixels disappears.
    Hair is a ball with `strands=9` cut back over the brow; a braid or cape hangs from a `loose=1`

@@ -73,6 +73,7 @@ doug sprite examples/artist/courier.char --light neon --rim '#ffe070' -o c.png  
 doug sprite examples/artist/castellan.char --gradient gen=#4a7a5a:6 -o jade.png   # a gradient map: every colour by its lightness through a ramp
 doug sprite examples/artist/castellan.char --gradient '#1a1020,#4a2030,#9a3a30,#e08040,#f8d890' -o ember.png
 doug sprite examples/artist/castellan.char --mirror -o left.png   # facing the other way
+doug sprite examples/artist/castellan.char --silhouette -o shadow.png --scale 4  # filled black: does it read by its shape alone? (--silhouette '#rrggbb' for another colour)
 doug sprite examples/artist/castellan.char --upscale 2 -o big.png --scale 3  # MMPX 2x: diagonals smoothed, no new colour
 doug export examples/artist/courier.char --format aseprite --upscale 2 -o c2.json  # the sheet at 2x
 doug sprite examples/artist/castellan.char --water --light night -o pond.png --scale 5  # at a water's edge, its reflection rippling

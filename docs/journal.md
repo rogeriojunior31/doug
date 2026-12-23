@@ -75,3 +75,6 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   Drawn over the fighter's light: the capsules sit on both swords and the boot, and on the swing
   frame on the blade, not its smear. Also seen: a `point` on a straight blade is up to 0.7 px off
   the drawn blade, which is turned a little so its line steps evenly; the areas follow the drawing.
+- `doug sprite --silhouette`: the game's phase 0 asks for the rework's characters "in flat black, at
+  the game's scale, each told apart by its shadow alone". The four of today's cast side by side
+  read apart (short blade and crest, spear, horns, round shield).
