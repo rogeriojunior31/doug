@@ -1688,26 +1688,23 @@ pub fn render_bones(s: &Sprite, view: Option<&str>) -> Result<Frame, String> {
 
 /// `render_clip`; with `bones`, each frame has its bones drawn over it (`mark_bones`).
 pub fn render_clip_with(s: &Sprite, name: &str, bones: bool) -> Result<Vec<(f64, Frame)>, String> {
-    render_clip_full(s, name, bones, true)
+    render_clip_full(s, name, bones, true, None)
 }
 
 /// Every frame of a clip without its afterimages or dissolve (lint judges the body's pixels; a
 /// trail has no outline of its own, and dissolve shatters the body into noise pixels on purpose).
 pub fn render_clip_untrailed(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
-    let mut b = s.clone();
-    for c in b.clips.iter_mut().filter(|c| c.name == name) {
+    render_clip_full(s, name, false, false, Some(&|c: &mut Clip| {
         for f in c.frames.iter_mut() {
             f.dissolve = None;
         }
-    }
-    render_clip_full(&b, name, false, false)
+    }))
 }
 
 /// Every frame of a clip without its afterimages, smears and effects (the motion checks measure
 /// the body, not its trail or the dust it raises).
 pub fn render_clip_bare(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, String> {
-    let mut b = s.clone();
-    for c in b.clips.iter_mut().filter(|c| c.name == name) {
+    render_clip_full(s, name, false, false, Some(&|c: &mut Clip| {
         for f in c.frames.iter_mut() {
             f.fx.clear();
             if f.bare_view.is_some() {
@@ -1720,15 +1717,26 @@ pub fn render_clip_bare(s: &Sprite, name: &str) -> Result<Vec<(f64, Frame)>, Str
                 }
             }
         }
-    }
-    render_clip_full(&b, name, false, false)
+    }))
 }
 
-fn render_clip_full(s: &Sprite, name: &str, bones: bool, trails: bool) -> Result<Vec<(f64, Frame)>, String> {
-    let clip = s.clips.iter().find(|c| c.name == name).ok_or_else(|| {
+/// A clip's frames; with `edit`, of a copy of the clip changed so (the sprite, with every
+/// drawing of its model, is never copied).
+fn render_clip_full(s: &Sprite, name: &str, bones: bool, trails: bool, edit: Option<&dyn Fn(&mut Clip)>) -> Result<Vec<(f64, Frame)>, String> {
+    let found = s.clips.iter().find(|c| c.name == name).ok_or_else(|| {
         let names: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
         format!("{}: no clip '{}' (has: {})", s.name, name, names.join(", "))
     })?;
+    let changed;
+    let clip = match edit {
+        Some(e) => {
+            let mut c = found.clone();
+            e(&mut c);
+            changed = c;
+            &changed
+        }
+        None => found,
+    };
     let pieces = pieces(s)?;
     let held = held(s);
     let lib = Library { pics: &s.pics, pieces: &pieces, held: &held };

@@ -343,6 +343,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,
   guard break, charge hold, a boss's phase change.
 - [ ] File composition: `include`, stance and clip inheritance across files, shared `lint allow`.
+- [x] The full export: the heavy fighter with every side sheet in 2.05 s instead of 3.8 s, the
+  same bytes (its 29 files and the medium fighter's 17 compared). Found: `--split-fx` copied the
+  whole sprite once a clip (0.4 s); normals and masks traced each frame apart, two or three times
+  for a weapon; every side sheet packed the sheet again (0.13 s each). Left: drawing the model
+  (0.55 s) and the 314 traces (0.25 s) are most of what remains.
 - [x] The cards cover the language: a test fails on any line, setting or option on no card; a `game`
   card; the skill's task table, `reference/game.md` and two scripts for a cast. Done: 7 lines, 19
   settings and 21 options had been on no card (the MCP's agents never saw `build`, `breathe=`,

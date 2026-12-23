@@ -25,16 +25,6 @@ pub fn export_trimmed(name: &str, w: usize, h: usize, clips: &[Rendered], image:
     export_from(name, w, h, clips, clips, image, version, true, 0)
 }
 
-/// The sheet of `clips` (its pixels, RGBA `w * h`, and its JSON; `image` is the PNG's file name for
-/// `meta.image`), laid as `like` is: the same clips, frames and canvases, so a sheet that lies over
-/// another frame for frame (normals, effects) is laid from that one (`like` is `clips` for a sheet
-/// of its own). `trim`: each frame cut to its pixels and each repeated picture kept once, packed.
-/// `hull`: with hit areas, each joint's also as one convex polygon of at most that many corners
-/// (`"hulls"`; 0 for none).
-pub fn export_like(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool, hull: usize) -> (usize, usize, Vec<u8>, String) {
-    export_from(name, w, h, clips, like, image, version, trim, hull)
-}
-
 /// A frame's piece of a trimmed sheet: where it is on the sheet, its size, and where it sits in
 /// the cell.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,8 +82,20 @@ fn pack(cells: &[(usize, usize, &crate::sprite::Frame)]) -> ((usize, usize), Vec
     ((sw.max(1), sh.max(1)), pieces, draws)
 }
 
-fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool, hull: usize) -> (usize, usize, Vec<u8>, String) {
-    // The cell: every canvas, placed by its origin.
+/// Where each frame of a sheet goes: the cell (every canvas placed by its origin), and trimmed,
+/// each frame's packed piece. Laid out once, it places any sheet of the same frames (normals,
+/// masks, effects) without packing again.
+pub struct Plan {
+    x0: i32,
+    y0: i32,
+    cw: usize,
+    ch: usize,
+    size: (usize, usize),
+    packed: Option<(Vec<Piece>, Vec<Option<usize>>)>,
+}
+
+/// The plan of a sheet of `clips`, packed by the pictures of `like` when trimmed.
+pub fn plan(w: usize, h: usize, clips: &[Rendered], like: &[Rendered], trim: bool) -> Plan {
     let (mut x0, mut y0, mut x1, mut y1) = (0i32, 0i32, w as i32, h as i32);
     for c in clips {
         if let Some((_, f)) = c.frames.first() {
@@ -105,32 +107,31 @@ fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rende
     }
     let (cw, ch) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let cols = clips.iter().map(|c| c.frames.len()).max().unwrap_or(0).max(1);
-    let (mut sw, mut sh) = (cw * cols, ch * clips.len().max(1));
-    // Trimmed: every frame's piece, packed.
+    let mut size = (cw * cols, ch * clips.len().max(1));
     let packed = trim.then(|| {
         let cells: Vec<(usize, usize, &crate::sprite::Frame)> = like.iter().flat_map(|c| c.frames.iter().map(move |(_, f)| ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize, f))).collect();
-        pack(&cells)
+        let (wh, pieces, draws) = pack(&cells);
+        size = wh;
+        (pieces, draws)
     });
-    if let Some(((w, h), _, _)) = &packed {
-        (sw, sh) = (*w, *h);
-    }
-    // Room for a byte more a row, so `io::png_owned` writes the PNG without a second copy.
+    Plan { x0, y0, cw, ch, size, packed }
+}
+
+/// The sheet's RGBA pixels, `clips` drawn where `plan` puts each frame: its width, height and
+/// bytes (with room for a byte more a row, so `io::png_owned` writes the PNG without a copy).
+pub fn pixels(plan: &Plan, clips: &[Rendered]) -> (usize, usize, Vec<u8>) {
+    let (sw, sh) = plan.size;
     let mut px = Vec::with_capacity(sw * sh * 4 + sh);
     px.resize(sw * sh * 4, 0u8);
-    let rect = |x: usize, y: usize, w: usize, h: usize| Json::Obj(vec![("x".into(), Json::Num(x as f64)), ("y".into(), Json::Num(y as f64)), ("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
-    let size = |w: usize, h: usize| Json::Obj(vec![("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
-    let (mut frames, mut tags) = (Vec::new(), Vec::new());
     let mut n = 0usize;
     for (row, c) in clips.iter().enumerate() {
-        let from = n;
-        for (k, (ms, f)) in c.frames.iter().enumerate() {
-            // The canvas's top-left within the cell.
-            let (dx, dy) = ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize);
+        for (k, (_, f)) in c.frames.iter().enumerate() {
+            let (dx, dy) = ((-c.origin.0 - plan.x0) as usize, (-c.origin.1 - plan.y0) as usize);
             // Where the cell's top-left falls on the sheet; trimmed, the piece's top-left less its
             // place in the cell, and drawn only by the first frame with that picture.
-            let (ox, oy, draw) = match &packed {
-                None => ((k * cw) as i64, (row * ch) as i64, true),
-                Some((_, pieces, draws)) => {
+            let (ox, oy, draw) = match &plan.packed {
+                None => ((k * plan.cw) as i64, (row * plan.ch) as i64, true),
+                Some((pieces, draws)) => {
                     let p = pieces[n];
                     (p.at.0 as i64 - p.off.0 as i64, p.at.1 as i64 - p.off.1 as i64, draws[n].is_some())
                 }
@@ -146,9 +147,37 @@ fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rende
                     }
                 }
             }
-            let (frame, trimmed, source) = match &packed {
+            n += 1;
+        }
+    }
+    (sw, sh, px)
+}
+
+#[cfg(test)]
+fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool, hull: usize) -> (usize, usize, Vec<u8>, String) {
+    export_with(name, w, h, &plan(w, h, clips, like, trim), clips, image, version, hull)
+}
+
+/// The sheet of `clips` (its pixels, RGBA, and its JSON; `image` is the PNG's file name for
+/// `meta.image`) on a plan made already (`plan`), so the sheets laid out with it (normals,
+/// effects, masks) share one packing. `hull`: with hit areas, each joint's also as one convex
+/// polygon of at most that many corners (`"hulls"`; 0 for none).
+pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendered], image: &str, version: &str, hull: usize) -> (usize, usize, Vec<u8>, String) {
+    let (sw, sh, px) = pixels(plan, clips);
+    let (x0, y0, cw, ch) = (plan.x0, plan.y0, plan.cw, plan.ch);
+    let packed = plan.packed.as_ref();
+    let rect = |x: usize, y: usize, w: usize, h: usize| Json::Obj(vec![("x".into(), Json::Num(x as f64)), ("y".into(), Json::Num(y as f64)), ("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
+    let size = |w: usize, h: usize| Json::Obj(vec![("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
+    let (mut frames, mut tags) = (Vec::new(), Vec::new());
+    let mut n = 0usize;
+    for (row, c) in clips.iter().enumerate() {
+        let from = n;
+        for (k, (ms, _)) in c.frames.iter().enumerate() {
+            // The canvas's top-left within the cell.
+            let (dx, dy) = ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize);
+            let (frame, trimmed, source) = match packed {
                 None => (rect(k * cw, row * ch, cw, ch), false, rect(0, 0, cw, ch)),
-                Some((_, pieces, _)) => {
+                Some((pieces, _)) => {
                     let p = pieces[n];
                     (rect(p.at.0, p.at.1, p.size.0, p.size.1), true, rect(p.off.0, p.off.1, p.size.0, p.size.1))
                 }
@@ -317,7 +346,7 @@ mod tests {
         // its own piece where its colour frame is.
         let (colour, normal) = (clip(r, g), clip(Some([128, 128, 255]), Some([128, 128, 255])));
         let (w1, h1, _, j1) = export_trimmed("a", 2, 1, std::slice::from_ref(&colour), "a.png", "1");
-        let (w2, h2, px, _) = export_like("a", 2, 1, std::slice::from_ref(&normal), std::slice::from_ref(&colour), "a.png", "1", true, 0);
+        let (w2, h2, px, _) = export_from("a", 2, 1, std::slice::from_ref(&normal), std::slice::from_ref(&colour), "a.png", "1", true, 0);
         assert_eq!((w1, h1), (w2, h2));
         let v = json::parse(&j1).unwrap();
         let fr = v.get("frames").unwrap().as_arr().unwrap();

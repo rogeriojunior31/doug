@@ -177,12 +177,25 @@ impl Model {
     }
 
     /// Each pixel's surface normal on a `w` x `h` drawing of a pose: `render::normals`.
+    #[cfg(test)]
     pub fn normals(&self, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<[f64; 3]>> {
         render::normals(self, w, h, pose, yaw)
     }
 
+    /// Each pixel's first solid and its normal: `render::hits`.
+    pub fn hits(&self, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<(usize, [f64; 3])>> {
+        render::hits(self, w, h, pose, yaw)
+    }
+
+    /// Which solids the named joints carry: `render::carried`. None for a name that is no joint.
+    pub fn carried(&self, joints: &[String]) -> Option<Vec<bool>> {
+        let js = joints.iter().map(|n| self.joints.iter().position(|j| &j.name == n)).collect::<Option<Vec<usize>>>()?;
+        Some(render::carried(self, &js))
+    }
+
     /// Where the drawing shows what the named joints carry: `render::mask`. None for a name that is
     /// no joint.
+    #[cfg(test)]
     pub fn mask(&self, joints: &[String], w: usize, h: usize, pose: &Pose, yaw: f64) -> Option<Vec<bool>> {
         let js = joints.iter().map(|n| self.joints.iter().position(|j| &j.name == n)).collect::<Option<Vec<usize>>>()?;
         Some(render::mask(self, w, h, pose, yaw, &js))

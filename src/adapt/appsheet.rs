@@ -148,6 +148,12 @@ pub struct Rendered {
 }
 
 impl Rendered {
+    /// The same clip with other pictures (its normals, a mask, its packed form), frame for frame,
+    /// without copying its own pictures first.
+    pub fn with_frames(&self, frames: Vec<(f64, Frame)>) -> Rendered {
+        Rendered { name: self.name.clone(), looped: self.looped, origin: self.origin, frames, events: self.events.clone(), hitstop: self.hitstop.clone(), points: self.points.clone(), areas: self.areas.clone(), deep: Vec::new() }
+    }
+
     /// Hit-stop as data: each hold (`held`, one a frame) leaves the clip, and its time goes to the
     /// frame before it, the one that hits.
     pub fn holds_as_data(&mut self, held: &[bool]) {

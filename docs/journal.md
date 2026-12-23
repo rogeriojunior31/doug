@@ -206,3 +206,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   `reference/game.md` and two scripts (review a cast, export it for Godot), both run by the skill
   check. `motion.md` stays one file: it is all hand-drawn rows and bones, already apart from the
   model clips in `model.md`.
+- The full export, timed step by step with new `DOUG_TIME` laps: 3.8 s for the heavy fighter
+  with everything. Spreading the per-frame work over the cores alone did nothing: the cost was
+  elsewhere. Three causes: `render_clip_bare` cloned the whole sprite (every model drawing) once
+  a clip, 0.4 s of `--split-fx`; each frame was traced for its normals, its mask and again for a
+  weapon, the long clip on one core; and each side sheet packed the sheet again. Now one trace a
+  pose for all clips (`render::hits`), one plan for every side sheet (`aseprite::plan`), a copy
+  of one clip. 2.05 s, every file the same bytes.

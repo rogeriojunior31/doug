@@ -1673,6 +1673,36 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // With --split-fx: the body without smears, effects and afterimages, and beside it the
     // effects alone (the pixels the full frame has over the body), frame for frame.
     let mut fx = Vec::new();
+    // What the rays meet in each frame (solid and normal) for the normals and masks: traced once
+    // a pose across every clip (a hold, a guard many clips share), all of them on the cores at once.
+    let mut traced_by: std::collections::HashMap<&String, Vec<Option<usize>>> = std::collections::HashMap::new();
+    let mut todo = Vec::new();
+    if let (true, Some(_)) = (normals || packed || !mask.is_empty(), s.model.as_ref()) {
+        let mut first: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for n in &names {
+            let Some(c) = s.clips.iter().find(|c| &c.name == n) else { continue };
+            let ids = c
+                .frames
+                .iter()
+                .map(|f| {
+                    let (pose, yaw) = f.posed.as_ref()?;
+                    Some(*first.entry(format!("{:?} {}", pose, yaw)).or_insert_with(|| {
+                        todo.push((pose, *yaw));
+                        todo.len() - 1
+                    }))
+                })
+                .collect();
+            traced_by.insert(n, ids);
+        }
+    }
+    let t = std::time::Instant::now();
+    let traces: Vec<Vec<Option<(usize, [f64; 3])>>> = match s.model.as_ref() {
+        Some(m) => crate::par::each(&todo, |(pose, yaw)| m.hits(s.w, s.h, pose, *yaw)),
+        None => Vec::new(),
+    };
+    if !todo.is_empty() {
+        crate::par::lap(&format!("{} poses traced", todo.len()), t);
+    }
     // The clips are drawn side by side on the cores, and kept in their order.
     type Pairs = std::collections::HashMap<([u8; 3], [u8; 3]), usize>;
     let one = |n: &String| -> Result<(crate::adapt::appsheet::Rendered, Option<crate::adapt::appsheet::Rendered>, Vec<Pairs>, Option<crate::adapt::appsheet::Rendered>), String> {
@@ -1709,15 +1739,16 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             areas.iter().filter_map(|a| m.area(a, pose, *yaw).map(|caps| (a.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))).collect()
         };
         let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
+        // What the rays meet in each frame (solid and normal), traced once a pose: a hold or a
+        // repeated pose is one trace, and the normals and the masks share it.
+        let traced = traced_by.get(n).map_or(&[][..], |t| t.as_slice());
+        let trace_of = |k: usize| traced.get(k).copied().flatten().map(|i| &traces[i]);
         // With --normals, a model's frames get their normals from its solids, placed as the frame is.
         let deep: Vec<crate::sprite::Frame> = match (normals || packed, s.model.as_ref()) {
-            (true, Some(m)) if c.frames.iter().all(|f| f.posed.is_some()) && c.frames.len() == frames.len() => c
-                .frames
-                .iter()
-                .zip(&frames)
-                .map(|(f, (_, pic))| {
-                    let (pose, yaw) = f.posed.as_ref().expect("posed");
-                    let grid = m.normals(s.w, s.h, pose, *yaw);
+            (true, Some(_)) if c.frames.iter().all(|f| f.posed.is_some()) && c.frames.len() == frames.len() => {
+                let jobs: Vec<_> = c.frames.iter().zip(&frames).enumerate().collect();
+                crate::par::each(&jobs, |&(k, (f, (_, pic)))| {
+                    let grid: Vec<Option<[f64; 3]>> = trace_of(k).expect("traced").iter().map(|c| c.map(|c| c.1)).collect();
                     let (dx, dy) = (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1);
                     let enc = |v: f64| ((v * 0.5 + 0.5) * 255.0).round().clamp(0.0, 255.0) as u8;
                     let mut px = vec![None; pic.w * pic.h];
@@ -1730,7 +1761,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     }
                     crate::sprite::Frame { w: pic.w, h: pic.h, px }
                 })
-                .collect(),
+            }
             _ => Vec::new(),
         };
         // Each skin's colour on each of this clip's pixels, counted by the colour drawn here.
@@ -1748,15 +1779,15 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         // With --mask, white where the frame shows what the joints carry, placed as the frame is.
         let mut masked = None;
         if let (false, Some(m)) = (mask.is_empty(), s.model.as_ref()) {
-            let mut out = Vec::new();
-            for (f, (ms, pic)) in c.frames.iter().zip(&frames) {
+            let carried = m.carried(mask).unwrap_or_default();
+            let jobs: Vec<_> = c.frames.iter().zip(&frames).enumerate().collect();
+            let out: Vec<(f64, crate::sprite::Frame)> = crate::par::each(&jobs, |&(k, (f, (ms, pic)))| {
                 let mut px = vec![None; pic.w * pic.h];
-                if let Some((pose, yaw)) = f.posed.as_ref() {
-                    let grid = m.mask(mask, s.w, s.h, pose, *yaw).unwrap_or_default();
+                if let (Some((_, _)), Some(seen)) = (f.posed.as_ref(), trace_of(k)) {
+                    let grid: Vec<bool> = seen.iter().map(|c| c.is_some_and(|c| carried.get(c.0) == Some(&true))).collect();
                     // For --weapon, where any solid is: a drawn pixel none is under (the outline the
                     // style draws round the weapon) goes with the weapon when it touches it.
-                    let all: Vec<String> = m.joints.iter().map(|j| j.name.clone()).collect();
-                    let any = if weapon { m.mask(&all, s.w, s.h, pose, *yaw).unwrap_or_default() } else { Vec::new() };
+                    let any: Vec<bool> = if weapon { seen.iter().map(|c| c.is_some()).collect() } else { Vec::new() };
                     let mut bare = vec![false; pic.w * pic.h];
                     let (dx, dy) = (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1);
                     for (k, on) in grid.iter().enumerate() {
@@ -1789,8 +1820,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                         }
                     }
                 }
-                out.push((*ms, crate::sprite::Frame { w: pic.w, h: pic.h, px }));
-            }
+                (*ms, crate::sprite::Frame { w: pic.w, h: pic.h, px })
+            });
             masked = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: out, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
         }
         let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, deep };
@@ -1925,20 +1956,25 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         }
         all
     });
-    let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, like.as_deref().unwrap_or(what), &image, VERSION, trim, hull);
-    let (w, h, px, text) = lay(&clips);
+    // One packing for the sheet and every sheet laid out as it (effects, mask, normals, packed).
+    let plan = crate::adapt::aseprite::plan(sw, sh, &clips, like.as_deref().unwrap_or(&clips), trim);
+    let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(&plan, what);
+    let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, &plan, &clips, &image, VERSION, hull);
     crate::par::lap("sheet laid out", t);
     let t = std::time::Instant::now();
     write(&png, crate::io::png_owned(w, h, px))?;
     crate::par::lap("png written", t);
+    let t = std::time::Instant::now();
     if split {
-        let (w, h, px, _) = lay(&fx);
+        let (w, h, px) = lay(&fx);
         write(&format!("{}_fx.png", base), crate::io::png_owned(w, h, px))?;
     }
     if !masks.is_empty() {
-        let (w, h, px, _) = lay(&masks);
+        let (w, h, px) = lay(&masks);
         write(&format!("{}_mask.png", base), crate::io::png_owned(w, h, px))?;
     }
+    crate::par::lap("effects and mask sheets", t);
+    let t = std::time::Instant::now();
     // --weapon: the colours under the mask (what the joints carry, as seen) on a sheet of their
     // own, trimmed and laid out by themselves, with its own JSON: over the body exported without
     // the weapon it gives the whole frame back, and where the weapon is behind, nothing shows.
@@ -1947,28 +1983,23 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             .iter()
             .zip(&masks)
             .map(|(c, m)| {
-                let mut w = c.clone();
-                w.deep.clear();
-                for ((_, f), (_, g)) in w.frames.iter_mut().zip(&m.frames) {
-                    for (p, q) in f.px.iter_mut().zip(&g.px) {
-                        if q.is_none() {
-                            *p = None;
-                        }
-                    }
-                }
-                w
+                let frames = c.frames.iter().zip(&m.frames).map(|((ms, f), (_, g))| (*ms, crate::sprite::Frame { w: f.w, h: f.h, px: f.px.iter().zip(&g.px).map(|(p, q)| if q.is_some() { *p } else { None }).collect() })).collect();
+                c.with_frames(frames)
             })
             .collect()
     };
     let weapons = weapon.then(|| under(&clips));
     let wbase = format!("{}_weapon", base);
     let wimage = format!("{}.png", wbase).rsplit(['/', '\\']).next().unwrap_or("").to_string();
-    let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, weapons.as_deref().unwrap_or(what), &wimage, VERSION, true, hull);
-    if let Some(ws) = &weapons {
-        let (w, h, px, text) = lay_weapon(ws);
+    let wplan = weapons.as_ref().map(|ws| crate::adapt::aseprite::plan(sw, sh, ws, ws, true));
+    let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(wplan.as_ref().expect("a weapon sheet"), what);
+    if let (Some(ws), Some(wp)) = (&weapons, &wplan) {
+        let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, wp, ws, &wimage, VERSION, hull);
         write(&format!("{}.png", wbase), crate::io::png_owned(w, h, px))?;
         write(&format!("{}.json", wbase), text.into_bytes())?;
     }
+    crate::par::lap("weapon sheet", t);
+    let t = std::time::Instant::now();
     // The normal map sheet, frame for frame in the same places (OUT_n.png); the packed sheet
     // (OUT_p.png) and its palette (OUT_palette.png) from the colours and the normals.
     if normals || packed {
@@ -1976,40 +2007,54 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         let colour = if packed { Some(clips.clone()) } else { None };
         // A model's body takes the normals of its solids; what they did not draw (the outline,
         // smears, effects) the estimate from the picture.
-        for c in clips.iter_mut() {
-            let deep = std::mem::take(&mut c.deep);
-            for (k, (_, f)) in c.frames.iter_mut().enumerate() {
-                let mut n = crate::sprite::light::normal_map(f, &cx);
-                if let Some(d) = deep.get(k).filter(|d| d.w == n.w && d.h == n.h) {
-                    for (p, q) in n.px.iter_mut().zip(&d.px) {
-                        if p.is_some() && q.is_some() {
-                            *p = *q;
-                        }
+        let jobs: Vec<(usize, usize)> = clips.iter().enumerate().flat_map(|(i, c)| (0..c.frames.len()).map(move |k| (i, k))).collect();
+        let maps = crate::par::each(&jobs, |&(i, k)| {
+            let mut n = crate::sprite::light::normal_map(&clips[i].frames[k].1, &cx);
+            if let Some(d) = clips[i].deep.get(k).filter(|d| d.w == n.w && d.h == n.h) {
+                for (p, q) in n.px.iter_mut().zip(&d.px) {
+                    if p.is_some() && q.is_some() {
+                        *p = *q;
                     }
                 }
-                *f = n;
             }
+            n
+        });
+        for (&(i, k), n) in jobs.iter().zip(maps) {
+            clips[i].frames[k].1 = n;
         }
+        clips.iter_mut().for_each(|c| c.deep.clear());
+        crate::par::lap("normal maps", t);
+        let t = std::time::Instant::now();
         if normals {
-            let (w, h, px, _) = lay(&clips);
+            let (w, h, px) = lay(&clips);
             write(&format!("{}_n.png", base), crate::io::png_owned(w, h, px))?;
         }
+        crate::par::lap("normal sheet", t);
+        let t = std::time::Instant::now();
         if let (Some(colour), Some(pal)) = (colour, &pal) {
             use crate::adapt::packed;
-            let mut shines = colour.clone();
-            let mut sheet = colour;
-            for ((c, n), g) in sheet.iter_mut().zip(&clips).zip(shines.iter_mut()) {
-                for (((_, f), (_, nf)), (_, gf)) in c.frames.iter_mut().zip(&n.frames).zip(g.frames.iter_mut()) {
-                    *gf = packed::shine(f, &s.glow);
-                    *f = packed::pack(f, nf, pal);
+            let jobs: Vec<(usize, usize)> = colour.iter().enumerate().flat_map(|(i, c)| (0..c.frames.len()).map(move |k| (i, k))).collect();
+            let mut done = crate::par::each(&jobs, |&(i, k)| {
+                let f = &colour[i].frames[k].1;
+                (packed::shine(f, &s.glow), packed::pack(f, &clips[i].frames[k].1, pal))
+            })
+            .into_iter();
+            let (mut sheet, mut shines) = (Vec::new(), Vec::new());
+            for c in &colour {
+                let (mut ps, mut gs) = (Vec::new(), Vec::new());
+                for ((ms, _), (g, p)) in c.frames.iter().zip(done.by_ref()) {
+                    ps.push((*ms, p));
+                    gs.push((*ms, g));
                 }
+                sheet.push(c.with_frames(ps));
+                shines.push(c.with_frames(gs));
             }
-            let (w, h, px, _) = lay(&sheet);
-            let (_, _, mask, _) = lay(&shines);
+            let (w, h, px) = lay(&sheet);
+            let (_, _, mask) = lay(&shines);
             write(&format!("{}_p.png", base), crate::io::png_owned(w, h, packed::with_shine(px, &mask)))?;
             if weapons.is_some() {
-                let (w, h, px, _) = lay_weapon(&under(&sheet));
-                let (_, _, mask, _) = lay_weapon(&under(&shines));
+                let (w, h, px) = lay_weapon(&under(&sheet));
+                let (_, _, mask) = lay_weapon(&under(&shines));
                 write(&format!("{}_p.png", wbase), crate::io::png_owned(w, h, packed::with_shine(px, &mask)))?;
             }
             // A skin's row: on the pixels of each colour, the skin's colour most of them have.
@@ -2025,6 +2070,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             let (w, h, px) = packed::palette_image(&rows);
             write(&format!("{}_palette.png", base), crate::io::png_owned(w, h, px))?;
         }
+        crate::par::lap("packed sheets", t);
     }
     write(&format!("{}.json", base), text.into_bytes())
 }

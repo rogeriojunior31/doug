@@ -60,7 +60,14 @@ pub fn seen(m: &Model, pose: &Pose, yaw: f64, joint: usize, at: V3) -> (f64, f64
 /// Each pixel's surface normal on the drawing, from the solids themselves (the slope of their
 /// distance where the ray met them), never from the colours: x right, y down, z toward the
 /// viewer; None where no solid is met.
+#[cfg(test)]
 pub fn normals(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<[f64; 3]>> {
+    hits(m, w, h, pose, yaw).into_iter().map(|c| c.map(|c| c.1)).collect()
+}
+
+/// Each pixel's first solid and its normal, from one trace: what `normals` and `mask` give,
+/// for a caller that wants both (an export with normals and a mask).
+pub fn hits(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<(usize, [f64; 3])>> {
     let at = look(m, pose, yaw);
     trace(m, w, h, &at, |k, _, q| {
         let s = &m.solids[k];
@@ -76,17 +83,13 @@ pub fn normals(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Opti
         let n = p.q.apply(times(g, p.size.map(|v| 1.0 / v.max(1e-6))));
         let l = len(n).max(1e-9);
         let n = mul(n, 1.0 / l);
-        [dot(n, at.cam.right), -dot(n, at.cam.up), dot(n, at.cam.eye)]
+        (k, [dot(n, at.cam.right), -dot(n, at.cam.up), dot(n, at.cam.eye)])
     })
 }
 
-/// Where the drawing shows what `joints` (and the joints under them) carry: the pixels whose ray
-/// meets one of their solids first (a weapon as seen, the hand over it and the body before it left
-/// out).
-pub fn mask(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, joints: &[usize]) -> Vec<bool> {
-    let at = look(m, pose, yaw);
-    let carried: Vec<bool> = m
-        .solids
+/// Which solids `joints` (and the joints under them) carry.
+pub fn carried(m: &Model, joints: &[usize]) -> Vec<bool> {
+    m.solids
         .iter()
         .map(|s| {
             let mut j = Some(s.joint);
@@ -98,7 +101,16 @@ pub fn mask(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, joints: &[usiz
             }
             false
         })
-        .collect();
+        .collect()
+}
+
+/// Where the drawing shows what `joints` (and the joints under them) carry: the pixels whose ray
+/// meets one of their solids first (a weapon as seen, the hand over it and the body before it left
+/// out).
+#[cfg(test)]
+pub fn mask(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, joints: &[usize]) -> Vec<bool> {
+    let at = look(m, pose, yaw);
+    let carried = carried(m, joints);
     trace(m, w, h, &at, |k, _, _| carried[k]).into_iter().map(|c| c == Some(true)).collect()
 }
 

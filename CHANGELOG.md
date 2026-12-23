@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- An export with every side sheet (normals, packed, mask, weapon, effects, Godot) takes about half
+  as long, the same bytes (the heavy fighter 3.8 s to 2.05 s): each pose is traced once, across
+  every clip on all the cores, for the normals and the masks together; the side sheets are laid
+  out on the sheet's packing instead of packing again; `--split-fx` and the motion checks render
+  a changed copy of one clip, not of the whole sprite. `DOUG_TIME=1` times each side sheet.
+
 ### Fixed
 
 - `doug export --godot` with an `-o` that does not end in `.json` wrote the sheets and then failed:
