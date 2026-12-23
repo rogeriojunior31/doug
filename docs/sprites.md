@@ -1072,6 +1072,13 @@ one convex polygon of at most 8 corners, `"hulls": {"hand.R": [[x, y], ...]}`, f
 polygon shape: it holds every capsule whole (corners are only moved outward, so a blade keeps its
 reach).
 
+`seam A B [ms=80] [tween=3] [ease=in-out]`, below two clips of a model, adds a clip `A>B`: the
+in-betweens from A's last pose (the stance it was going to) to B's first, `tween` of them in `ms`
+all told, without either pose itself and with no events. A game that cuts from one clip to
+another starts the next one on its first frame, so the body jumps from where A was to where B
+starts; played between them, `walk>light` or `block>idle` turns the cut into a move. A loop's
+seam leaves from its last frame, the one going back to its start.
+
 `--ticks HZ` puts every frame's time on whole ticks of a game running at HZ a second (60): the
 clip's running time is rounded to the nearest tick at each frame's end, each frame at least one
 tick, and a hit-stop as data the same. A drawing of 22 ms at 60 a second is otherwise shown for

@@ -415,6 +415,12 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   data unchanged. Found: a loop whose frames rounded one by one would change its length by more
   than a tenth (a dash of 29 ms frames) keeps the uneven ticks; and a clip the game plays at
   another `speed_scale` (a walk at the stick's speed) is off the ticks again.
+- [x] Seams between clips: `seam A B` makes `A>B`, the in-betweens from A's end to B's start.
+  Done: on the top-down light fighter, walk>light, dash>light, idle>block and block>idle turn
+  the cut into three drawings of a move. Found: a loop cut in the middle (a walk on its third
+  frame) still jumps, since the seam leaves from the loop's last frame; a seam from each of a
+  loop's keys, or the game waiting for the nearest one, would close it. The game plays it only
+  once its `play()` looks for `A>B` first.
 - [ ] Weight presets, next: `style=brute|nimble` on a model, spring stiffness from the weight.
 - [x] Stepping feet: `clip ... steps` lifts a planted foot that two stances put 1 to 24 units
   apart, in an arc, instead of letting it drag (measured with `--points`: the heavy's recovery

@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (even cadence in a game)
 
+- `seam A B [ms=80] [tween=3]`: a clip `A>B` of the in-betweens from A's last pose to B's first,
+  for a game to play when it cuts from one to the other (walk>light, idle>block).
+
 - `doug export --ticks 60`: every frame's time on whole ticks of a game at 60 a second, the
   clip's time kept. In the fighting game's sheets 74 to 95% of the frames (22, 34, 21 ms) were
   off the tick: shown one tick, then two, and some never.

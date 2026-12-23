@@ -251,3 +251,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   at each frame's end to a tick (a loop each frame alone, so a walk stays 2, 2, 2) and writes a
   tick a thousandth short. Simulated playback of the top-down light fighter: every drawing for
   its ticks, against 8 of 33 off in the heavy before; frame data the same.
+- Seams. The game's `play()` starts every clip on its first frame, so the body jumps from where
+  the last clip left it. `seam A B` writes the in-betweens from A's last pose to B's first as a
+  clip `A>B`; on the top-down light fighter, walk>light, dash>light, idle>block and block>idle
+  read as moves. It needs the game to play `A>B` before B, and a loop left in its middle still
+  jumps.

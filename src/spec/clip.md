@@ -23,6 +23,10 @@
         impact: the hit landing, 67 ms, with the weight's hit-stop (50/70/100) and shake
         (0/1/2 px), unless the line says its own
     tension: how tight ease=spline bends through the keys (0 a Catmull-Rom curve, 1 straight)
+    seam A B [ms=80] [tween=3] [ease=in-out]           below both clips, a model's
+        a clip `A>B`: the in-betweens (tween=N of them, ms in all) from A's last pose to B's
+        first, neither pose itself. For a game that cuts from A to B: it plays `A>B`, then B,
+        and the body does not jump (walk>light, dash>light, idle>block, block>idle)
 
 For a model, a frame's pose is `stance NAME [yaw=DEG] [trail=JOINT,...]`; the yaw carries on from
 the frame before; `trail` smears that hand's blade. Each frame starts from rest: write a held pose

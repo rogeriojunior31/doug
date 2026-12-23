@@ -794,6 +794,56 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 s.pieces.insert(arg(1)?.to_string(), piece(&bare, &kv).map_err(err)?);
             }
+            "seam" => {
+                // seam A B [ms=80] [tween=3] [ease=E]: a clip `A>B` of the in-betweens from A's
+                // last pose to B's first, for a game to play when it cuts from one to the other.
+                let (bare, kv) = split_words(&words[1..]);
+                for k in kv.keys() {
+                    if !["ms", "tween", "ease"].contains(k) {
+                        return Err(err(format!("seam: unknown setting '{}' (has: ms, tween, ease)", k)));
+                    }
+                }
+                let [a, b] = bare[..] else { return Err(err("seam FROM TO [ms=80] [tween=3] [ease=in-out]".to_string())) };
+                let find = |n: &str| s.clips.iter().find(|c| c.name == n).ok_or_else(|| err(format!("seam: no clip '{}' above this line", n)));
+                let (ca, cb) = (find(a)?, find(b)?);
+                let ms: f64 = kv.get("ms").map_or(Ok(80.0), |v| v.parse().map_err(|_| err("seam: ms= is a number".to_string())))?;
+                let n: usize = kv.get("tween").map_or(Ok(3), |v| v.parse().map_err(|_| err("seam: tween= is a whole number".to_string())))?;
+                if !(1..=24).contains(&n) || !(1.0..=2000.0).contains(&ms) {
+                    return Err(err("seam: tween= is 1 to 24, ms= 1 to 2000".to_string()));
+                }
+                let (Some(la), Some(fb)) = (ca.frames.last(), cb.frames.first()) else { return Err(err("seam: a clip with no frames".to_string())) };
+                if la.stance.is_none() || fb.stance.is_none() {
+                    return Err(err("seam: both clips are a model's (`stance` frames)".to_string()));
+                }
+                // Each pose as the stance it was going to; nothing happens on these frames.
+                let key = |f: &ClipFrame| {
+                    let mut f = f.clone();
+                    if let Some(p) = f.stance.as_mut() {
+                        (p.from, p.e, p.around) = (p.to, 1.0, None);
+                        p.trail.clear();
+                    }
+                    (f.hitstop, f.shake, f.afterimage, f.settle, f.kind) = (0.0, 0, None, None, None);
+                    f.events.clear();
+                    f.tween = 0;
+                    f
+                };
+                let mut end = key(fb);
+                (end.tween, end.ms) = (n + 1, ms / n as f64);
+                end.ease = match kv.get("ease") {
+                    None | Some(&"in-out") => Some(Ease::InOut),
+                    Some(&"linear") => Some(Ease::Linear),
+                    Some(&"in") => Some(Ease::In),
+                    Some(&"out") => Some(Ease::Out),
+                    Some(e) => return Err(err(format!("seam: ease is linear, in, out or in-out, got '{}'", e))),
+                };
+                let mut c = Clip { name: format!("{}>{}", a, b), frames: vec![key(la), end], looped: false, from: None, breathe: None, weight: None, ..cb.clone() };
+                anim::finish(&mut c, &s.bones);
+                // The poses of A and B themselves are theirs: only what lies between is kept.
+                let k = c.frames.len();
+                c.frames = c.frames.drain(..).skip(1).take(k.saturating_sub(2)).collect();
+                s.clips.retain(|x| x.name != c.name);
+                s.clips.push(c);
+            }
             "clip" => {
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };

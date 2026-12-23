@@ -548,6 +548,23 @@ mod tests {
     }
 
     #[test]
+    fn a_seam_is_the_in_betweens_from_one_clips_end_to_the_next_ones_start() {
+        let clips = "show main\nend\nclip a\nframe 50\n  stance rest\nframe 50 tween=2 event=hit\n  stance lean\nend\nclip b loop\nframe 60\n  stance rest\nend\n";
+        let s = read(&format!("{}{}seam a b ms=90 tween=3\n", HEAD, clips)).expect("parses");
+        let c = s.clips.iter().find(|c| c.name == "a>b").expect("a clip a>b");
+        assert_eq!(c.frames.len(), 3);
+        assert!(c.frames.iter().all(|f| f.events.is_empty() && (f.ms - 30.0).abs() < 1e-9 && !c.looped));
+        let (a, b) = (&s.clips[0], &s.clips[1]);
+        let rows = |f: &crate::sprite::anim::ClipFrame| format!("{:?}", f.stance.as_ref().map(|p| (p.from, p.to, (p.e * 100.0).round())));
+        let first = c.frames[0].stance.as_ref().unwrap();
+        assert!((first.from, first.to) == (1, 0) && first.e > 0.0 && first.e < 0.25, "eased out of lean, where a ends, toward rest: {}", first.e);
+        assert_ne!(rows(&c.frames[2]), rows(&b.frames[0]), "b's own first pose is b's");
+        assert_ne!(rows(&c.frames[0]), rows(a.frames.last().unwrap()));
+        assert!(read(&format!("{}{}seam a nothing\n", HEAD, clips)).unwrap_err().contains("no clip 'nothing'"));
+        assert!(read(&format!("{}{}seam a b spin=2\n", HEAD, clips)).is_err());
+    }
+
+    #[test]
     fn a_flown_part_is_drawn_where_the_line_puts_it_and_keeps_its_point_from_a_joint_under_a_build() {
         let arm = "joint up hips 0,12,0\njoint el up 3,12,0\njoint hd el 6,12,0\nsolid hd #ff0000 ball 6,12,0 r=1.5\n";
         let with = |line: &str, more: &str| read(&format!("{}stance off\n{}\n{}show main stance=off\nend\n", HEAD.replace("stance rest", &format!("{}stance rest", arm)), line, more));
