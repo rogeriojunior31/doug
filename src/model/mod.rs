@@ -548,6 +548,20 @@ mod tests {
     }
 
     #[test]
+    fn a_flown_part_is_drawn_where_the_line_puts_it_and_keeps_its_point_from_a_joint_under_a_build() {
+        let arm = "joint up hips 0,12,0\njoint el up 3,12,0\njoint hd el 6,12,0\nsolid hd #ff0000 ball 6,12,0 r=1.5\n";
+        let with = |line: &str, more: &str| read(&format!("{}stance off\n{}\n{}show main stance=off\nend\n", HEAD.replace("stance rest", &format!("{}stance rest", arm)), line, more));
+        let (a, b) = (with("fly hd hips+4,-6,0", "").expect("parses"), with("fly hd 4,2,0", "").expect("parses"));
+        assert_eq!(a.rows, b.rows, "from a joint as a reach is");
+        assert_ne!(a.rows, with("fly hd 6,12,0", "").expect("parses").rows, "the part moved off the arm");
+        let long = with("fly hd up+2,1,0", "build up long=2\n").expect("parses");
+        let m = long.model.as_ref().unwrap();
+        let (up, f) = (m.joints[m.joint("up").unwrap()].at, m.stances.iter().find_map(|st| st.fly.first()).unwrap().to);
+        assert_eq!((f[0] - up[0], f[1] - up[1], f[2] - up[2]), (2.0, 1.0, 0.0));
+        assert!(with("fly hd 1,1,1 spin=3", "").is_err(), "an unknown setting");
+    }
+
+    #[test]
     fn a_build_moves_the_joints_and_what_they_carry_and_keeps_the_feet_down() {
         let wide = read(&format!("{}build arm.L wide=2 mirror\nshow main\nend\n", HEAD)).expect("parses");
         let by_hand = read(&format!("{}show main\nend\n", HEAD.replace("joint arm.L hips 4,8,0", "joint arm.L hips 8,8,0").replace("ball 7,8,0", "ball 11,8,0"))).expect("parses");

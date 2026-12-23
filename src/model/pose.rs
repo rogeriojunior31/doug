@@ -48,6 +48,22 @@ pub struct Stance {
     pub size: Vec<(usize, V3)>,
     /// The faces worn, by index into the model's.
     pub face: Vec<usize>,
+    /// Parts off the body (`fly JOINT X,Y,Z turn=...`): the joint, and all it carries, with its
+    /// rest place put on the point and turned so, whatever its parent does; the joint a point is
+    /// written from, for a `build`.
+    pub fly: Vec<Fly>,
+}
+
+/// A part off the body: where its joint's rest place goes, how it is turned, and the joint the
+/// point is written from (`FROM+X,Y,Z`), if any.
+#[derive(Clone, Debug)]
+pub struct Fly {
+    pub joint: usize,
+    pub to: V3,
+    pub turn: V3,
+    pub from: Option<usize>,
+    /// Carried by this joint as the stance puts it: the point and the turn are in its frame.
+    pub on: Option<usize>,
 }
 
 /// A solved stance: each joint's own turn and move, and the points its planted joints keep.
@@ -56,6 +72,8 @@ pub struct Pose {
     own: Vec<Own>,
     pins: Vec<(usize, V3)>,
     pub face: Vec<usize>,
+    /// Joints off the body, each with where it is and how it is turned in the model.
+    free: Vec<(usize, V3, Quat)>,
 }
 
 /// Where a joint is: a point `p` of the rest pose goes to `at + q(size * (p - rest))`.
@@ -82,8 +100,18 @@ impl Place {
 
 /// Every joint's place, from its own turn and move and its parents'.
 fn places(js: &[Joint], own: &[Own]) -> Vec<Place> {
+    places_free(js, own, &[])
+}
+
+/// `places`, with joints off the body (`free`) where they are, their children following them.
+fn places_free(js: &[Joint], own: &[Own], free: &[(usize, V3, Quat)]) -> Vec<Place> {
     let mut out: Vec<Place> = Vec::with_capacity(js.len());
-    for (j, (q, mv, k)) in js.iter().zip(own) {
+    for (i, (j, (q, mv, k))) in js.iter().zip(own).enumerate() {
+        if let Some((_, at, fq)) = free.iter().find(|f| f.0 == i) {
+            let size = j.parent.map_or(*k, |p| times(out[p].size, *k));
+            out.push(Place { q: *fq, at: *at, rest: j.at, size });
+            continue;
+        }
         let (pq, at, size) = match j.parent {
             Some(p) => (out[p].q, out[p].put(add(j.at, *mv)), times(out[p].size, *k)),
             None => (Quat::ID, add(j.at, *mv), *k),
@@ -152,8 +180,18 @@ impl Pose {
             own[*j].2 = *k;
         }
         let mut pins = Vec::new();
+        // A part off the body reaches for nothing: the reach of a hand on a flown arm is left out.
+        let flown = |mut j: usize| loop {
+            if st.fly.iter().any(|f| f.joint == j) {
+                break true;
+            }
+            match js[j].parent {
+                Some(p) => j = p,
+                None => break false,
+            }
+        };
         // In joint order, so a hand carried by an arm finds that arm already placed.
-        let mut order: Vec<&(usize, Reach)> = st.reach.iter().collect();
+        let mut order: Vec<&(usize, Reach)> = st.reach.iter().filter(|r| !flown(r.0)).collect();
         order.sort_by_key(|r| r.0);
         for (j, r) in order {
             let to = r.on.map_or(r.to, |o| places(js, &own)[o].put(r.to));
@@ -166,7 +204,17 @@ impl Pose {
             let pl = places(js, &own);
             set(js, &pl, &mut own, j, Quat::between(pl[j].q.apply(js[j].axis), dir).then(pl[j].q));
         }
-        Pose { own, pins, face: st.face.clone() }
+        let mut fly: Vec<&Fly> = st.fly.iter().collect();
+        fly.sort_by_key(|f| f.joint);
+        let pl = places(js, &own);
+        let free = fly
+            .iter()
+            .map(|f| match f.on {
+                Some(o) => (f.joint, pl[o].put(f.to), pl[o].q.then(Quat::turn(f.turn))),
+                None => (f.joint, f.to, Quat::turn(f.turn)),
+            })
+            .collect();
+        Pose { own, pins, face: st.face.clone(), free }
     }
 
     /// Swings a joint so that what hung toward `from` hangs toward `to` (directions in the model).
@@ -277,11 +325,24 @@ impl Pose {
                 pins.push((*j, at));
             }
         }
-        Pose { own, pins, face: if e < 0.5 { self.face.clone() } else { to.face.clone() } }
+        // A part off the body in either pose flies from where it is in one to where it is in
+        // the other: off the shoulder it was on, or from one point in the air to the next.
+        let mut free = Vec::new();
+        if !self.free.is_empty() || !to.free.is_empty() {
+            let (pa, pb) = (self.places(js), to.places(js));
+            let mut joints: Vec<usize> = self.free.iter().chain(&to.free).map(|f| f.0).collect();
+            joints.sort();
+            joints.dedup();
+            for j in joints {
+                let (a, b) = (&pa[j], &pb[j]);
+                free.push((j, lerp(a.at, b.at, e), a.q.slerp(b.q, e)));
+            }
+        }
+        Pose { own, pins, face: if e < 0.5 { self.face.clone() } else { to.face.clone() }, free }
     }
 
     pub fn places(&self, js: &[Joint]) -> Vec<Place> {
-        places(js, &self.own)
+        places_free(js, &self.own, &self.free)
     }
 }
 
@@ -345,6 +406,30 @@ mod tests {
     fn leg() -> Vec<Joint> {
         let j = |name: &str, parent, at| Joint { name: name.into(), parent, at, axis: [0.0, 1.0, 0.0], loose: 0.0, spring: SPRING, steady: false };
         vec![j("hips", None, [0.0, 20.0, 0.0]), j("thigh", Some(0), [3.0, 19.0, 0.0]), j("shin", Some(1), [3.0, 11.0, 1.0]), Joint { steady: true, ..j("foot", Some(2), [3.0, 3.0, 0.0]) }]
+    }
+
+    #[test]
+    fn a_part_off_the_body_flies_where_it_is_put_and_carries_what_hangs_on_it() {
+        let js = leg();
+        // The shin cut off, on the ground, turned flat; the hips moved: the shin does not follow.
+        let fly = Fly { joint: 2, to: [20.0, 1.0, 0.0], turn: [0.0, 0.0, 90.0], from: None, on: None };
+        let foot = (3, Reach { to: [3.0, 3.0, 0.0], on: None, bend: None, from: None });
+        let st = Stance { fly: vec![fly], reach: vec![foot], shift: vec![(0, [0.0, -5.0, 0.0])], ..Stance::default() };
+        let off = Pose::of(&js, &st);
+        let pl = off.places(&js);
+        assert!(len(sub(pl[2].at, [20.0, 1.0, 0.0])) < 1e-6, "{:?}", pl[2].at);
+        let shin = len(sub(js[3].at, js[2].at));
+        assert!((len(sub(pl[3].at, pl[2].at)) - shin).abs() < 1e-6, "the foot keeps to the shin");
+        assert!((pl[3].at[1] - 1.0).abs() < 1e-6, "turned flat, the foot lies on the shin's height: {:?}", pl[3].at);
+        assert!(off.pins.is_empty(), "a flown foot reaches for nothing");
+        // Half way from on the body to off it: half way from the knee to the point.
+        let on = Pose::of(&js, &Stance::default());
+        let mid = on.blend(&off, 0.5, &js).places(&js)[2].at;
+        assert!(len(sub(mid, lerp(js[2].at, [20.0, 1.0, 0.0], 0.5))) < 1e-6, "{:?}", mid);
+        // Carried by a joint: the point in its frame, where the stance puts it.
+        let fly = Fly { joint: 3, to: [3.0, 3.0, 0.0], turn: [0.0; 3], from: None, on: Some(0) };
+        let st = Stance { fly: vec![fly], shift: vec![(0, [4.0, 0.0, 0.0])], ..Stance::default() };
+        assert!(len(sub(Pose::of(&js, &st).places(&js)[3].at, [7.0, 3.0, 0.0])) < 1e-6);
     }
 
     #[test]

@@ -14,6 +14,13 @@ Inside the `model` block, below the solids:
         hands from the chest and feet from their own rest, and a stance fits every body
     face NAME                           wears that face (closed eyes, a shout)
     aim JOINT X,Y,Z                     points the joint's axis (the blade) in a direction
+    fly JOINT X,Y,Z|FROM+X,Y,Z|FROM [on=JOINT] [turn=LEAN,TWIST,TILT]
+        takes the joint off the body: its rest place goes on the point, turned so, and what
+        hangs on it goes with it (a thrown sword, a cut arm, a helm knocked off). on: the point
+        and the turn in that joint's frame as this stance puts it, so the first key leaves from
+        the hand; without, in the model. Between two keys it flies straight from one to the
+        other, turning: a spin is a key every 90 to 120 degrees, its rest a key on the ground.
+        Give the thrown thing its own joint on the hand (`joint sword.L hand.L ...`)
 
 - Feet first: `reach` both, apart and one ahead. A foot on the same point in two stances stays put.
 - Then hips, then the lean and twist of the chest, then turn the head back so it faces the foe.

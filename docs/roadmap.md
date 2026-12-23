@@ -336,8 +336,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   solid), points of grid sprites (bones).
 - [x] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on (with
   or without `--motion`), each missing clip or event named.
-- [ ] Detached parts (`piece ARM spin=8`) with their resting pose, for severed limbs and thrown
-  weapons.
+- [x] Detached parts: `fly JOINT POINT [on=JOINT] [turn=...]` in a stance, the joint and what
+  it carries off the body. Done: the swallow throws a sword on its own joint, which leaves the
+  hand, tumbles in three keys and lies on the ground. Found: a flight is straight from key to key,
+  so an arc or a spin takes a key every 90 to 120 degrees; a `spin=` and an arc from two keys
+  (a throw's speed and gravity) would make it one line.
 - [ ] Move and reaction templates with timing targets (`contact=80ms`, lead-in from the guard)
   and clip libraries retargeted by joint names, so a new fighter gets its moves from a library
   plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,

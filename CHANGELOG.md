@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (parts off the body)
+
+- `fly JOINT POINT [on=JOINT] [turn=...]` in a stance: a joint and all it carries leave the body
+  for the point (a thrown sword, a cut arm), and tweens fly them from key to key, turning. `on`
+  carries the point by a joint as posed, so the flight leaves from the hand.
+
 ### Added (animals on a shared skeleton)
 
 - `include doug:NAME`: files built into Doug, read from anywhere (`doug spec NAME` prints one).

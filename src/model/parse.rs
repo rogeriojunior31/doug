@@ -1,6 +1,6 @@
 // The lines of a `.char` file's `model` block (docs/sprites.md, Models).
 
-use super::pose::{Joint, Reach, Stance};
+use super::pose::{Fly, Joint, Reach, Stance};
 use super::solid::{Shape, Solid};
 use super::vec::*;
 use super::{render, Drawn, Face, Mat, Model, Show};
@@ -316,6 +316,13 @@ impl Model {
             f.at = moved(f.joint, f.at);
         }
         for st in self.stances.iter_mut() {
+            for f in st.fly.iter_mut() {
+                f.to = match (f.from, f.on) {
+                    (Some(k), _) => add(f.to, sub(new[k], old[k])),
+                    (None, Some(on)) => moved(on, f.to),
+                    (None, None) => f.to,
+                };
+            }
             for (_, r) in st.reach.iter_mut() {
                 // Written from a joint: it keeps its offset from that joint. Else carried by `on`.
                 if let Some(f) = r.from {
@@ -584,14 +591,18 @@ impl Model {
                 st.size.retain(|x| x.0 != j);
                 st.size.push((j, k));
             }
-            "turn" | "move" | "reach" | "aim" => {
-                l.known(if words[0] == "reach" { &["on", "bend"] } else { &[] })?;
+            "turn" | "move" | "reach" | "aim" | "fly" => {
+                l.known(match words[0] {
+                    "reach" => &["on", "bend"],
+                    "fly" => &["turn", "on"],
+                    _ => &[],
+                })?;
                 let [name, at] = l.bare[..] else { return Err(format!("{} JOINT X,Y,Z", words[0])) };
                 let j = self.joint(name)?;
                 // A reach's point from a joint's rest place: `chest+12,4,6`, or `foot.L` itself.
                 let from = match (words[0], at.split_once('+')) {
-                    ("reach", Some((k, _))) => Some(self.joint(k)?),
-                    ("reach", None) if at.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) => Some(self.joint(at)?),
+                    ("reach" | "fly", Some((k, _))) => Some(self.joint(k)?),
+                    ("reach" | "fly", None) if at.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) => Some(self.joint(at)?),
                     _ => None,
                 };
                 let v = match from {
@@ -615,6 +626,12 @@ impl Model {
                     list.retain(|x| x.0 != j);
                     list.push((j, v));
                 }
+                if words[0] == "fly" {
+                    let turn = l.kv.get("turn").map(|t| v3(t)).transpose()?.unwrap_or([0.0; 3]);
+                    st.fly.retain(|f| f.joint != j);
+                    st.fly.push(Fly { joint: j, to: v, turn, from, on });
+                    return Ok(());
+                }
                 match words[0] {
                     "turn" => put(&mut st.turn, j, v),
                     "move" => put(&mut st.shift, j, v),
@@ -629,7 +646,7 @@ impl Model {
                 let stance = l.kv.get("stance").map(|s| self.stance(s)).transpose()?;
                 self.shows.push(Show { view: view.to_string(), stance, yaw: l.num("yaw", 0.0)? });
             }
-            w => return Err(format!("unknown model line '{}' (joint, solid, cut, face, stance, turn, move, size, reach, aim, show)", w)),
+            w => return Err(format!("unknown model line '{}' (joint, solid, cut, face, stance, turn, move, size, reach, aim, fly, show)", w)),
         }
         Ok(())
     }

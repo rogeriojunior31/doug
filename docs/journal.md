@@ -228,3 +228,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   the way: the bite first dropped the head (the neck turned 22 degrees: now 6, the head forward
   and the jaw open); lying down sank the chest under the ground and opened its outline; the idle
   held 360 ms at its seam. The stag kneels where the wolf lies: `move` is not scaled by a build.
+- Parts off the body: `fly JOINT POINT` puts a joint, and all it carries, where the line says,
+  whatever its parents do; tweens fly it from key to key. Tried on a copy of the swallow with the
+  far sword on a joint of its own: the first key written from the hand's rest left the sword in
+  the air beside the body, since the hand in the cut is elsewhere, so `on=hand.R` carries the
+  point by the hand as posed, and the whole flight reads as a throw.
