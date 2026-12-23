@@ -36,3 +36,4 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   The fighter: 6000x3640 to 1326x1302, PNG 957 KB to 385 KB and 254 to 90 ms. Checked by
   rebuilding all 340 frames from the packed sheet and the JSON and comparing with the full sheet:
   0 pixels differ, colours and normal map. MCP `doug_export` takes `trim`; skill and docs say it.
+  Peak memory of the fighter's export: 211 MB, 133 MB trimmed.

@@ -256,8 +256,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] A trimmed, packed atlas: `export --trim` (`spriteSourceSize`, each distinct picture once,
   shelves). Done: the game fighter's 340 frames, 6000x3640 to 1326x1302, rebuilt frame by frame
   from the packed sheet pixel for pixel (colours and normals); the PNG 254 to 90 ms. Not yet:
-  with `--split-fx`; the game's importer reading it (its own task); the sheet still laid out in
-  full in memory before trimming the frames (a peak to take down next).
+  with `--split-fx`; the game's importer reading it (its own task). The packed sheet is the only
+  one allocated: the fighter's export peaks at 133 MB instead of 211 MB.
 - [x] Faster PNG (table CRC, bit reversal, matches compared 8 bytes at a time), and
   `render::draw` trying solids nearest first, only those whose ball reaches the row, and
   stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid
