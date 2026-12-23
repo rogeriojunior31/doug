@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (life on holds)
+
+- `clip NAME breathe=JOINT[,MS[,PX]]` on a model: the joint rises PX and settles back every MS
+  (2200 and 1 unless given) on top of the clip's poses, the loose joints following; a loop holds a
+  whole number of breaths, and one shorter than a breath plays again till it holds one.
+- `doug check --motion` measures `dead`: the longest the body holds one picture, in ms, hit-stop
+  holds and a one-shot clip's last frame left out.
+
 ### Added (Godot)
 
 - `doug export --format aseprite --godot` (MCP `godot`): `OUT.tres` beside the JSON, a Godot 4

@@ -60,6 +60,10 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 | Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |
 | Effect | joints of their own that `move` and `size`; the biggest change first, then slower (`burst`) |
 
+`breathe=chest` on an idle's `clip` line (or any held pose's) keeps the chest rising and falling
+1 px every 2.2 s on top of the poses (`breathe=chest,3000,2` for slower and deeper); a short loop
+plays again till it holds a breath. `check --motion` says each clip's `dead` hold, in ms.
+
 `weight=heavy` (or `light`, `medium`) on the `clip` line sets overlap, settle and the recovery's
 ease for a blow of that weight in one word; lines of the clip still win. `overlap=20` on the
 `clip` line (a percent, 0 to 60) moves the joints one after another down each

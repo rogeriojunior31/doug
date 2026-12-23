@@ -165,3 +165,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - v0.2.0 published: the Apple-chip macOS build waited twice for a GitHub machine ("not acquired
   by Runner ... due to capacity") and ran on the third try; the Windows archive was checked
   (sums, `--version`, a golem drawn and exported) before the draft was published.
+- `breathe=`: the light fighter's idle with `breathe=chest,2200,1`. A 675 ms loop with a 2.2 s
+  breath at first breathed once a loop (the loop must close); now a loop shorter than a breath
+  plays again till it holds one, 27 frames, 2025 ms. Frames 0, 9 and 18, the same pose: the chest,
+  shoulders and helm a pixel higher at 9, the plume after them. `dead` measured on the three
+  fighters: 45 to 510 ms, the long ones held wind-ups, recoveries and the rest after a death; at
+  100 ms as a fault it would fail most of their blows, so it is a measure.

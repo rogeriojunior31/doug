@@ -322,6 +322,10 @@ pub struct Clip {
     pub weight: Option<Weight>,
     /// `steps`: a planted foot that two poses put apart steps there, lifted, instead of sliding.
     pub steps: bool,
+    /// `breathe=JOINT[,MS[,PX]]`: the joint (a chest) rises PX and settles back every MS, on top
+    /// of the clip's own poses, so a hold is never dead; a loop fits a whole number of breaths,
+    /// played again as many times as a breath needs when it is shorter.
+    pub breathe: Option<(usize, f64, f64)>,
     /// `from=STANCE`: the model's stance a first key with `tween=N` comes from (outside a loop);
     /// without it such a key is its own picture N times.
     pub from: Option<usize>,

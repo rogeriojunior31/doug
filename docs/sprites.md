@@ -231,7 +231,7 @@ files the agent names, with the rights of whoever starts it.
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C] [smooth]` | Part of the drawing a frame can place again, turned (a held weapon); `smooth` turns it with clean edges, see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
-| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [weight=W] [from=STANCE] [loop] [floor] [steps]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
+| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [weight=W] [from=STANCE] [breathe=JOINT[,MS[,PX]]] [loop] [floor] [steps]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
@@ -415,6 +415,12 @@ frames may want). Its frame count does not change either way.
 to 24), it goes there along the ground smoothly and lifted in an arc a third of the way's length
 (3 units at most), down on both keys. Without it the foot is left to the leg's joints between the
 two and drags, or dips through the floor. A lunge's recovery is the case it is for.
+
+`breathe=chest` on a model's clip lifts that joint (and what hangs on it) and lets it back, a
+breath every 2200 ms and 1 px high unless it says (`breathe=chest,3000,2`), on top of the clip's
+own poses: a held pose keeps breathing, and the loose joints follow the lift. A loop holds a
+whole number of breaths; one shorter than a breath plays again until it holds one (an idle of
+675 ms becomes 2025 ms, each round a different moment of the breath), so it still closes.
 
 `weight=light|medium|heavy` on a clip gives what a blow of that weight has, where the clip does not
 say it itself: on a model an `overlap` of 10, 18 or 25; a `settle` of 40, 60 or 90 ms on every frame
@@ -716,6 +722,7 @@ afterimages, smears and effects left out) and lists what an animator would call 
 | still | a looping idle holds one picture more than 350 ms |
 | cadence | holds alternate n and n+1 sixtieths of a second (n up to 5) over four steps |
 | wrap | a loop's last step changes over 1.1 times the pixels of its biggest step inside |
+| dead | measured, not a fault: the longest the body holds one picture, in ms, hit-stop holds and a one-shot clip's last frame left out (a pose with no life; a held wind-up is often meant, so read it, and `breathe=` or a loose joint gives a hold life) |
 | slide | measured, not yet a fault: of a model's `steady` feet, the most one drifts across over frames in which it stays within a pixel of its lowest place (a foot dragged on the ground; `steps` on the clip lifts it) |
 
 The numbers come from the references (see `docs/references.md` and the roadmap). It is a report,

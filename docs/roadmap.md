@@ -374,8 +374,11 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   spring=5,.5` part the two blades on the rise, the contact and the recovery, `torn` 0, pops 9.
   Found: past about 5 swings a second a 60 ms frame hides the lag. Not yet: the response term
   (`r`, anticipation) and a spring that keeps a blade's direction instead of a point's.
-- [ ] Life on holds: `breathe=2.2s amp=1` on a model; a "dead hold" fault for a frame over
-  100 ms (not hit-stop) that changes 0 px. Done when: idles breathe over about 2 s.
+- [x] Life on holds: `breathe=JOINT[,MS[,PX]]` on a model's clip, and `dead` in `check --motion`.
+  Done: the light fighter's 675 ms idle with `breathe=chest` plays three rounds (2025 ms), the
+  chest and helm 1 px up halfway, the plume swinging after; `torn` 0, `wrap` 0.31. Found: the
+  game's fighters hold one picture over 100 ms in many blows (the heavy's `execute` 510 ms,
+  `throw` 340), most of them held wind-ups and recoveries, so `dead` is a measure, not a fault.
 - [x] Weight presets: `weight=light|medium|heavy` on a clip sets overlap, settle after hit-stop
   and an `ease=back` recovery. Done: the game fighter's heavy with `weight=heavy` alone drags its
   blades, settles after the contact and lands softly (pops 10, allowed for a leap; `torn` 0).

@@ -2021,7 +2021,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 bad += r.faults.len();
             }
             println!(
-                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}, torn {} px, slide {} px: {}",
+                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}, torn {} px, slide {} px, dead {} ms: {}",
                 n,
                 r.pops,
                 r.eye,
@@ -2031,6 +2031,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 r.wrap,
                 r.torn,
                 r.slide,
+                r.dead,
                 if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
         }

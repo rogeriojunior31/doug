@@ -18,6 +18,9 @@
 //   the judder of an uneven in-between rhythm;
 // - slide (measured, not yet a fault): of a model's planted feet (`steady` joints), the most one
 //   drifts across while it stays within a pixel of its lowest place, frame after frame: a foot dragged on the ground;
+// - dead (measured, not yet a fault): the longest the body holds one picture, in ms, hit-stop
+//   holds and a one-shot clip's last frame left out: a pose with no life in it (a breath, a loose
+//   joint, a settle gives it some);
 // - wrap: in a loop, the step from the last frame back to the first changes over 1.1 times the pixels of the
 //   biggest step inside it: the loop does not close.
 
@@ -37,6 +40,8 @@ pub struct Report {
     pub torn: i32,
     /// The most a planted foot drifts across while on the ground, in px (models only).
     pub slide: f64,
+    /// The longest one picture holds, in ms, hit-stop and a one-shot clip's last frame left out.
+    pub dead: f64,
     pub faults: Vec<String>,
 }
 
@@ -207,7 +212,30 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
         }
     }
     r.slide = slide(s, clip);
+    let held: Vec<bool> = if clip.frames.len() == n { clip.frames.iter().map(|f| f.held).collect() } else { vec![false; n] };
+    r.dead = dead(&frames, &held, clip.looped);
     Ok(r)
+}
+
+/// The longest run of one picture, in ms: hit-stop holds (`held`) left out of it, and a one-shot
+/// clip's last frame, where it rests. In a loop a run goes on round the end into the start.
+pub fn dead(frames: &[(f64, Frame)], held: &[bool], looped: bool) -> f64 {
+    let n = frames.len();
+    let last = if looped || n == 0 { n } else { n - 1 };
+    let ms = |i: usize| if held.get(i) == Some(&true) || i >= last { 0.0 } else { frames[i].0 };
+    let mut most: f64 = 0.0;
+    let mut run = 0.0;
+    let rounds = if looped { 2 * n } else { n };
+    for k in 0..rounds {
+        let i = k % n.max(1);
+        if k > 0 && frames[i].1 == frames[(k - 1) % n].1 {
+            run += ms(i);
+        } else {
+            run = ms(i);
+        }
+        most = most.max(run.min(frames.iter().map(|f| f.0).sum()));
+    }
+    most.round()
 }
 
 /// Of a model's planted feet, the most one drifts across, in px, over a run of frames in which it
@@ -263,6 +291,17 @@ clip idle canvas=40x40 at=14,12 loop\nframe 200\nframe 200\n  move head by=0,1\n
         let i = check(&s, "idle").unwrap();
         assert!(i.faults.is_empty(), "{:?}", i);
         assert_eq!(i.still, 200.0);
+    }
+
+    #[test]
+    fn a_dead_hold_is_one_picture_held_and_hit_stop_and_the_rest_at_the_end_are_not() {
+        let (a, b) = (Frame { w: 1, h: 1, px: vec![Some([1, 1, 1])] }, Frame { w: 1, h: 1, px: vec![Some([2, 2, 2])] });
+        let clip = vec![(60.0, a.clone()), (80.0, a.clone()), (40.0, b.clone()), (90.0, b.clone())];
+        assert_eq!(dead(&clip, &[false; 4], false), 140.0, "the last frame rests");
+        assert_eq!(dead(&clip, &[false, true, false, false], false), 60.0, "a hit-stop hold is not dead");
+        let round = vec![(60.0, a.clone()), (80.0, b.clone()), (40.0, b), (90.0, a.clone())];
+        assert_eq!(dead(&round, &[false; 4], true), 150.0, "a loop's end runs into its start");
+        assert_eq!(dead(&[(100.0, a.clone()), (100.0, a)], &[false; 2], true), 200.0, "a loop of one picture holds it all");
     }
 
     #[test]

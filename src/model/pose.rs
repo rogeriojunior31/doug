@@ -130,6 +130,13 @@ fn reach(js: &[Joint], own: &mut [Own], end: usize, to: V3, bend: Option<V3>) {
 }
 
 impl Pose {
+    /// Moves a joint (and what hangs on it) by `d` more, in its parent's frame.
+    pub fn lift(&mut self, j: usize, d: V3) {
+        if let Some(o) = self.own.get_mut(j) {
+            o.1 = add(o.1, d);
+        }
+    }
+
     pub fn of(js: &[Joint], st: &Stance) -> Pose {
         let mut own = vec![(Quat::ID, [0.0; 3], [1.0; 3]); js.len()];
         for (j, t) in &st.turn {

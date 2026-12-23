@@ -292,9 +292,37 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     let mut steady: Vec<Vec<String>> = Vec::new();
     let mut clips = std::mem::take(&mut s.clips);
     for c in clips.iter_mut() {
+        // A loop shorter than a breath plays again till it holds one: each round breathes at
+        // another point of it.
+        if let (true, Some((_, every, _))) = (c.looped, c.breathe) {
+            let total: f64 = c.frames.iter().map(|f| f.ms).sum();
+            let rounds = if total > 0.0 { (every / total).round().max(1.0) as usize } else { 1 };
+            if rounds > 1 {
+                let one = c.frames.clone();
+                for _ in 1..rounds {
+                    c.frames.extend(one.iter().cloned());
+                }
+            }
+        }
         let stances: Vec<Option<Posed>> = c.frames.iter().map(|f| f.stance.clone()).collect();
         let mut posed: Vec<Option<Pose>> = stances.iter().map(|p| p.as_ref().map(|p| at(p, c.overlap, c.steps))).collect();
         let ms: Vec<f64> = c.frames.iter().map(|f| f.ms).collect();
+        // `breathe=`: the joint rises and settles on top of the poses, before what hangs loose
+        // follows them; a loop holds a whole number of breaths, so it closes.
+        let mut lifts = vec![0.0; posed.len()];
+        if let Some((j, every, px)) = c.breathe {
+            let total: f64 = ms.iter().sum();
+            let every = if c.looped && total > 0.0 { total / (total / every).round().max(1.0) } else { every };
+            let mut t = 0.0;
+            for (k, p) in posed.iter_mut().enumerate() {
+                let up = px / m.scale.max(1e-6) * (1.0 - (std::f64::consts::TAU * t / every).cos()) / 2.0;
+                if let Some(p) = p {
+                    p.lift(j, [0.0, up, 0.0]);
+                }
+                lifts[k] = up;
+                t += ms[k];
+            }
+        }
         let loose = pose::hang(&m.joints, &mut posed, &ms, c.looped);
         for (i, f) in c.frames.iter_mut().enumerate() {
             let (Some(p), Some(pose)) = (&stances[i], &posed[i]) else { continue };
@@ -326,7 +354,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             let before = before.and_then(|b| posed[b].as_ref()).filter(|_| !p.trail.is_empty());
             let mut draw = |trail: Option<&Pose>, tag: &str| {
                 // A clip whose joints overlap has poses of its own.
-                let key = format!("{:?}{:?}{} {}", (p.from, p.to, p.e, p.yaw), p.around, if c.overlap > 0.0 || c.steps { format!(" overlap {} {}", c.overlap, c.steps) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
+                let key = format!("{:?}{:?}{} {} {}", (p.from, p.to, p.e, p.yaw), p.around, if c.overlap > 0.0 || c.steps { format!(" overlap {} {}", c.overlap, c.steps) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() }, lifts[i]);
                 let new = !known.contains_key(&key);
                 let name = known
                     .entry(key)
@@ -612,6 +640,19 @@ mod tests {
             assert_eq!(m.area("hips", pose, *yaw).unwrap().len(), 1 + 3 + 1);
         }
         assert!(m.area("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
+    }
+
+    #[test]
+    fn a_breath_lifts_a_held_pose_and_a_short_loop_plays_till_it_holds_one() {
+        let clip = |breathe: &str| read(&format!("{}end\nclip c loop{}\nframe 100\nstance rest\nframe 100\nstance rest\nend\n", HEAD, breathe)).expect("parses");
+        let (still, breathing) = (clip(""), clip(" breathe=arm.L,400,2"));
+        let frames = |s: &Sprite| crate::sprite::anim::render_clip(s, "c").unwrap();
+        let (a, b) = (frames(&still), frames(&breathing));
+        assert_eq!((a.len(), b.len()), (2, 4), "200 ms of loop, a breath of 400: played twice");
+        assert_eq!(a[0].1, a[1].1, "without it the hold is dead");
+        assert_eq!(b[0].1, a[0].1, "the breath starts from the pose");
+        assert_ne!(b[2].1, b[0].1, "and halfway it has lifted the arm");
+        assert!(read(&format!("{}end\nclip c breathe=nothing\nframe 100\nstance rest\nend\n", HEAD)).is_err());
     }
 
     #[test]

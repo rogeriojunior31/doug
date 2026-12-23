@@ -746,9 +746,20 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
                 for k in kv.keys() {
-                    if !["canvas", "at", "room", "dirs", "overlap", "weight", "from"].contains(k) {
-                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap, weight, from)", k)));
+                    if !["canvas", "at", "room", "dirs", "overlap", "weight", "from", "breathe"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap, weight, from, breathe)", k)));
                     }
+                }
+                if let Some(v) = kv.get("breathe") {
+                    let m = s.model.as_ref().ok_or_else(|| err("breathe= lifts a model's joint: this file has none above the clip".to_string()))?;
+                    let mut w = v.split(',');
+                    let j = m.joint(w.next().unwrap_or("")).map_err(err)?;
+                    let num = |t: Option<&str>, d: f64| t.map_or(Ok(d), |t| t.parse::<f64>().map_err(|_| err("breathe is JOINT[,MS[,PX]]: a joint, how long a breath lasts and how high it lifts".to_string())));
+                    let (ms, px) = (num(w.next(), 2200.0)?, num(w.next(), 1.0)?);
+                    if !(200.0..=10000.0).contains(&ms) || !(0.0..=8.0).contains(&px) {
+                        return Err(err("breathe: a breath lasts 200 to 10000 ms and lifts 0 to 8 px".to_string()));
+                    }
+                    c.breathe = Some((j, ms, px));
                 }
                 if let Some(v) = kv.get("from") {
                     let m = s.model.as_ref().ok_or_else(|| err("from= names a model's stance: this file has none above the clip".to_string()))?;
