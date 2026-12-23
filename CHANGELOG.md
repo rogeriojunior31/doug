@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (parts for models)
+
+- `part NAME` ... `end part` and `use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]` in a model: a
+  helm, shield or pauldron written once round a joint at 0,0,0 and worn by any body, sized to it;
+  `include FILE` inside a model reads a library of them.
+
 ### Added (life on holds)
 
 - `frame impact`: a contact that lands, its hit-stop and shake from the clip's `weight=` (light

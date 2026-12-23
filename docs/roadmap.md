@@ -411,8 +411,13 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   rewriting the solids. Done when: a converted figure renders pixel-identical, and a longer
   thigh moves the boot.
 - [ ] Build parameters at model level (`build height= shoulders= belly= age= posture=`).
-- [ ] Model part libraries (`use PART on=JOINT`): helms, hoods, pauldrons, capes, shields, hair,
-  weapons. Done when: a guard is about 25 lines of `use`, and a helm swap is one line.
+- [x] Model parts: `part NAME` ... `end part`, `use NAME on=JOINT [at=] [scale=] [mirror]`, and
+  `include FILE` inside a model. Done: the light fighter's sallet written as a part round its head
+  joint and worn by the medium fighter in place of its beak mask, and a kettle hat at scale 1 and
+  1.25, each swap one line; a used part draws the same as its solids written out by hand.
+- [ ] A library of parts that ships with Doug (helms, hoods, pauldrons, capes, shields, hair,
+  weapons). Done when: a guard is about 25 lines of `use`. Found: cloth (`y=`, `at=`) is not moved
+  by `use`; write a cape on the body.
 - [ ] Clips with targets relative to the body (`reach hand.R to=chest+12,4,6`), shared by every
   humanoid build.
 - [ ] A quadruped skeleton template with shared beast clips.

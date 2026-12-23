@@ -200,7 +200,86 @@ impl Model {
     /// One line of the block.
     pub fn line(&mut self, line: &str) -> Result<(), String> {
         let words: Vec<&str> = line.split_whitespace().collect();
-        self.read(&words).map_err(|e| if e.starts_with(words[0]) { e } else { format!("{}: {}", words[0], e) })
+        if words.is_empty() {
+            return Ok(());
+        }
+        // A part's lines are kept, not read, till `end part`.
+        if let Some((name, lines)) = self.defining.as_mut() {
+            if words == ["end", "part"] {
+                let (name, lines) = (name.clone(), std::mem::take(lines));
+                self.defining = None;
+                self.parts.insert(name, lines);
+            } else if !matches!(words[0], "solid" | "cut" | "point") {
+                return Err(format!("part {}: holds solid, cut and point lines, got '{}'", name, words[0]));
+            } else {
+                lines.push(line.to_string());
+            }
+            return Ok(());
+        }
+        match words[0] {
+            "part" => {
+                let [_, name] = words[..] else { return Err("part NAME (its lines, then end part)".to_string()) };
+                self.defining = Some((name.to_string(), Vec::new()));
+                Ok(())
+            }
+            "use" => self.use_part(&words).map_err(|e| format!("use: {}", e)),
+            _ => self.read(&words).map_err(|e| if e.starts_with(words[0]) { e } else { format!("{}: {}", words[0], e) }),
+        }
+    }
+
+    /// Whether a `part` is still open (its `end part` missing).
+    pub fn open_part(&self) -> Option<&str> {
+        self.defining.as_ref().map(|d| d.0.as_str())
+    }
+
+    /// `use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]`: the part's lines on the joint, its points
+    /// moved from round 0,0,0 to the joint's place at rest (and `at` more), sizes and points times K.
+    fn use_part(&mut self, words: &[&str]) -> Result<(), String> {
+        let l = Line::new(&words[1..]);
+        l.known(&["on", "at", "scale"])?;
+        let name = l.bare.iter().find(|w| **w != "mirror").ok_or("use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]")?;
+        let lines = self.parts.get(*name).cloned().ok_or_else(|| {
+            let mut have: Vec<&String> = self.parts.keys().collect();
+            have.sort();
+            format!("no part '{}' (has: {})", name, have.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
+        })?;
+        let on = l.kv.get("on").ok_or("on=JOINT: the joint that carries it")?;
+        let base = add(self.joints[self.joint(on)?].at, l.v3("at", [0.0; 3])?);
+        let k = l.num("scale", 1.0)?;
+        if !(0.1..=10.0).contains(&k) {
+            return Err("scale is from 0.1 to 10".to_string());
+        }
+        let mirror = l.bare.contains(&"mirror");
+        let fmt = |v: f64| { let s = format!("{:.4}", v); s.trim_end_matches('0').trim_end_matches('.').to_string() };
+        for line in lines {
+            let out: Vec<String> = line
+                .split_whitespace()
+                .map(|w| {
+                    if w == "@" {
+                        return on.to_string();
+                    }
+                    let nums = |t: &str| t.split(',').map(|n| n.parse::<f64>()).collect::<Result<Vec<f64>, _>>().ok();
+                    match w.split_once('=') {
+                        // Lengths grow with the part; directions do not.
+                        Some((key, v)) if matches!(key, "r" | "size" | "round" | "width" | "tall") => match nums(v) {
+                            Some(n) => format!("{}={}", key, n.iter().map(|x| fmt(x * k)).collect::<Vec<_>>().join(",")),
+                            None => w.to_string(),
+                        },
+                        Some(_) => w.to_string(),
+                        None => match nums(w).filter(|n| n.len() == 3) {
+                            Some(n) => (0..3).map(|i| fmt(base[i] + n[i] * k)).collect::<Vec<_>>().join(","),
+                            None => w.to_string(),
+                        },
+                    }
+                })
+                .collect();
+            let mut text = out.join(" ");
+            if mirror && out[0] == "solid" && !out.iter().any(|w| w == "mirror") {
+                text.push_str(" mirror");
+            }
+            self.line(&text).map_err(|e| format!("part {}: {}", name, e))?;
+        }
+        Ok(())
     }
 
     fn read(&mut self, words: &[&str]) -> Result<(), String> {

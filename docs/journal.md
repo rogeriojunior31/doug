@@ -176,3 +176,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   with the two settle frames (854 before). The generated in-between when the trunk jumps over
   12 px (the same roadmap item) is not done: the heavy's contact jumps 23 px in one step by
   design (a smash), and filling it would soften the blow.
+- Parts for models: `part`/`end part`, `use NAME on=JOINT`, `include` inside a model. The light
+  fighter's sallet, moved to round its head joint, on the medium fighter's head in place of its
+  beak mask: it fits with no number changed (crests, eye slit and all). A kettle hat: first drawn
+  as a long bar, because `deep=` is a ratio and I had sized it as a length; `use` no longer scales
+  `deep`. At `scale=1.25 at=0,1,0` it sits wider and higher. A unit test checks a used part draws
+  the very rows its solids written by hand do.

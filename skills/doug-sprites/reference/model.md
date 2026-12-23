@@ -45,6 +45,10 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 6. **Clips** of stances: an anticipation held, one or two fast in-betweens, the contact with
    `hitstop=`, a held follow-through, a slower recovery.
 
+   Gear several bodies share goes in a parts file (`part sallet` ... `end part`, its solids round
+   `@` at 0,0,0), read with `include helms.char` inside the model and worn with
+   `use sallet on=head` (`scale=1.2`, `at=0,1,0` to fit another head).
+
 7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
    file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.
 

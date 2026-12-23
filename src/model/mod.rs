@@ -70,6 +70,11 @@ pub struct Model {
     last: usize,
     /// The last `solid` was left out by its `when=`, and its cuts with it.
     dropped: bool,
+    /// Parts (`part NAME` ... `end part`): solid, cut and point lines round a joint `@` at 0,0,0,
+    /// put on a joint by `use NAME on=JOINT`.
+    parts: std::collections::HashMap<String, Vec<String>>,
+    /// The part being read, and its lines so far.
+    defining: Option<(String, Vec<String>)>,
 }
 
 /// A clip frame's stance: part way (`e`) from one to another, seen at `yaw`, the blades of the
@@ -511,6 +516,23 @@ mod tests {
         // Both arms from the front, one from the side.
         assert_eq!(red(&s, &s.rows), 2 * red(&s, &s.views["side"]));
         assert!(s.groups.contains_key("a"));
+    }
+
+    #[test]
+    fn a_part_used_on_a_joint_is_its_solids_round_that_joint() {
+        let part = "part knob\nsolid @ #00ff00 ball 1,0,0 r=1\ncut ball 1,0,1 r=.5\npoint top @ 0,1,0\nend part\n";
+        let used = read(&format!("{}{}use knob on=arm.L at=0,1,0 scale=2 mirror\nshow main\nend\n", HEAD, part)).expect("parses");
+        let written = read(&format!("{}solid arm.L #00ff00 ball 6,9,0 r=2 mirror\ncut ball 6,9,2 r=1\npoint top arm.L 4,11,0\nshow main\nend\n", HEAD)).expect("parses");
+        assert_eq!(used.rows, written.rows, "the same drawing as written out by hand");
+        assert_eq!(used.regions, written.regions);
+        let green = used.regions.iter().find(|r| matches!(r.1, crate::sprite::Region::Flat([0, 255, 0]))).map(|r| *r.0);
+        assert!(used.rows.iter().flat_map(|r| r.split(' ')).any(|t| t.chars().nth(1) == green), "and the knobs are drawn");
+        let m = used.model.as_ref().unwrap();
+        assert_eq!(m.points.last().map(|p| p.2), written.model.as_ref().unwrap().points.last().map(|p| p.2));
+        let bad = |text: &str| read(&format!("{}{}show main\nend\n", HEAD, text)).unwrap_err();
+        assert!(bad(&format!("{}use nothing on=hips\n", part)).contains("no part 'nothing' (has: knob)"));
+        assert!(read(&format!("{}part open\nsolid @ #00ff00 ball 0,0,0 r=1\nend\n", HEAD)).unwrap_err().contains("no `end part`"));
+        assert!(bad("part p\nstance x\nend part\n").contains("holds solid, cut and point lines"));
     }
 
     #[test]

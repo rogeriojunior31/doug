@@ -511,7 +511,17 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
         }
         if let Some(m) = model.as_mut() {
             if line == "end" {
+                if let Some(p) = m.open_part() {
+                    return Err(err(format!("part {}: no `end part` before the model's end", p)));
+                }
                 s.model = model.take();
+            } else if let Some(file) = line.strip_prefix("include ") {
+                // A file of parts (or any model lines), read as if written here.
+                let file = file.trim();
+                let t = load(file).map_err(err)?;
+                for l in t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("# ") && *l != "#") {
+                    m.line(l).map_err(|e| err(format!("{}: {}", file, e)))?;
+                }
             } else {
                 m.line(line).map_err(err)?;
             }

@@ -271,6 +271,9 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [spring=F,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `loose` (0 to 5, 1 a braid) lets it swing by itself in clips, below; `mirror` on a `NAME.L` or `.R` joint makes its twin |
 | `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `strands` parts it into N locks round a ball's crown or along a limb (hair, a pleated cape); `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
+| `part NAME` ... `end part` | A part (a helm, a shield, a pauldron): `solid`, `cut` and `point` lines written round a joint `@` standing at 0,0,0. Nothing is drawn till it is used |
+| `use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]` | The part on that joint: its points moved to where the joint stands at rest (and `at` further), points and lengths (`r`, `size`, `round`, `width`, `tall`) K times; `mirror` puts it on the twin too. A helm swap is one line |
+| `include FILE` | Inside the model: that file's lines read as if written here (a library of parts, shared by several bodies) |
 | `point NAME JOINT X,Y,Z` | A named point the joint carries, given as at rest (a blade's tip: the blade's far end); `export --points` says where it is in every frame. A joint's name is a point too |
 | `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
 | `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the six lines below fill it |
