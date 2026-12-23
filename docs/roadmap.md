@@ -658,11 +658,10 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ## Open points (not yet assigned)
 
-- [ ] `castellan.char`'s `attack` follows groups `cape` and `crest`, which it does not have (its
-  groups are `cloak` and `plume`), so in the attack the cloak and plume do not follow (`doug make`
-  warns `nothing`). Fix in `tools/artist/castellan.py`, look at the GIF, re-record.
-- [ ] The humanoid template's spear crosses the condor head's face; nothing warns when a part
-  covers a face.
+- [ ] `revenant.char`'s `sleep`, `hello` and `yawn` clips select char `F`, which its drawing does
+  not have (`doug make` warns `nothing`); it comes from the app's own data.
+- [ ] The humanoid template's spear held in front (`hold=hand`) crosses the condor head's face;
+  the examples now hold it at the side (`hold=side`). Nothing warns when a part covers a face.
 
 - [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items

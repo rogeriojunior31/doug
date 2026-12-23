@@ -29,7 +29,7 @@ doug sprite imp.char --clip idle -o imp_idle --scale 6
 doug export imp.char --format aseprite -o imp_sheet.json
 
 # Or a warrior from the humanoid template in one command
-doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear -o hero.char
+doug new ../../examples/vults/humanoid.char --set name=hero --set head=head-condor --set weapon=spear --set hold=side -o hero.char
 doug sprite hero.char --clip attack -o hero_attack --scale 4
 ```
 

@@ -12,7 +12,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   keeps its shading (`--set cloth=gen:#2f6d8a`).
 - `doug make` (and `doug_make`) warns `nothing` when a clip, follower, bone or group names a group
   or a char that does not exist, so it selects nothing, and names the nearest group
-  (`src/sprite/validate.rs`). It finds `castellan.char`'s attack following `cape` and `crest`.
+  (`src/sprite/validate.rs`; a follower may name a bone). Among the examples it finds only the
+  converted `revenant.char`, whose `sleep`, `hello` and `yawn` clips name a char its drawing lacks.
+- The examples that make a condor with a spear hold it at the side (`--set hold=side`): held in
+  front, it crosses the beak.
 - A `fast` build profile (no LTO, 16 codegen units, incremental) for rebuilds in seconds while
   working; releases keep fat LTO.
 

@@ -7,7 +7,14 @@ a plain `.char` to edit by hand.
 ## A humanoid warrior in one command
 
 ```sh
-doug new "$DOUG_REPO/examples/vults/humanoid.char" --set name=hero --set head=head-condor --set weapon=spear --set cloth=wine -o hero.char
+doug new "$DOUG_REPO/examples/vults/humanoid.char" --set name=hero --set head=head-condor --set weapon=spear --set hold=side --set cloth=wine -o hero.char
+```
+
+Any colour, shaded like the ramp it replaces (`gen:#rrggbb`, a ramp generated round it):
+
+```sh
+doug new "$DOUG_REPO/examples/vults/humanoid.char" --set name=tidewarden --set cloth=gen:#2f6d8a --set metal=gen:#7a6a50 --set trim=gen:#d0a030 -o tidewarden.char
+doug sprite tidewarden.char -o tidewarden.png --scale 8
 ```
 
 Try slot values without writing a file: `doug sprite TEMPLATE.char --set head=head-king -o try.png --scale 6`.
@@ -21,7 +28,7 @@ Try slot values without writing a file: `doug sprite TEMPLATE.char --set head=he
 | `gear` | `none` | `hood-hunter`, `halo-king`, `ruff-condor` |
 | `cape` | `cape-knight` | `cape-hunter`, `cape-king`, `none` |
 | `weapon` | `greatsword` | `glaive`, `staff`, `spear`, `none` |
-| `hold` | `hand` | `side` (a staff or spear at the side) |
+| `hold` | `hand` | `side` (a staff or spear at the side; held in front, a spear crosses a beaked head's face, as the condor's) |
 | `metal`, `metal_dark`, `trim`, `cloth`, `lining` | `iron`, `ironD`, `gold`, `cloak`, `lining` | any ramp in `examples/vults/ramps.txt`, or any colour as `gen:#rrggbb` |
 
 Its clips are `idle`, `attack` and `cheer`; `examples/vults/robed.char` (a cleric: pale robes, staff

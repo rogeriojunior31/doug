@@ -72,6 +72,10 @@ pub fn problems(s: &Sprite) -> Vec<Problem> {
     }
     for c in &s.clips {
         for f in &c.follows {
+            // A follower may name a bone (it swings on a spring about its pivot).
+            if f.sel.group.as_ref().is_some_and(|g| s.bones.iter().any(|b| &b.name == g)) {
+                continue;
+            }
             sel_problems(s, &f.sel, &format!("clip {}: follow", c.name), &mut out);
         }
         for f in &c.frames {
@@ -154,7 +158,7 @@ mod tests {
 
     fn sprite(text: &str) -> Sprite {
         let load = |n: &str| -> Result<String, String> { Err(format!("no file {}", n)) };
-        super::super::format::parse(text, &load).unwrap()
+        super::super::format::parse(text, &load).unwrap_or_else(|e| panic!("{}", e))
     }
 
     const BASE: &str = "sprite t 4x3\nramp skin #331100 #663300 #996600\nregion a skin\nrows\n....\n.aa.\n.az.\nend\n";
@@ -179,6 +183,14 @@ mod tests {
     #[test]
     fn a_clean_file_has_no_problems() {
         assert!(problems(&sprite(&BASE.replace(".az.", ".aa."))).is_empty());
+    }
+
+    #[test]
+    fn a_follower_may_name_a_bone() {
+        let text = format!("{}bone tail chars=a pivot=1,1\nclip idle loop\nfollow tail to=body f=2 z=0.5\nframe 200\nframe 200\nend\n", BASE.replace(".az.", ".aa."));
+        let s = sprite(&text);
+        assert!(s.clips[0].follows.iter().any(|f| f.sel.group.as_deref() == Some("tail")), "{:?}", s.clips[0].follows);
+        assert!(problems(&s).is_empty(), "{:?}", problems(&s));
     }
 
     #[test]
