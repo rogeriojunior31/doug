@@ -56,3 +56,6 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   cache brings the files it read, so a colourway job still knows its includes). On 12 of the
   game's jobs: 12 run, then 0 (12 up to date), an edited clips file runs only its character's 8,
   a deleted sheet runs its one, `--force` all 12.
+- Tried a note for a first key with `tween=N` (it repeats one picture N times). The game's
+  fighter does it in 10 clips and counts those frames for hitboxes, so the note was dropped; the
+  roadmap now asks for a `from=STANCE` on the clip line instead.
