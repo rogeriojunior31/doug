@@ -123,3 +123,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   normal sheets, laid out as them (`adapt::packed`). Checked pixel for pixel on the fighter at 24
   colours, and relit from both sides in a script that reads only the packed sheet and palette.
   Its "brilho" is glow (embers, eyes): the file's `glow` colours shine at 254.
+- `--skins` for the packed sheet: a palette row per palette of the file, each index the colour
+  most of its pixels have there (counted pixel against pixel before the hold frames and the
+  colour cut). Looked at side by side: unreduced, each colour of the fighter is one colour of
+  `dusk`; cut to 24, the plume shared the helm's white and came out white. Tried two cuts that
+  weigh the skins (farthest and summed distance): wrong hues fell to a third but wrong lightness
+  rose to 30% of the body, so the cut stays as it was and the export notes each index a skin
+  splits. Also fixed: `--packed` alone used the 2D normal estimate on a model.

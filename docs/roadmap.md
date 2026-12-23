@@ -296,8 +296,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   palette, laid out as the colour sheet. Done: the fighter at `--colours 24 --trim`, 633719 drawn
   pixels, each one's palette colour and normal equal to the colour and normal sheets'; relit from
   the left and the right it lights the side that faces the light. Not yet: shine in grey steps
-  (a `glow` colour is full, 254); a skin as a second palette row (`--palette all` writes a sheet
-  each); the weapon in its own atlas.
+  (a `glow` colour is full, 254); the weapon in its own atlas. Skins: `--skins` adds a palette
+  row each (done: the fighter's `dusk`, with no cut each colour is one colour of the skin; cut to 24
+  the plume shares the helm's white, and the export names that index). Found: weighing the skins
+  in the colour cut (two colours as far as in their farthest skin) put the wrong hue on a third of
+  the pixels it had (22802 against 67631) but the wrong lightness on 30% of the body: kept out.
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

@@ -44,6 +44,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   shader lights and recolours (red the palette index 1 to 31, green and blue the normal x right
   and y down, alpha 255 less the shine of `glow` colours, never 0 on a drawn pixel), laid out as
   the colour sheet, and `OUT_palette.png` (32 colours, darkest first). New module `adapt::packed`.
+  `--skins NAME,...` (MCP `skins`) adds a palette row per palette of the file, the same indexes
+  recoloured, and notes an index the colour cut made one where a skin keeps two colours apart.
+  Fixed on the way: `--packed` without `--normals` took a model's normals from the picture.
 - Frames that come to the very same pose (holds, loose joints at rest) are drawn once and copied:
   5 to 11% of a fighter's drawings, 4 to 10% off its model drawing, the same pictures.
 - A model frame with a trail is traced once for both its drawings (with the smear, and the bare

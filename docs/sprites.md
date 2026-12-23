@@ -1027,10 +1027,18 @@ laid out as `OUT.png` (the same JSON), and `OUT_palette.png`, its colours:
   importer that clears colour under alpha 0 keeps the index and the normal.
 
 The palette is 32 pixels wide, index 0 empty, the colours darkest first. A sheet of more than 31
-colours is refused, so `--packed` goes with `--colours 31` or fewer.
+colours is refused, so `--packed` goes with `--colours 31` or fewer. A model's normals are its
+solids' with or without `--normals`.
+
+`--skins dusk,frost` (palettes of the file) adds a row to `OUT_palette.png` for each: the same
+drawing recoloured by an index's row, no sheet of its own. Each index takes the colour most of its
+pixels have in that palette. Where `--colours` made one index of colours a skin keeps apart (a
+white helm and a plume the skin turns orange), the export says so, naming the index and the two
+colours: give more colours or keep the two apart in the file.
 
 ```sh
 doug export knight.char --format aseprite --colours 24 --packed --trim -o knight.json
+doug export knight.char --format aseprite --colours 31 --packed --skins dusk -o knight.json
 ```
 
 `--normals` writes `OUT_n.png`, the normal map frame for frame (red right, green up, blue toward

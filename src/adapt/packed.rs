@@ -10,6 +10,7 @@
 // palette of the file) is one more row, the same index for the same place.
 
 use crate::sprite::{lint, Frame, Rgb};
+use std::collections::HashMap;
 
 /// The most colours a packed sheet holds (index 0 is nothing).
 pub const MOST: usize = 31;
@@ -62,6 +63,35 @@ pub fn with_shine(mut sheet: Vec<u8>, mask: &[u8]) -> Vec<u8> {
     sheet
 }
 
+/// A recolour's row: for each colour of `pal`, the colour most of its pixels have in the recolour
+/// (`pairs`: how many pixels have each colour here and there); a colour it does not cover stays.
+pub fn skin_row(pal: &[Rgb], pairs: &HashMap<(Rgb, Rgb), usize>) -> Vec<Rgb> {
+    pal.iter().map(|c| pairs.iter().filter(|((a, _), _)| a == c).max_by_key(|((_, b), n)| (**n, std::cmp::Reverse(*b))).map_or(*c, |((_, b), _)| *b)).collect()
+}
+
+/// Where a recolour's row is wrong: for each colour of `pal` whose pixels look, in the recolour,
+/// another hue than the row gives them on a twentieth of them or more (colours the sheet made one
+/// that the recolour keeps apart): its index, the row's colour, the other look and its pixels.
+pub fn skin_splits(pal: &[Rgb], pairs: &HashMap<(Rgb, Rgb), usize>) -> Vec<(usize, Rgb, Rgb, usize)> {
+    let row = skin_row(pal, pairs);
+    let mut out = Vec::new();
+    for (i, (c, got)) in pal.iter().zip(&row).enumerate() {
+        let all: usize = pairs.iter().filter(|((a, _), _)| a == c).map(|(_, n)| n).sum();
+        let q = lint::oklab(*got);
+        let far = pairs
+            .iter()
+            .filter(|((a, b), n)| a == c && b != got && **n * 20 >= all && {
+                let p = lint::oklab(*b);
+                (p.1 - q.1).hypot(p.2 - q.2) > 0.04
+            })
+            .max_by_key(|((_, b), n)| (**n, std::cmp::Reverse(*b)));
+        if let Some(((_, b), n)) = far {
+            out.push((i + 1, *got, *b, *n));
+        }
+    }
+    out
+}
+
 /// The palette texture: 32 columns, a row per palette (`rows`, each the colours for indexes 1 on),
 /// index 0 and the unused ones empty.
 pub fn palette_image(rows: &[Vec<Rgb>]) -> (usize, usize, Vec<u8>) {
@@ -108,5 +138,17 @@ mod tests {
         assert_eq!((w, h), (32, 2));
         assert_eq!(&px[0..8], &[0, 0, 0, 0, 1, 2, 3, 255]);
         assert_eq!(&px[32 * 4 + 4..32 * 4 + 8], &[4, 5, 6, 255]);
+    }
+
+    #[test]
+    fn a_skin_row_takes_each_colours_most_common_look() {
+        let (a, b) = ([10, 10, 10], [200, 200, 200]);
+        // a is red on 5 pixels and orange on 2; b is not in the skin's drawing.
+        let pairs: HashMap<(Rgb, Rgb), usize> = [((a, [200, 0, 0]), 5), ((a, [220, 120, 0]), 2)].into_iter().collect();
+        assert_eq!(skin_row(&[a, b], &pairs), vec![[200, 0, 0], b]);
+        // The orange is another hue on 2 of 7 pixels: a split, said at index 1.
+        assert_eq!(skin_splits(&[a, b], &pairs), vec![(1, [200, 0, 0], [220, 120, 0], 2)]);
+        let alike: HashMap<(Rgb, Rgb), usize> = [((a, [200, 0, 0]), 5), ((a, [190, 0, 0]), 2)].into_iter().collect();
+        assert!(skin_splits(&[a, b], &alike).is_empty());
     }
 }

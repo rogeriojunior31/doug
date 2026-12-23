@@ -1129,7 +1129,10 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
             let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), ..Export::default() };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), ..Export::default() };
+            if !opts.skins.is_empty() && !opts.packed {
+                return Err("skins adds rows to the packed sheet's palette: it goes with packed".to_string());
+            }
             let wrote = export_all(&file, &out, &pick(), &opts)?;
             Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
         }
@@ -1323,6 +1326,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut areas: Vec<String> = Vec::new();
     let mut colours: Option<usize> = None;
     let mut packed = false;
+    let mut skins: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1331,6 +1335,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--split-fx" => split = true,
             "--packed" => packed = true,
+            "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
@@ -1361,7 +1366,10 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]]".to_string());
+    }
+    if !skins.is_empty() && !packed {
+        return Err("--skins adds rows to the packed sheet's palette: it goes with --packed".to_string());
     }
     if packed && format != "aseprite" {
         return Err("--packed goes with --format aseprite".to_string());
@@ -1378,7 +1386,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1402,6 +1410,8 @@ struct Export {
     colours: Option<usize>,
     /// `--packed`: also the packed sheet (index, normal, shine) and its palette.
     packed: bool,
+    /// `--skins`: palettes of the file, each one more row of the packed sheet's palette.
+    skins: Vec<String>,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1421,7 +1431,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
         picks.push((None, pick.clone()));
     }
     // Several colourways of one model: it is drawn once for them all.
-    let all = pick.palette.as_deref() == Some("all");
+    let all = pick.palette.as_deref() == Some("all") || !o.skins.is_empty();
     // (Inside `doug build`, which already shares, its setting stays.)
     let was = if all { crate::sprite::format::share_drawings(1) } else { 0 };
     if was > 0 {
@@ -1435,7 +1445,23 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
                 None => out.to_string(),
             };
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed)?;
+            // Each skin's frames, as this sheet's are drawn, for its row of the palette.
+            let mut skins = Vec::new();
+            for k in &o.skins {
+                let mut has = parse_pick_only(&text, &load, &Pick { palette: None, ..p.clone() }, Some(&[])).map_err(|e| format!("{}: {}", file, e))?.palettes.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+                if !has.contains(k) {
+                    has.sort();
+                    return Err(format!("{}: --skins: no palette '{}' (has: {})", file, k, has.join(", ")));
+                }
+                let t = parse_pick_only(&text, &load, &Pick { palette: Some(k.clone()), ..p.clone() }, o.only.as_deref()).map_err(|e| format!("{}: {}", file, e))?;
+                let mut frames = std::collections::HashMap::new();
+                for n in s.clip_names(o.only.as_deref()) {
+                    let f = if o.split { crate::sprite::anim::render_clip_bare(&t, &n)? } else { crate::sprite::anim::render_clip(&t, &n)? };
+                    frames.insert(n, f.into_iter().map(|f| f.1).collect());
+                }
+                skins.push((k.clone(), frames));
+            }
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins)?;
             wrote.push(to);
         }
         Ok::<(), String>(())
@@ -1447,7 +1473,9 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)]) -> Result<(), String> {
+    let skin_names: Vec<&String> = skins.iter().map(|s| &s.0).collect();
+    let skins: Vec<&std::collections::HashMap<String, Vec<crate::sprite::Frame>>> = skins.iter().map(|s| &s.1).collect();
     if !areas.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --areas names a model's joints: this file has no model", file)) };
         if let Some(a) = areas.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1475,7 +1503,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // effects alone (the pixels the full frame has over the body), frame for frame.
     let mut fx = Vec::new();
     // The clips are drawn side by side on the cores, and kept in their order.
-    let one = |n: &String| -> Result<(crate::adapt::appsheet::Rendered, Option<crate::adapt::appsheet::Rendered>), String> {
+    type Pairs = std::collections::HashMap<([u8; 3], [u8; 3]), usize>;
+    let one = |n: &String| -> Result<(crate::adapt::appsheet::Rendered, Option<crate::adapt::appsheet::Rendered>, Vec<Pairs>), String> {
         let mut frames = crate::sprite::anim::render_clip(&s, n)?;
         let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
         let mut effects = None;
@@ -1510,7 +1539,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         };
         let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
         // With --normals, a model's frames get their normals from its solids, placed as the frame is.
-        let deep: Vec<crate::sprite::Frame> = match (normals, s.model.as_ref()) {
+        let deep: Vec<crate::sprite::Frame> = match (normals || packed, s.model.as_ref()) {
             (true, Some(m)) if c.frames.iter().all(|f| f.posed.is_some()) && c.frames.len() == frames.len() => c
                 .frames
                 .iter()
@@ -1533,6 +1562,18 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 .collect(),
             _ => Vec::new(),
         };
+        // Each skin's colour on each of this clip's pixels, counted by the colour drawn here.
+        let mut pairs = vec![Pairs::new(); skins.len()];
+        for (k, sk) in skins.iter().enumerate() {
+            let theirs = sk.get(n).filter(|t| t.len() == frames.len()).ok_or_else(|| format!("{}: --skins: clip {} is not drawn alike in skin {}", file, n, k + 1))?;
+            for ((_, f), g) in frames.iter().zip(theirs) {
+                for (a, b) in f.px.iter().zip(&g.px) {
+                    if let (Some(a), Some(b)) = (a, b) {
+                        *pairs[k].entry((*a, *b)).or_default() += 1;
+                    }
+                }
+            }
+        }
         let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, deep };
         if stops {
             let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
@@ -1542,13 +1583,19 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 e.hitstop.clear();
             }
         }
-        Ok((clip, effects))
+        Ok((clip, effects, pairs))
     };
     let t = std::time::Instant::now();
+    let mut pairs = vec![Pairs::new(); skins.len()];
     for r in crate::par::each(&names, one) {
-        let (clip, effects) = r?;
+        let (clip, effects, p) = r?;
         clips.push(clip);
         fx.extend(effects);
+        for (all, p) in pairs.iter_mut().zip(p) {
+            for (k, v) in p {
+                *all.entry(k).or_default() += v;
+            }
+        }
     }
     crate::par::lap("clips rendered", t);
     // `--colours N`: one palette for the whole sheet (every clip, the effects too), the nearest
@@ -1562,6 +1609,13 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         }
         let counts: Vec<([u8; 3], usize)> = count.into_iter().collect();
         let to = crate::sprite::lint::reduce(&counts, most);
+        // A skin's pairs follow the colours made one.
+        for p in pairs.iter_mut() {
+            *p = std::mem::take(p).into_iter().fold(Pairs::new(), |mut m, ((a, b), v)| {
+                *m.entry((*to.get(&a).unwrap_or(&a), b)).or_default() += v;
+                m
+            });
+        }
         for c in clips.iter_mut().chain(fx.iter_mut()) {
             for (_, f) in c.frames.iter_mut() {
                 for p in f.px.iter_mut().flatten() {
@@ -1698,7 +1752,17 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             let (w, h, px, _) = lay(&sheet);
             let (_, _, mask, _) = lay(&shines);
             write(&format!("{}_p.png", base), crate::io::png_owned(w, h, packed::with_shine(px, &mask)))?;
-            let (w, h, px) = packed::palette_image(std::slice::from_ref(pal));
+            // A skin's row: on the pixels of each colour, the skin's colour most of them have.
+            let mut rows = vec![pal.clone()];
+            rows.extend(pairs.iter().map(|p| packed::skin_row(pal, p)));
+            // A skin whose colours the sheet made one is told so: each index is one colour.
+            let hex = |c: [u8; 3]| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+            for (k, p) in pairs.iter().enumerate() {
+                for (i, got, other, n) in packed::skin_splits(pal, p) {
+                    eprintln!("note: {}: skin {}: index {} is {} there, but {} px of it are {} (colours one in the sheet, apart in the skin): more --colours, or the colours kept apart in the file", file, skin_names[k], i, hex(got), n, hex(other));
+                }
+            }
+            let (w, h, px) = packed::palette_image(&rows);
             write(&format!("{}_palette.png", base), crate::io::png_owned(w, h, px))?;
         }
     }
@@ -2432,6 +2496,7 @@ mod tests {
         assert_eq!(to.len(), 2);
         assert!(crate::sprite::lint::reduce(&counts, 4).is_empty());
         assert!(cmd_export(&["a.char".into(), "--format".into(), "aseprite".into(), "-o".into(), "a.json".into(), "--colours".into(), "1".into()]).is_err());
+        assert!(cmd_export(&["a.char".into(), "--format".into(), "aseprite".into(), "-o".into(), "a.json".into(), "--skins".into(), "x".into()]).is_err());
     }
 
     #[test]
