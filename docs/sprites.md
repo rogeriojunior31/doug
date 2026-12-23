@@ -1014,6 +1014,13 @@ colour. Nearness is Oklab with hue and chroma counted three times lightness, so 
 its in-between steps before a blue turns grey. Each colour left is one the drawing had. With
 `require colours N` in the file, `doug check` says whether the drawing fits without it.
 
+`--normals` writes `OUT_n.png`, the normal map frame for frame (red right, green up, blue toward
+the viewer, as Godot and Unity read it). A model's body takes its normals from the solids
+themselves, the slope of each one's surface where the pixel's ray met it, so a helm is round and
+an arm a cylinder whatever their colours; what the solids did not draw (the outline, smears,
+effects) and a drawing that is not a model take an estimate from the picture (the distance to the
+silhouette's edge and to other materials).
+
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
 1); without it each process takes all the cores. `DOUG_TIME=1` says on stderr how long each step

@@ -213,8 +213,8 @@ mod tests {
     fn clips_are_rows_of_aligned_cells() {
         let r = Some([255, 0, 0]);
         // Clip a: a 2x1 canvas with the drawing at its origin; clip b: 3x1 with the drawing one right.
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]], hitstop: vec![], points: Vec::new(), areas: Vec::new() };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new() };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
         let (w, h, px, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         // The cell spans x -1..2: 3 wide; two columns, two rows.
         assert_eq!((w, h), (6, 2));
@@ -243,7 +243,7 @@ mod tests {
         let mut two = Frame { w: 4, h: 3, px: vec![None; 12] };
         (two.px[10], two.px[11]) = (g, g);
         let empty = Frame { w: 4, h: 3, px: vec![None; 12] };
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(50.0, one.clone()), (50.0, one), (50.0, two), (50.0, empty)], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new() };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(50.0, one.clone()), (50.0, one), (50.0, two), (50.0, empty)], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
         let (w, h, px, j) = export_trimmed("dot", 4, 3, &[a], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();
         let fr = v.get("frames").unwrap().as_arr().unwrap();
@@ -266,7 +266,7 @@ mod tests {
     fn areas_are_written_in_the_cell() {
         let r = Some([255, 0, 0]);
         let f = Frame { w: 3, h: 1, px: vec![None, r, None] };
-        let a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone())], events: vec![], hitstop: vec![], points: vec![], areas: vec![vec![("hand".into(), vec![[0.0, 0.5, 2.04, 0.5, 0.75]])]] };
+        let a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone())], events: vec![], hitstop: vec![], points: vec![], areas: vec![vec![("hand".into(), vec![[0.0, 0.5, 2.04, 0.5, 0.75]])]], deep: Vec::new() };
         // Trimmed, on the whole cell still (as `spriteSourceSize` and points are).
         let (_, _, _, j) = export_as("dot", 3, 1, &[a], "dot.png", "1.0", true);
         let j = json::parse(&j).unwrap();
@@ -281,8 +281,8 @@ mod tests {
         let r = Some([255, 0, 0]);
         let f = Frame { w: 2, h: 1, px: vec![r, None] };
         // The canvas sits 1 right in the cell (the other clip's drawing is 1 in from its corner).
-        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone()), (60.0, f.clone()), (80.0, f.clone())], events: vec![], hitstop: vec![], points: vec![vec![("tip".into(), 1.24, 0.5)], vec![("tip".into(), 2.0, 0.0)], vec![("tip".into(), 2.0, 0.0)]], areas: Vec::new() };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(50.0, Frame { w: 3, h: 1, px: vec![None, r, None] })], events: vec![], hitstop: vec![], points: vec![], areas: Vec::new() };
+        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone()), (60.0, f.clone()), (80.0, f.clone())], events: vec![], hitstop: vec![], points: vec![vec![("tip".into(), 1.24, 0.5)], vec![("tip".into(), 2.0, 0.0)], vec![("tip".into(), 2.0, 0.0)]], areas: Vec::new(), deep: Vec::new() };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(50.0, Frame { w: 3, h: 1, px: vec![None, r, None] })], events: vec![], hitstop: vec![], points: vec![], areas: Vec::new(), deep: Vec::new() };
         a.holds_as_data(&[false, false, true]);
         let (_, _, _, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();
@@ -298,7 +298,7 @@ mod tests {
     fn a_hold_becomes_the_hitting_frames_hitstop() {
         let r = Some([255, 0, 0]);
         let f = |x: usize| Frame { w: 2, h: 1, px: if x == 0 { vec![r, None] } else { vec![None, r] } };
-        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f(0)), (60.0, f(1)), (120.0, f(1)), (70.0, f(0))], events: vec![vec![], vec!["hit".into()], vec!["hit".into()], vec![]], hitstop: vec![], points: Vec::new(), areas: Vec::new() };
+        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f(0)), (60.0, f(1)), (120.0, f(1)), (70.0, f(0))], events: vec![vec![], vec!["hit".into()], vec!["hit".into()], vec![]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
         a.holds_as_data(&[false, false, true, false]);
         let (_, _, _, j) = export("dot", 2, 1, &[a], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();

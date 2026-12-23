@@ -85,3 +85,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   colour. In plain Oklab the fighter at 16 lost its blue skirt to grey (the blue is used less);
   with hue and chroma weighed 3 times lightness it keeps a short blue ramp. 32 and 24 read as the
   original side by side.
+- Normals from the solids for a model's `export --normals` (the game's 4.1). The ray loop is now
+  `render::trace`, generic over what a hit keeps (the drawing keeps its light, the normals the
+  surface's slope), so both share it; a first version kept every hit and mapped after, which cost
+  10% (1.42 to 1.58 s) and was undone. Same bytes for the drawing. Side by side with the estimate,
+  the fighter's helm is round and arms are cylinders instead of one bevel round the silhouette.

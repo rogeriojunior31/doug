@@ -141,6 +141,9 @@ pub struct Rendered {
     /// Each frame's hit areas (`--areas`): per joint asked, capsules `[x0, y0, x1, y1, r]` on the
     /// canvas; empty when none were asked.
     pub areas: Vec<Vec<(String, Vec<[f64; 5]>)>>,
+    /// Each frame's normals from a model's solids (`--normals`), on the canvas and encoded as a
+    /// normal map is; None where no solid was met. Empty when not asked or not a model.
+    pub deep: Vec<Frame>,
 }
 
 impl Rendered {
@@ -151,6 +154,7 @@ impl Rendered {
         let mut events = Vec::new();
         let mut points = Vec::new();
         let mut areas = Vec::new();
+        let mut deep = Vec::new();
         let mut stops: Vec<f64> = Vec::new();
         for (k, f) in std::mem::take(&mut self.frames).into_iter().enumerate() {
             match stops.last_mut() {
@@ -163,6 +167,9 @@ impl Rendered {
                     if let Some(a) = self.areas.get(k) {
                         areas.push(a.clone());
                     }
+                    if let Some(d) = self.deep.get(k) {
+                        deep.push(d.clone());
+                    }
                     frames.push(f);
                     stops.push(0.0);
                 }
@@ -171,6 +178,7 @@ impl Rendered {
         self.frames = frames;
         self.points = points;
         self.areas = areas;
+        self.deep = deep;
         self.events = if events.iter().any(|e| !e.is_empty()) { events } else { Vec::new() };
         self.hitstop = stops;
     }
@@ -551,6 +559,7 @@ mod tests {
             hitstop: Vec::new(),
             points: Vec::new(),
             areas: Vec::new(),
+            deep: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));
         let a = read(SHEET).unwrap();

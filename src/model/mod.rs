@@ -169,6 +169,11 @@ impl Model {
         Some(render::seen(self, pose, yaw, j, at))
     }
 
+    /// Each pixel's surface normal on a `w` x `h` drawing of a pose: `render::normals`.
+    pub fn normals(&self, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<[f64; 3]>> {
+        render::normals(self, w, h, pose, yaw)
+    }
+
     /// The hit area of a joint (and the joints under it), on the drawing: `render::area`.
     pub fn area(&self, joint: &str, pose: &Pose, yaw: f64) -> Option<Vec<[f64; 5]>> {
         let j = self.joints.iter().position(|j| j.name == joint)?;
@@ -522,6 +527,21 @@ mod tests {
         assert!(at(1, "arm.L") != at(0, "arm.L") && m.point("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
         // A point may not take a joint's name.
         assert!(read(&HEAD.replace("stance rest", "point hips arm.L 0,0,0\nstance rest")).is_err());
+    }
+
+    #[test]
+    fn a_balls_normals_face_the_viewer_in_the_middle_and_out_at_its_edges() {
+        let s = read(&format!("{}end\n", HEAD)).expect("parses");
+        let m = s.model.as_ref().expect("a model");
+        let pose = super::Pose::of(&m.joints, &super::Stance::default());
+        let n = m.normals(s.w, s.h, &pose, 0.0);
+        // The hips' ball (r=4) is drawn round (12, 12): its middle faces the viewer, its right edge
+        // right, its top up (y down).
+        let at = |x: usize, y: usize| n[y * s.w + x].expect("met");
+        assert!(at(12, 12)[2] > 0.9, "{:?}", at(12, 12));
+        assert!(at(15, 12)[0] > 0.5, "{:?}", at(15, 12));
+        assert!(at(12, 9)[1] < -0.5, "{:?}", at(12, 9));
+        assert!(n[0].is_none());
     }
 
     #[test]

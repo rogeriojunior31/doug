@@ -45,6 +45,29 @@ pub fn seen(m: &Model, pose: &Pose, yaw: f64, joint: usize, at: V3) -> (f64, f64
     (x, y)
 }
 
+/// Each pixel's surface normal on the drawing, from the solids themselves (the slope of their
+/// distance where the ray met them), never from the colours: x right, y down, z toward the
+/// viewer; None where no solid is met.
+pub fn normals(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Option<[f64; 3]>> {
+    let at = look(m, pose, yaw);
+    trace(m, w, h, &at, |k, _, q| {
+        let s = &m.solids[k];
+        let e = 0.05;
+        let g = [0, 1, 2].map(|i| {
+            let (mut a, mut b) = (q, q);
+            a[i] += e;
+            b[i] -= e;
+            s.dist(a) - s.dist(b)
+        });
+        // Sized and turned as the solid is: a normal goes by the inverse of the sizing.
+        let p = &at.ps[k];
+        let n = p.q.apply(times(g, p.size.map(|v| 1.0 / v.max(1e-6))));
+        let l = len(n).max(1e-9);
+        let n = mul(n, 1.0 / l);
+        [dot(n, at.cam.right), -dot(n, at.cam.up), dot(n, at.cam.eye)]
+    })
+}
+
 /// What a joint and the joints under it carry, seen on the drawing: per solid, a capsule
 /// `[x0, y0, x1, y1, r]` (a limb or blade a capsule a segment; any other shape the circle round it).
 /// A game's hit area: the weapon's own shape, behind the body or not.
@@ -227,21 +250,34 @@ pub fn settle(made: &mut [&mut Vec<Cell>], w: usize, drawn: impl Fn(usize, usize
 
 /// The model in a pose, seen at `yaw`, and the solid each pixel met. `trail`: the blades of these joints smear from where they
 /// stood in an earlier pose.
-pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Vec<Option<usize>>) {
+/// A pose seen at a yaw: the camera, the joints' places and each solid's (turned for an even blade).
+struct Seen {
+    cam: Camera,
+    pl: Vec<Place>,
+    ps: Vec<Place>,
+}
+
+fn look(m: &Model, pose: &Pose, yaw: f64) -> Seen {
     let cam = Camera::new(m, yaw);
     let pl = pose.places(&m.joints);
     let ps: Vec<Place> = m.solids.iter().map(|s| even(&pl[s.joint], s, &cam)).collect();
-    let light = add(add(mul(cam.right, m.light[0]), mul(cam.up, m.light[1])), mul(cam.eye, m.light[2]));
-    // Each solid's ball on the picture, its light and its ray direction in the rest pose.
-    let seen: Vec<(f64, f64, f64, f64, V3, V3)> = m
+    Seen { cam, pl, ps }
+}
+
+/// What each pixel's ray meets first, as `hit` makes it of the solid, how near the eye and the
+/// point in the solid's rest pose.
+fn trace<T: Clone>(m: &Model, w: usize, h: usize, at: &Seen, hit: impl Fn(usize, f64, V3) -> T) -> Vec<Option<T>> {
+    let (cam, ps) = (&at.cam, &at.ps);
+    // Each solid's ball on the picture and its ray direction in the rest pose.
+    let seen: Vec<(f64, f64, f64, f64, V3)> = m
         .solids
         .iter()
-        .zip(&ps)
+        .zip(ps.iter())
         .map(|(s, p)| {
             let (c, r) = s.shape.bound();
             let (x, y, near) = cam.see(p.put(c));
             let big = p.size[0].max(p.size[1]).max(p.size[2]);
-            (x, y, near, (r * big + 0.1) * m.scale, p.q.inv().apply(light), p.toward(cam.eye))
+            (x, y, near, (r * big + 0.1) * m.scale, p.toward(cam.eye))
         })
         .collect();
     // A limb's spine on the picture, its segments and how far from them it reaches: a pixel off
@@ -249,7 +285,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
     let spines: Vec<Option<Vec<[f64; 5]>>> = m
         .solids
         .iter()
-        .zip(&ps)
+        .zip(ps.iter())
         .map(|(s, p)| {
             let big = p.size[0].max(p.size[1]).max(p.size[2]);
             let see = |q: V3| { let (x, y, _) = cam.see(p.put(q)); (x, y) };
@@ -270,7 +306,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
     let mut order: Vec<usize> = (0..m.solids.len()).collect();
     order.sort_by(|&i, &j| (seen[j].2 + seen[j].3).total_cmp(&(seen[i].2 + seen[i].3)).then(i.cmp(&j)));
     let beats = |depth: f64, k: usize, b: Option<(usize, f64, V3)>| b.map_or(true, |b| depth > b.1 || (depth == b.1 && k < b.0));
-    let mut hits: Vec<Option<Hit>> = vec![None; w * h];
+    let mut met: Vec<Option<T>> = vec![None; w * h];
     for y in 0..h {
         let py = y as f64 + 0.5;
         // The solids whose ball reaches this row.
@@ -289,7 +325,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
             let mut best: Option<(usize, f64, V3)> = None;
             for &k in &blocks[x / BLOCK] {
                 let s = &m.solids[k];
-                let (cx, cy, near, r, _, ray) = seen[k];
+                let (cx, cy, near, r, ray) = seen[k];
                 // Off the ball across (the cheap test first: |dx| > r means hypot > r too).
                 if (px - cx).abs() > r || (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) || off_spine(k, px, py) {
                     continue;
@@ -318,9 +354,18 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                     t += (d * 0.85 * small).max(0.03);
                 }
             }
-            hits[y * w + x] = best.map(|(k, near, q)| Hit { solid: k, near, v: facing(&m.solids[k], q, seen[k].4) });
+            met[y * w + x] = best.map(|(k, near, q)| hit(k, near, q));
         }
     }
+    met
+}
+
+pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Vec<Option<usize>>) {
+    let at = look(m, pose, yaw);
+    let light = add(add(mul(at.cam.right, m.light[0]), mul(at.cam.up, m.light[1])), mul(at.cam.eye, m.light[2]));
+    let lit: Vec<V3> = at.ps.iter().map(|p| p.q.inv().apply(light)).collect();
+    let mut hits: Vec<Option<Hit>> = trace(m, w, h, &at, |k, near, q| Hit { solid: k, near, v: facing(&m.solids[k], q, lit[k]) });
+    let Seen { cam, pl, .. } = at;
     let at = |x: i32, y: i32| if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 { None } else { hits[y as usize * w + x as usize] };
     let mut out: Vec<Cell> = vec![None; w * h];
     for i in 0..w * h {

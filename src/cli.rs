@@ -1488,7 +1488,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
             frames = bare;
         }
         // Named points on the canvas: the drawing's spot moved as the frame is (its shift, the
@@ -1505,7 +1505,31 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             areas.iter().filter_map(|a| m.area(a, pose, *yaw).map(|caps| (a.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))).collect()
         };
         let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
-        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas };
+        // With --normals, a model's frames get their normals from its solids, placed as the frame is.
+        let deep: Vec<crate::sprite::Frame> = match (normals, s.model.as_ref()) {
+            (true, Some(m)) if c.frames.iter().all(|f| f.posed.is_some()) && c.frames.len() == frames.len() => c
+                .frames
+                .iter()
+                .zip(&frames)
+                .map(|(f, (_, pic))| {
+                    let (pose, yaw) = f.posed.as_ref().expect("posed");
+                    let grid = m.normals(s.w, s.h, pose, *yaw);
+                    let (dx, dy) = (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1);
+                    let enc = |v: f64| ((v * 0.5 + 0.5) * 255.0).round().clamp(0.0, 255.0) as u8;
+                    let mut px = vec![None; pic.w * pic.h];
+                    for (k, n) in grid.iter().enumerate() {
+                        let Some(n) = n else { continue };
+                        let (x, y) = ((k % s.w) as i32 + dx, (k / s.w) as i32 + dy);
+                        if x >= 0 && y >= 0 && (x as usize) < pic.w && (y as usize) < pic.h {
+                            px[y as usize * pic.w + x as usize] = Some([enc(n[0]), enc(-n[1]), enc(n[2])]);
+                        }
+                    }
+                    crate::sprite::Frame { w: pic.w, h: pic.h, px }
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, deep };
         if stops {
             let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
             clip.holds_as_data(&held);
@@ -1581,6 +1605,9 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             for (_, f) in c.frames.iter_mut() {
                 *f = crate::sprite::upscale::mmpx(f);
             }
+            for f in c.deep.iter_mut() {
+                *f = crate::sprite::upscale::mmpx(f);
+            }
         }
     }
     let base = out.strip_suffix(".json").unwrap_or(out).to_string();
@@ -1607,9 +1634,20 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // The normal map sheet, frame for frame in the same places (OUT_n.png).
     if normals {
         let cx = crate::sprite::lint::Ctx::of(&s);
+        // A model's body takes the normals of its solids; what they did not draw (the outline,
+        // smears, effects) the estimate from the picture.
         for c in clips.iter_mut() {
-            for (_, f) in c.frames.iter_mut() {
-                *f = crate::sprite::light::normal_map(f, &cx);
+            let deep = std::mem::take(&mut c.deep);
+            for (k, (_, f)) in c.frames.iter_mut().enumerate() {
+                let mut n = crate::sprite::light::normal_map(f, &cx);
+                if let Some(d) = deep.get(k).filter(|d| d.w == n.w && d.h == n.h) {
+                    for (p, q) in n.px.iter_mut().zip(&d.px) {
+                        if p.is_some() && q.is_some() {
+                            *p = *q;
+                        }
+                    }
+                }
+                *f = n;
             }
         }
         let (w, h, px, _) = sheet(&s.name, sw, sh, &clips, &image, VERSION);
