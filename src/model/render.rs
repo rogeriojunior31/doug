@@ -373,6 +373,13 @@ fn trace<T: Clone>(m: &Model, w: usize, h: usize, at: &Seen, hit: impl Fn(usize,
 }
 
 pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Vec<Option<usize>>) {
+    let (out, _, whose) = draw_both(m, w, h, pose, yaw, steps, trail);
+    (out, whose)
+}
+
+/// As `draw`, and with a trail the drawing without it too (the same rays: the smear is laid over
+/// after), so a frame and its bare body are traced once.
+pub fn draw_both(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize], trail: Option<(&Pose, &[usize])>) -> (Vec<Cell>, Option<Vec<Cell>>, Vec<Option<usize>>) {
     let at = look(m, pose, yaw);
     let light = add(add(mul(at.cam.right, m.light[0]), mul(at.cam.up, m.light[1])), mul(at.cam.eye, m.light[2]));
     let lit: Vec<V3> = at.ps.iter().map(|p| p.q.inv().apply(light)).collect();
@@ -403,10 +410,12 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
     for f in pose.face.iter().filter_map(|k| m.faces.get(*k)) {
         face(m, f, &cam, &pl, w, h, &hits, &mut out);
     }
+    let mut bare = None;
     if let Some((from, joints)) = trail {
+        bare = Some(out.clone());
         smear(m, &cam, from, pose, joints, steps, w, h, &hits, &mut out);
     }
-    (out, hits.iter().map(|h| h.map(|h| h.solid)).collect())
+    (out, bare, hits.iter().map(|h| h.map(|h| h.solid)).collect())
 }
 
 /// Draws a face over its joint's solids (and past their edge, for a nose), as the head is turned.

@@ -226,6 +226,8 @@ struct Job {
     pose: Pose,
     yaw: f64,
     trail: Option<(Pose, Vec<usize>)>,
+    /// With a trail: where the same pose without it goes, drawn from the same rays.
+    bare: Option<usize>,
 }
 
 /// Draws the model's shows and the clips' stances into the sprite's drawings.
@@ -318,21 +320,29 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             let mut draw = |trail: Option<&Pose>, tag: &str| {
                 // A clip whose joints overlap has poses of its own.
                 let key = format!("{:?}{:?}{} {}", (p.from, p.to, p.e, p.yaw), p.around, if c.overlap > 0.0 || c.steps { format!(" overlap {} {}", c.overlap, c.steps) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
-                known
+                let new = !known.contains_key(&key);
+                let name = known
                     .entry(key)
                     .or_insert_with(|| {
                         let name = format!("{}#{}{}", c.name, i, tag);
-                        jobs.push(Job { place: made.len(), pose: pose.clone(), yaw: p.yaw, trail: trail.map(|t| (t.clone(), p.trail.clone())) });
+                        jobs.push(Job { place: made.len(), pose: pose.clone(), yaw: p.yaw, trail: trail.map(|t| (t.clone(), p.trail.clone())), bare: None });
                         made.push((Some(name.clone()), Vec::new()));
                         name
                     })
-                    .clone()
+                    .clone();
+                (name, new)
             };
-            f.bare_view = Some(draw(None, ""));
-            f.view = match &before {
-                Some(b) => Some(draw(Some(b), "+")),
-                None => f.bare_view.clone(),
-            };
+            let (bare, bare_new) = draw(None, "");
+            let trailed = before.map(|b| draw(Some(b), "+"));
+            // Both new: the trailed job draws the bare one too, from the same rays.
+            if bare_new && trailed.as_ref().is_some_and(|t| t.1) {
+                let b = jobs.remove(jobs.len() - 2);
+                if let Some(t) = jobs.last_mut() {
+                    t.bare = Some(b.place);
+                }
+            }
+            f.view = Some(trailed.map_or_else(|| bare.clone(), |t| t.0));
+            f.bare_view = Some(bare);
         }
         let names: Vec<String> = c.frames.iter().filter_map(|f| f.view.clone()).collect();
         if c.looped && loose && names.len() == c.frames.len() {
@@ -340,10 +350,15 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         }
     }
     let drawn = each(&jobs, |j| {
-        let (g, o) = render::draw(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..])));
-        (pack(g), whose(o))
+        let (g, bare, o) = render::draw_both(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..])));
+        (pack(g), bare.map(pack), whose(o))
     });
-    for (j, (g, o)) in jobs.iter().zip(drawn) {
+    for (j, (g, bare, o)) in jobs.iter().zip(drawn) {
+        if let (Some(at), Some(b)) = (j.bare, bare) {
+            let (name, cells) = &mut made[at];
+            *cells = b;
+            own.pics.insert(name.clone().unwrap_or_default(), (j.yaw, o.clone()));
+        }
         let (name, cells) = &mut made[j.place];
         *cells = g;
         own.pics.insert(name.clone().unwrap_or_default(), (j.yaw, o));

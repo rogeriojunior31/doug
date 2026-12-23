@@ -109,3 +109,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   colour have equal normals, so its pieces could differ from the colours'. Checked by rebuilding
   the light and heavy (34 frames, 2521 effect pixels) from the trimmed sheets: every pixel equals
   the untrimmed sheets'.
+- Waste found: a frame with `trail=` was drawn twice from the same rays, bare and smeared (the
+  smear is laid over after). `render::draw_both` returns both; the bare job is folded into the
+  trailed one when both are new. One core: 1410 to 1308 ms, 2838 to 2691, 3457 to 3283 on the
+  three fighters; sheets and split effects byte for byte.
