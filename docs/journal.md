@@ -64,3 +64,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - Speed: a limb or blade is now tried by a pixel only near its spine on the picture (`Shape::spine`,
   every point of the part within its widest radius of that line). The fighter's sheet: model drawn
   1841 to 1432 ms on one core, 275 to 248 ms on 16, PNG identical; full regression passed.
+- Counted the ray loop on the fighter (one core): 9.6M pixel-solid pairs, 1.9M marches, 15M
+  distance evaluations, 0.86M hits; of the misses 0.56M stop behind a nearer part, 0.47M pass by.
+  Tried a radius per segment, ordering by the spine's front and starting marches there: 11% fewer
+  marches but no time saved (and the last changed bytes), so none kept. What is left is the
+  evaluations themselves.
