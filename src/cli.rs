@@ -138,12 +138,23 @@ pub fn run() {
 /// drawn for one line serves the others that draw the same file with other colours. `#` starts a
 /// comment line. All lines run, then the failed ones are listed.
 fn cmd_build(args: &[String]) -> Result<(), String> {
-    let (file, most) = match args {
-        [f] => (f, None),
-        [f, j, n] | [j, n, f] if j == "--jobs" => (f, Some(n.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?)),
-        _ => return Err("usage: doug build JOBS [--jobs N]   (each line: export ... or sprite ..., as typed after doug)".to_string()),
-    };
-    let (said, failed) = build_jobs(file, most)?;
+    const USE: &str = "usage: doug build JOBS [--jobs N] [--force]   (each line: export ... or sprite ..., as typed after doug)";
+    let (mut file, mut most, mut force) = (None, None, false);
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--force" => force = true,
+            "--jobs" => {
+                most = Some(args.get(i + 1).and_then(|n| n.parse().ok()).filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?);
+                i += 1;
+            }
+            a if file.is_none() && !a.starts_with('-') => file = Some(a.to_string()),
+            _ => return Err(USE.to_string()),
+        }
+        i += 1;
+    }
+    let file = file.ok_or(USE)?;
+    let (said, failed) = build_jobs(&file, most, force)?;
     for f in &failed {
         eprintln!("error: {}", f);
     }
@@ -155,9 +166,56 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// 64-bit FNV-1a: a fingerprint of bytes (not for secrets; for seeing that a file changed).
+fn fnv(h: u64, bytes: &[u8]) -> u64 {
+    bytes.iter().fold(h, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
+}
+
+/// A job's fingerprint: its line, this Doug, and each file it read (name and content; a file gone
+/// gives a different one).
+fn job_print(line: &str, doug: u64, reads: &[String]) -> u64 {
+    let mut h = fnv(0xcbf29ce484222325, line.as_bytes());
+    h = fnv(h, &doug.to_le_bytes());
+    for r in reads {
+        h = fnv(h, r.as_bytes());
+        h = match std::fs::read(r) {
+            Ok(b) => fnv(h, &b),
+            Err(_) => fnv(h, b"\0gone"),
+        };
+    }
+    h
+}
+
+/// The files a job writes that must be there for it to count as done: `-o`, and beside an
+/// export's .json its .png.
+fn job_outputs(w: &[String]) -> Vec<String> {
+    let Some(o) = w.iter().position(|a| a == "-o" || a == "--out").and_then(|i| w.get(i + 1)) else { return Vec::new() };
+    let mut out = vec![o.clone()];
+    if w[0] == "export" && o.ends_with(".json") && w.iter().any(|a| a == "aseprite") {
+        out.push(format!("{}.png", o.strip_suffix(".json").unwrap_or(o)));
+    }
+    out
+}
+
+/// What the last build of a jobs file left: per line, its fingerprint and the files it read.
+/// Kept beside it in FILE.done, a line a job: the fingerprint, a tab, the files (tab-separated), a
+/// tab and the job line last.
+fn done_read(path: &str) -> std::collections::HashMap<String, (u64, Vec<String>)> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Default::default() };
+    text.lines()
+        .filter_map(|l| {
+            let mut parts: Vec<&str> = l.split('\t').collect();
+            let line = parts.pop()?.to_string();
+            let print = u64::from_str_radix(parts.first()?, 16).ok()?;
+            Some((line, (print, parts[1..].iter().map(|s| s.to_string()).collect())))
+        })
+        .collect()
+}
+
 /// The work of `doug build` (and the `doug_build` tool): what it did in a line, and each failed
-/// line's error. `most`: lines at once (None: a quarter of the cores).
-fn build_jobs(file: &str, most: Option<usize>) -> Result<(String, Vec<String>), String> {
+/// line's error. `most`: lines at once (None: a quarter of the cores); `force`: run every line,
+/// even those unchanged since the last build.
+fn build_jobs(file: &str, most: Option<usize>, force: bool) -> Result<(String, Vec<String>), String> {
     let most = most.unwrap_or((crate::par::threads() / 4).max(1));
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
     let jobs: Vec<(usize, Vec<String>)> = text
@@ -192,9 +250,20 @@ fn build_jobs(file: &str, most: Option<usize>) -> Result<(String, Vec<String>), 
         first.entry(same(w)).or_insert(k);
     }
     jobs.sort_by_key(|(_, w)| first[&same(w)]);
+    // Jobs whose line, files and Doug are as when they last ran, outputs there, are skipped.
+    let done_path = format!("{}.done", file);
+    let done = if force { Default::default() } else { done_read(&done_path) };
+    let doug = std::env::current_exe().ok().and_then(|p| std::fs::read(p).ok()).map_or(0, |b| fnv(0xcbf29ce484222325, &b));
+    let line_of = |w: &[String]| w.join(" ");
+    let fresh = |w: &[String]| -> bool {
+        done.get(&line_of(w)).is_some_and(|(print, reads)| *print == job_print(&line_of(w), doug, reads)) && job_outputs(w).iter().all(|o| std::path::Path::new(o).exists())
+    };
+    let skipped = jobs.iter().filter(|(_, w)| fresh(w)).count();
+    jobs.retain(|(_, w)| !fresh(w));
     let was = crate::sprite::format::share_drawings(2 * most);
     let started = std::time::Instant::now();
-    let failed: Vec<String> = crate::par::each_by(&jobs, most, |(n, w)| {
+    let results: Vec<Result<(String, u64, Vec<String>), String>> = crate::par::each_by(&jobs, most, |(n, w)| {
+        let line = line_of(w);
         let mut w = w.clone();
         let mut take = |flag: &str| -> Option<String> {
             let i = w.iter().position(|a| a == flag).filter(|&i| i + 1 < w.len())?;
@@ -203,18 +272,34 @@ fn build_jobs(file: &str, most: Option<usize>) -> Result<(String, Vec<String>), 
         };
         let pick = (take("--palette"), take("--variant"));
         JOB_PICK.with(|j| *j.borrow_mut() = Some(pick));
-        let r = match w[0].as_str() {
+        let (r, reads) = crate::sprite::format::reading(|| match w[0].as_str() {
             "export" => cmd_export(&w[1..]),
             _ => cmd_sprite(&w[1..]),
-        };
+        });
         JOB_PICK.with(|j| *j.borrow_mut() = None);
-        r.err().map(|e| format!("{} line {}: {}", file, n, e))
-    })
-    .into_iter()
-    .flatten()
-    .collect();
+        match r {
+            Ok(()) => Ok((line.clone(), job_print(&line, doug, &reads), reads)),
+            Err(e) => Err(format!("{} line {}: {}", file, n, e)),
+        }
+    });
     crate::sprite::format::share_drawings(was);
-    Ok((format!("{} jobs, {} failed, {:.1} s", jobs.len(), failed.len(), started.elapsed().as_secs_f64()), failed))
+    // What ran well is remembered with what was skipped (as it was); a failed job runs again.
+    let mut keep = done;
+    let mut failed = Vec::new();
+    for r in results {
+        match r {
+            Ok((line, print, reads)) => {
+                keep.insert(line, (print, reads));
+            }
+            Err(e) => failed.push(e),
+        }
+    }
+    let all: std::collections::HashSet<String> = text.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+    let mut lines: Vec<String> = keep.into_iter().filter(|(l, _)| all.contains(l)).map(|(l, (p, r))| format!("{:016x}\t{}{}{}", p, r.join("\t"), if r.is_empty() { "" } else { "\t" }, l)).collect();
+    lines.sort();
+    std::fs::write(&done_path, lines.join("\n") + "\n").map_err(|e| format!("{}: {}", done_path, e))?;
+    let up = if skipped > 0 { format!(", {} up to date (unchanged since the last build; --force runs them)", skipped) } else { String::new() };
+    Ok((format!("{} jobs, {} failed, {:.1} s{}", jobs.len(), failed.len(), started.elapsed().as_secs_f64(), up), failed))
 }
 
 /// `doug sprite FILE.char -o OUT [--view NAME] [--odd] [--scale N]`: renders a sprite drawing
@@ -563,8 +648,10 @@ fn read_sprite(file: &str) -> Result<crate::sprite::Sprite, String> {
 fn file_and_loader(file: &str) -> Result<(String, impl Fn(&str) -> Result<String, String>), String> {
     let dir = std::path::Path::new(file).parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
+    crate::sprite::format::note_read(file);
     let load = move |name: &str| -> Result<String, String> {
         let p = dir.join(name);
+        crate::sprite::format::note_read(&p.to_string_lossy());
         std::fs::read_to_string(&p).map_err(|e| format!("{}: {}", p.display(), e))
     };
     Ok((text, load))
@@ -1031,7 +1118,8 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
         "doug_build" => {
             let jobs = need("jobs")?;
             let most = args.get("at_once").and_then(|v| v.as_f64()).map(|n| n.max(1.0) as usize);
-            let (said, failed) = build_jobs(&jobs, most)?;
+            let force = args.get("force").and_then(|v| v.as_bool()) == Some(true);
+            let (said, failed) = build_jobs(&jobs, most, force)?;
             let mut text = said;
             for f in &failed {
                 text.push_str(&format!("\n{}", f));
@@ -2140,6 +2228,29 @@ mod tests {
                 (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
             }
         }
+    }
+
+    #[test]
+    fn a_build_skips_a_job_whose_files_have_not_changed() {
+        let dir = temp_dir("build");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        std::fs::write(p("ink.char"), "region a #ff0000\n").unwrap();
+        std::fs::write(p("a.char"), "sprite a 2x1\ninclude ink.char\nrows\naa\nend\n").unwrap();
+        std::fs::write(p("b.char"), "sprite b 1x1\nregion b #00ff00\nrows\nb\nend\n").unwrap();
+        let jobs = p("jobs.txt");
+        std::fs::write(&jobs, format!("sprite {} -o {}\nsprite {} -o {}\n", p("a.char"), p("a.png"), p("b.char"), p("b.png"))).unwrap();
+        let run = |force: bool| build_jobs(&jobs, Some(2), force).expect("builds").0;
+        assert!(run(false).starts_with("2 jobs, 0 failed"));
+        assert!(run(false).contains("0 jobs, 0 failed") && run(false).contains("2 up to date"));
+        // An included file changes: only the job that read it runs.
+        std::fs::write(p("ink.char"), "region a #ff00ff\n").unwrap();
+        let said = run(false);
+        assert!(said.starts_with("1 jobs") && said.contains("1 up to date"), "{}", said);
+        // An output gone runs its job; --force runs them all.
+        std::fs::remove_file(p("b.png")).unwrap();
+        assert!(run(false).starts_with("1 jobs"));
+        assert!(run(true).starts_with("2 jobs"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

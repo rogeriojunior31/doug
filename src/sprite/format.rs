@@ -240,7 +240,13 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
                 }
             }
         };
-        cell.get_or_init(|| drawn(text, load, only)).clone()?
+        // The files the drawing read come with it, so a job that finds it kept still says it
+        // read them (`doug build` skips a job whose files have not changed).
+        let (s, reads) = cell.get_or_init(|| reading(|| drawn(text, load, only))).clone();
+        for r in &reads {
+            note_read(r);
+        }
+        s?
     } else {
         drawn(text, load, only)?
     };
@@ -250,9 +256,38 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
 /// How many drawn models `parse_only` keeps for the colourways and jobs that follow
 /// (`share_drawings`; 0: none), and those it keeps, by expanded text and clips asked, oldest first.
 static KEEP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-type Drawn = std::sync::Arc<std::sync::OnceLock<Result<Sprite, String>>>;
+type Drawn = std::sync::Arc<std::sync::OnceLock<(Result<Sprite, String>, Vec<String>)>>;
 type Key = (String, Option<Vec<String>>);
 static SHARED: std::sync::Mutex<Option<(HashMap<Key, Drawn>, std::collections::VecDeque<Key>)>> = std::sync::Mutex::new(None);
+
+thread_local! {
+    /// The files read on this thread while something listens (`reading`).
+    static READS: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Says that a file was read (the main file and each one it includes), for whoever listens.
+pub fn note_read(path: &str) {
+    READS.with(|r| {
+        if let Some(v) = r.borrow_mut().as_mut() {
+            v.push(path.to_string());
+        }
+    });
+}
+
+/// Runs `f`, returning the files read meanwhile on this thread (they still count for an outer
+/// listener).
+pub fn reading<R>(f: impl FnOnce() -> R) -> (R, Vec<String>) {
+    let outer = READS.with(|r| r.borrow_mut().replace(Vec::new()));
+    let out = f();
+    let mut read = READS.with(|r| r.borrow_mut().take()).unwrap_or_default();
+    if let Some(mut o) = outer {
+        o.extend(read.iter().cloned());
+        READS.with(|r| *r.borrow_mut() = Some(o));
+    }
+    read.sort();
+    read.dedup();
+    (out, read)
+}
 
 /// From now on a model is drawn once for every colourway and job that asks for it while it is
 /// among the last `keep` drawn (a drawing can take tens of MB, so they are not all kept). 0: each is

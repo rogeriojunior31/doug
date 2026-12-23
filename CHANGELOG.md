@@ -37,6 +37,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
   `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
   6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+- `doug build` skips a line whose words, files read (with includes and parts), Doug and outputs
+  are as at its last good run (kept in `JOBS.done`); `--force` (and `force` in the MCP tool) runs
+  all. After one character changes, only its lines run.
 - `doug check --motion` measures `slide`: the most a model's planted foot drifts across on the
   ground (the fighter's light 18.8 px, 3.8 with `steps`).
 - `clip ... steps`: a planted foot that two stances put apart steps there in an arc instead of

@@ -51,3 +51,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   sheets do not change until its clips ask.
 - `check --motion` measures `slide` (a planted foot's drift on the ground): light 18.8 px and
   heavy 18.3 px as the game has them, 3.8 and 2.4 with `steps`. Reported, not a fault yet.
+- Incremental `doug build`: a line whose words, read files, Doug binary and outputs are unchanged
+  is skipped (`JOBS.done` holds each line's fingerprint and files; a drawing found in the shared
+  cache brings the files it read, so a colourway job still knows its includes). On 12 of the
+  game's jobs: 12 run, then 0 (12 up to date), an edited clips file runs only its character's 8,
+  a deleted sheet runs its one, `--force` all 12.

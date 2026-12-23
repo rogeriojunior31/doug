@@ -54,7 +54,8 @@ rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's
 
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
 after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this
-is much faster than one `doug` a sheet (and never run several `doug build` at once).
+is much faster than one `doug` a sheet (and never run several `doug build` at once). A second run
+skips each line whose files have not changed (`--force` runs them all).
 
 ```sh
 printf 'export imp.char --format aseprite -o imp_all.json\nsprite imp.char -o imp_still.png\n' > art.jobs

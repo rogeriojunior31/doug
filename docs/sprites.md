@@ -195,7 +195,7 @@ made when it is not there, for an app with no project folder.
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
 | `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it, `points` names points each frame carries (see Aseprite) |
-| `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time |
+| `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time; lines unchanged since the last build are skipped unless `force` |
 
 It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
 `/mcp__doug__draw` and so on. It speaks protocol 2026-07-28 and the
@@ -1001,7 +1001,7 @@ see where a slow build spends its time.
 
 ### Many exports in one run
 
-`doug build JOBS [--jobs N]` runs every line of the file JOBS, each a `doug export` or `doug sprite`
+`doug build JOBS [--jobs N] [--force]` runs every line of the file JOBS, each a `doug export` or `doug sprite`
 command as it would be typed after `doug` (its own `--set`, `--palette`, `--variant` and options;
 paths from the folder Doug runs in; a line starting with `#` is a comment). `N` lines run at once,
 a quarter of the cores by default, and each takes an even share of the cores for its own drawing,
@@ -1010,6 +1010,12 @@ serves the lines that draw the same file with other colours (a palette changes c
 drawing): such lines run one after another, and only the last few drawings are kept, so a long
 file does not fill the memory. Every line runs; the failed ones are listed after, and Doug ends
 with an error.
+
+A line is skipped when nothing it depends on has changed since it last ran well: its words, the
+Doug program, every file it read (the `.char`, what it includes or extends, part libraries), and its
+outputs still there (`-o`, and an Aseprite export's `.png`). Doug keeps what each line read in
+`JOBS.done` beside the jobs file; the summary says how many were up to date. After editing one
+character, only its lines run again. `--force` runs every line.
 
 ```
 # art.jobs
