@@ -336,7 +336,7 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   dragged a foot 16 px and 1 px into the ground; now it steps, 3 px up).
 - [ ] Planted feet and weight shift, the rest: a foot that should not move held (the light's back
   foot slides 2 px, under a unit, between its stances), `shift=auto` putting the hips over the
-  support foot, a "slide" metric in `check --motion` from the points.
+  support foot. The "slide" metric is measured (`check --motion`); a fault once tuned on clips.
 - [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one
   generated in-between when the trunk jumps more than 12 px.
 - [ ] A first key's `tween` starts from rest or the guard, not from itself (or warns).

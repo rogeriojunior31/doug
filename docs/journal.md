@@ -49,3 +49,5 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   planted foot that moves between stances in an arc (up to 3 px here), smooth along the ground;
   pops unchanged (light 1, heavy 8), the recovery looked at side by side. Opt-in, so the game's
   sheets do not change until its clips ask.
+- `check --motion` measures `slide` (a planted foot's drift on the ground): light 18.8 px and
+  heavy 18.3 px as the game has them, 3.8 and 2.4 with `steps`. Reported, not a fault yet.

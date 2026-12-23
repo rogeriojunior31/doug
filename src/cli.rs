@@ -1537,7 +1537,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 bad += r.faults.len();
             }
             println!(
-                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}, torn {} px: {}",
+                "{}: pop {}, eye jump {:.1} px, props {}, still {} ms, cadence {}, wrap {:.2}, torn {} px, slide {} px: {}",
                 n,
                 r.pops,
                 r.eye,
@@ -1546,6 +1546,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 if r.cadence { "uneven" } else { "even" },
                 r.wrap,
                 r.torn,
+                r.slide,
                 if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
         }

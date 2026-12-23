@@ -16,6 +16,8 @@
 //   333 ms "never still" of the references, with a frame's rounding);
 // - cadence: holds that alternate n and n+1 sixtieths of a second (n up to 5) over four steps,
 //   the judder of an uneven in-between rhythm;
+// - slide (measured, not yet a fault): of a model's planted feet (`steady` joints), the most one
+//   drifts across while it stays within a pixel of its lowest place, frame after frame: a foot dragged on the ground;
 // - wrap: in a loop, the step from the last frame back to the first changes over 1.1 times the pixels of the
 //   biggest step inside it: the loop does not close.
 
@@ -33,6 +35,8 @@ pub struct Report {
     pub cadence: bool,
     pub wrap: f64,
     pub torn: i32,
+    /// The most a planted foot drifts across while on the ground, in px (models only).
+    pub slide: f64,
     pub faults: Vec<String>,
 }
 
@@ -202,7 +206,34 @@ pub fn check(s: &Sprite, name: &str) -> Result<Report, String> {
             r.faults.push(format!("wrap: the loop's last step changes {:.2} times the biggest step inside it (at most {})", r.wrap, WRAP));
         }
     }
+    r.slide = slide(s, clip);
     Ok(r)
+}
+
+/// Of a model's planted feet, the most one drifts across, in px, over a run of frames in which it
+/// stays within a pixel of its lowest place in the clip (on the canvas: the frame's shift in).
+pub fn slide(s: &Sprite, clip: &Clip) -> f64 {
+    let Some(m) = s.model.as_ref() else { return 0.0 };
+    let mut most: f64 = 0.0;
+    for j in m.joints.iter().filter(|j| j.steady) {
+        let at: Vec<Option<(f64, f64)>> = clip
+            .frames
+            .iter()
+            .map(|f| f.posed.as_ref().and_then(|(p, yaw)| m.point(&j.name, p, *yaw)).map(|(x, y)| (x + f.shift.0 as f64, y + f.shift.1 as f64)))
+            .collect();
+        let Some(low) = at.iter().flatten().map(|p| p.1).reduce(f64::max) else { continue };
+        let mut run: f64 = 0.0;
+        for w in at.windows(2) {
+            match (w[0], w[1]) {
+                (Some(a), Some(b)) if a.1 >= low - 1.0 && b.1 >= low - 1.0 => {
+                    run += (b.0 - a.0).abs();
+                    most = most.max(run);
+                }
+                _ => run = 0.0,
+            }
+        }
+    }
+    (most * 10.0).round() / 10.0
 }
 
 #[cfg(test)]

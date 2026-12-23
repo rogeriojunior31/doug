@@ -519,6 +519,16 @@ mod tests {
     }
 
     #[test]
+    fn a_foot_moved_between_stances_slides_unless_the_clip_steps() {
+        let leg = "joint thigh hips 2,8,0\njoint shin thigh 2,4,1\njoint foot shin 2,1,0 steady\nsolid thigh a limb 2,8,0 2,4,1 r=1\nsolid shin a limb 2,4,1 2,1,0 r=1\n";
+        let head = HEAD.replace("stance rest", &format!("{}stance rest\nreach foot 2,1,0", leg));
+        let clip = |flag: &str| format!("{}stance out from=rest\nreach foot 8,1,0\nend\nclip c{}\nframe 40\nstance rest\nframe 40 tween=4\nstance out\nend\n", head, flag);
+        let (plain, stepped) = (read(&clip("")).expect("parses"), read(&clip(" steps")).expect("parses"));
+        let (a, b) = (crate::sprite::motion::slide(&plain, &plain.clips[0]), crate::sprite::motion::slide(&stepped, &stepped.clips[0]));
+        assert!(a > 2.0 && b < a / 2.0, "{} {}", a, b);
+    }
+
+    #[test]
     fn a_hidden_blade_leaves_no_smear() {
         let head = HEAD.replace("stance rest", "joint arm hips 0,8,0 axis=0,1,0\nsolid arm a blade 0,8,0 0,18,0 width=2\nstance rest\nsize arm SIZE");
         let differs = |size: &str| {

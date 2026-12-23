@@ -37,6 +37,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
   `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
   6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+- `doug check --motion` measures `slide`: the most a model's planted foot drifts across on the
+  ground (the fighter's light 18.8 px, 3.8 with `steps`).
 - `clip ... steps`: a planted foot that two stances put apart steps there in an arc instead of
   sliding or dipping through the floor (a lunge's recovery).
 - `require clips A,B` and `require event NAME in A,B` lines: `doug check` names a missing clip or a

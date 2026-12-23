@@ -709,6 +709,7 @@ afterimages, smears and effects left out) and lists what an animator would call 
 | still | a looping idle holds one picture more than 350 ms |
 | cadence | holds alternate n and n+1 sixtieths of a second (n up to 5) over four steps |
 | wrap | a loop's last step changes over 1.1 times the pixels of its biggest step inside |
+| slide | measured, not yet a fault: of a model's `steady` feet, the most one drifts across over frames in which it stays within a pixel of its lowest place (a foot dragged on the ground; `steps` on the clip lifts it) |
 
 The numbers come from the references (see `docs/references.md` and the roadmap). It is a report,
 not a gate in `regress.sh`, but for `torn` on the artist characters: the fast frames of a strike may snap on purpose (the castellan's
