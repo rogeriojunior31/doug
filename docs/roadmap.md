@@ -442,7 +442,12 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   Done: the light fighter's guard written so renders the very same pixels; on its tall build
   (legs 1.2, neck 1.12) the guard keeps its raised sword, where the fixed points dropped the
   hands. An offset is kept as written, not scaled with the build.
-- [ ] A quadruped skeleton template with shared beast clips.
+- [x] A quadruped skeleton with shared clips: `include doug:quadruped` and
+  `doug:quadruped-clips` (idle, walk, bite, pounce, hurt, die), `doug new beast`. Done: a wolf, a
+  boar (legs .7, body 1.3) and a stag (legs 1.7, neck 1.5) from the same clips, nothing failing in
+  `make` or `check --motion`. Found: a stance's `move` is not scaled by a build, so the stag
+  kneels in `down` where the wolf lies; a `move` from the ground (`move hips to=ground`) would
+  lay any build down.
 - [x] Seeded variation: `make --each ... --pick N --seed S`. Done: the medium fighter with a helm
   slot (`use ${helm} on=head scale=${hs}`), 4 mixes of helm and size: `--pick 3 --seed 5` made the
   same three twice. Not yet: a build (height, shoulders) to vary, below.

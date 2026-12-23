@@ -1,0 +1,41 @@
+# The Ash Stag: doug:quadruped built long in the leg and the neck, with antlers. A long-legged
+# body kneels in the `down` stance: its moves are written for a dog's size.
+sprite stag 80x72
+ink #14121a
+pass rim side=right steps=1 ramps=pelt,mane
+pass outline mode=selective soften=0.0 tones=1
+glow #ffb84a
+ramp pelt gen=#8a6448 steps=5 hue=26 sat=0.35 spread=0.42
+ramp mane gen=#6a5a44 steps=5 hue=28 sat=0.35 spread=0.42
+ramp bone gen=#b8a888 steps=4 hue=20 sat=0.35 spread=0.36
+
+model foot=38,67 pitch=8
+  include doug:quadruped
+  build shin.L long=1.7 mirror
+  build paw.L long=1.7 mirror
+  build wrist.L long=1.7 mirror
+  build hand.L long=1.7 mirror
+  build head long=1.5
+  build thigh.L thick=.85 mirror
+  solid hips pelt ball 0,17,-9 r=5.6,6,7
+  solid chest pelt ball 0,18,4 r=6.2,7.2,9
+  solid chest mane ball 0,22,5 r=5.6,5.4,8 folds=6
+  solid thigh.L pelt limb 4.2,16,-10 4.6,8.5,-12.5 r=4,2.4 mirror
+  solid shin.L pelt limb 4.6,8.5,-12.5 4.6,2.6,-11 r=2.1,1.8 mirror
+  solid paw.L pelt box 4.6,1.8,-9.8 size=4,3.6,6 round=1.4 mirror
+  solid arm.L pelt limb 4.4,17,7 4.6,9,6.5 r=3.4,2.3 mirror
+  solid wrist.L pelt limb 4.6,9,6.5 4.6,2.6,7.5 r=2.1,1.9 mirror
+  solid hand.L pelt box 4.6,1.8,8.7 size=4,3.6,6 round=1.4 mirror
+  solid neck mane limb 0,21,8 0,27,14 r=5.6,4.8 folds=5
+  solid head pelt ball 0,28,16 r=5,4.8,5.4
+  solid head pelt limb 0,26.8,19 0,26,24 r=3,2.2
+  solid head #14121a ball 0,27.2,26 r=1.3,1.1,1
+  solid jaw bone limb 0,24.6,18 0,24.2,22.6 r=1.8,1.3
+  solid head mane limb 3,31.5,14.5 4.4,36.5,12.5 r=2.1,1 mirror
+  solid head #ffb84a ball 2.9,29,19.6 r=1.3,1,1.2 mirror
+  solid tail mane limb 0,20,-15 0,24,-20 0,29,-21 r=2.6,2.6,1.2
+  solid head bone limb 2,31,14 5,38,11 7,42,13 r=.8,.6,.4 mirror
+  solid head bone limb 4.5,37,11.5 6,40,15 r=.5,.3 mirror
+  show main stance=rest yaw=70
+end
+include doug:quadruped-clips

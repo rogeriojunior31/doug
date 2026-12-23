@@ -57,6 +57,12 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
    the same point drawn, and on a taller build the guard keeps its shape, where a fixed point
    would drop the hands.
 
+   An animal on four legs: `doug new beast` (a wolf on `doug:quadruped`, Doug's own skeleton,
+   and `doug:quadruped-clips`: idle, walk, bite, pounce, hurt, die). Keep the `include` lines;
+   change its solids and colours, and `build` it into another animal (`build shin.L long=.7
+   mirror` and the same for `paw.L`, `wrist.L`, `hand.L`: short legs; `build head long=1.5`: a
+   long neck). `doug spec quadruped` lists the joints and stances to write solids for.
+
 7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
    file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.
 

@@ -151,6 +151,20 @@ framed red with `stop MS`, its hit-stop folded in. Each clip's title says its fr
 (hit-stop included) and `loop`. One look checks a whole fighter's timing: where the hit lands,
 how long it holds, which clip is too slow.
 
+### Doug's own skeletons
+
+`include doug:NAME` reads a file built into Doug, anywhere, as `include FILE` reads one beside the
+file; `doug spec NAME` prints it. `doug:quadruped`, first in a model block, is an animal on four
+legs: hips, chest, neck, head, jaw, tail, hind legs `thigh`, `shin`, `paw` and front legs `arm`,
+`wrist`, `hand` (`.L` and `.R`, the paws `steady`), about 30 px tall, and the stances rest,
+breathe, alert, walk-a, pass-a, walk-b, pass-b, crouch, leap, land, bite-wind, bite, hurt and
+down, every reach written from a joint. `include doug:quadruped-clips` after the model gives it
+idle, walk, bite (`event=hit`), pounce, hurt and die, at yaw 70; a clip written after with the
+same name replaces one. The animal's own lines are its solids, written for the skeleton as it
+stands, its colours, and `build` lines for another animal of the same clips: `doug new beast` is a
+wolf, `examples/beasts` a boar (legs .7, body 1.3 thick) and a stag (legs 1.7, neck 1.5). A
+`move` in a stance is kept as written, so a long-legged animal kneels in `down`.
+
 ### A close look
 
 `doug look FILE.char --clip NAME --frames 4-7` writes up to 4 frames on one large picture, with rulers
@@ -287,7 +301,7 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `part NAME` ... `end part` | A part (a helm, a shield, a pauldron): `solid`, `cut` and `point` lines written round a joint `@` standing at 0,0,0. Nothing is drawn till it is used |
 | `use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]` | The part on that joint: its points moved to where the joint stands at rest (and `at` further), points and lengths (`r`, `size`, `round`, `width`, `tall`) K times; `mirror` puts it on the twin too. A helm swap is one line |
 | `build JOINT [long=K] [wide=K] [thick=K] [mirror]` | Reshapes the body when the block ends: the bone from the joint's parent to it K times as long (`long`; the thigh's length is `build shin.L long=`), its offset across K times (`wide`: shoulders, hips), the solids the joint carries K times as thick (`thick`). What a joint carries moves with it, or stretches along its bone toward the child it lies by; reaches, points and faces follow; the feet (`steady`) stay on the ground. 0.25 to 4. With slots (`long=${legs}`) one file makes many builds |
-| `include FILE` | Inside the model: that file's lines read as if written here (a library of parts, shared by several bodies) |
+| `include FILE` | Inside the model: that file's lines read as if written here (a library of parts, shared by several bodies). `doug:NAME` is one of Doug's own, built into the program: `include doug:quadruped` (below) |
 | `point NAME JOINT X,Y,Z` | A named point the joint carries, given as at rest (a blade's tip: the blade's far end); `export --points` says where it is in every frame. A joint's name is a point too |
 | `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
 | `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the six lines below fill it |

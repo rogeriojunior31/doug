@@ -265,6 +265,15 @@ thread_local! {
     static READS: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
 }
 
+/// A file `include` or `style` names: one of Doug's own (`doug:NAME`, built into the program:
+/// `spec::library`), or the reader's.
+fn fetch(load: &Loader, name: &str) -> Result<String, String> {
+    match name.strip_prefix("doug:") {
+        Some(n) => crate::spec::library(n).map(|t| t.to_string()).ok_or_else(|| format!("no doug:{} (has: {})", n, crate::spec::library_names())),
+        None => load(name),
+    }
+}
+
 /// Says that a file was read (the main file and each one it includes), for whoever listens.
 pub fn note_read(path: &str) {
     READS.with(|r| {
@@ -519,7 +528,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
             } else if let Some(file) = line.strip_prefix("include ") {
                 // A file of parts (or any model lines), read as if written here.
                 let file = file.trim();
-                let t = load(file).map_err(err)?;
+                let t = fetch(load, file).map_err(err)?;
                 for l in t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("# ") && *l != "#") {
                     m.line(l).map_err(|e| err(format!("{}: {}", file, e)))?;
                 }
@@ -538,7 +547,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 s.h = h.parse().map_err(|_| err("size is WxH".to_string()))?;
             }
             "style" | "include" => {
-                let t = load(arg(1)?).map_err(err)?;
+                let t = fetch(load, arg(1)?).map_err(err)?;
                 read_into(s, &t, load, ink_set, depth + 1).map_err(|e| format!("{}: {}", arg(1).unwrap_or(""), e))?;
             }
             "ink" => {

@@ -15,6 +15,7 @@ pub const SKILL: &[(&str, &str)] = &[
     ("reference/templates.md", include_str!("../skills/doug-sprites/reference/templates.md")),
     ("scripts/export-cast.sh", include_str!("../skills/doug-sprites/scripts/export-cast.sh")),
     ("scripts/review-cast.sh", include_str!("../skills/doug-sprites/scripts/review-cast.sh")),
+    ("starter/beast.char", include_str!("../skills/doug-sprites/starter/beast.char")),
     ("starter/burst.char", include_str!("../skills/doug-sprites/starter/burst.char")),
     ("starter/duelist.char", include_str!("../skills/doug-sprites/starter/duelist.char")),
     ("starter/goblin.char", include_str!("../skills/doug-sprites/starter/goblin.char")),

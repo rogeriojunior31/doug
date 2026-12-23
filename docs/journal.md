@@ -222,3 +222,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   (`check --motion`, `contact`, `metadata/frame_data` in the `.tres`): a Python copy of the game's
   rule and Doug agree on all 10 of the light fighter's blows. And named frames take their time
   from the clip's weight; no fighter of the game uses them yet, so nothing it has changes.
+- Animals on one skeleton: `doug:quadruped` (the hound's joints, its walk rewritten from the
+  joints, and new stances: alert, crouch, leap, land, bite, hurt, down) and its clips, built into
+  Doug. A wolf, a boar and a stag share them; each is its solids and a few `build` lines. Fixed on
+  the way: the bite first dropped the head (the neck turned 22 degrees: now 6, the head forward
+  and the jaw open); lying down sank the chest under the ground and opened its outline; the idle
+  held 360 ms at its seam. The stag kneels where the wolf lies: `move` is not scaled by a build.

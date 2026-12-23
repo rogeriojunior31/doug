@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (animals on a shared skeleton)
+
+- `include doug:NAME`: files built into Doug, read from anywhere (`doug spec NAME` prints one).
+  `doug:quadruped` is a four-legged skeleton with 14 stances written from its joints, and
+  `doug:quadruped-clips` its idle, walk, bite, pounce, hurt and die.
+- `doug new beast`: a wolf on it; `examples/beasts`: a boar and a stag, the same clips made another
+  animal by `build` and their own solids. All three pass `doug make` and `check --motion`.
+
 ### Added (frame data, and times from the weight)
 
 - A blow's frame data, startup, active and recovery at 60 a second (active: the frames with an event

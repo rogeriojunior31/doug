@@ -1,0 +1,74 @@
+# doug:quadruped-clips: the clips of a doug:quadruped body. Include it after the model: idle,
+# walk, bite, pounce, hurt and die, seen from its right and a little in front (yaw 70). A clip
+# written below them with the same name replaces one.
+lint allow motion pounce because a leap: the body leaves the ground and lands
+lint allow motion die because it falls to the ground
+lint allow motion bite because a lunge: the body springs forward
+
+clip idle loop
+frame 160
+  stance rest yaw=70
+frame 260 tween=1
+  stance breathe
+frame 120 tween=1
+  stance rest
+end
+
+clip walk loop
+frame 60 tween=2
+  stance walk-a yaw=70
+frame 60 tween=2
+  stance pass-a
+frame 60 tween=2
+  stance walk-b
+frame 60 tween=2
+  stance pass-b
+end
+
+clip bite weight=medium
+frame anticipation event=bite
+  stance bite-wind yaw=70
+frame 35 tween=3 ease=in
+  stance bite
+frame impact event=hit
+  stance bite
+frame 80
+  stance bite
+frame recovery tween=4
+  stance rest
+end
+
+clip pounce weight=heavy
+frame anticipation
+  stance crouch yaw=70
+frame 50 tween=3 ease=out event=jump
+  stance leap
+frame 60
+  stance leap
+frame 40 tween=3 ease=in
+  stance land
+frame impact event=hit
+  stance land
+frame recovery tween=4
+  stance rest
+end
+
+clip hurt
+frame 60 tween=1
+  stance hurt yaw=70
+frame 100
+  stance hurt
+frame 60 tween=3
+  stance rest
+end
+
+clip die
+frame 60 tween=1
+  stance hurt yaw=70
+frame 160
+  stance hurt
+frame 60 tween=4 ease=in
+  stance down
+frame 300
+  stance down
+end

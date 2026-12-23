@@ -28,7 +28,7 @@ module computes.
 | `mcp.rs` | The Model Context Protocol, a line of JSON a message, for clients of both generations; the tools' work is `cli.rs`'s |
 | `setup.rs` | The agent skill inside the program, and how each app starts the MCP server (`doug setup`) |
 | `board.rs` | A board: many labelled pictures on one ground, enlarged alike, cells marked (`doug make`) |
-| `spec/` | The language on cards (`doug spec`, one `.md` a topic, `game` for a game's character and sheet), and the starters `doug new` writes. A test reads the parsers' `match` arms, their named settings and `USAGE`'s options and fails on any an agent finds on no card (or in `NOT_ON_A_CARD` with why) |
+| `spec/` | The language on cards (`doug spec`, one `.md` a topic; `library/` the files `include doug:NAME` reads, built in, `game` for a game's character and sheet), and the starters `doug new` writes. A test reads the parsers' `match` arms, their named settings and `USAGE`'s options and fails on any an agent finds on no card (or in `NOT_ON_A_CARD` with why) |
 | `cli.rs` | The commands: `make`, `spec`, `sprite` (drawings, views, clips, `--grid`, `--beside`, `--bones`), `new`, `export`, `import`, `diff`, `check`, `lint`, `scene`, `setup`, `mcp`, `look`, `contact`, `live`, `notes` |
 | `par.rs` | Work shared among the cores with std threads (`each`, in order; `each_by`, at most N jobs at once); every pool in Doug goes through it, so `DOUG_THREADS` caps them all, and a pool inside a pool gets its worker's share of the threads |
 | `io.rs` | RGBA conversion and scaling, frame strips, PNG (with its own deflate) and animated GIF (its own LZW, an exact colour table per frame) |

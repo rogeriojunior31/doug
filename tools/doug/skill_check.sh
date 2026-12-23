@@ -87,7 +87,7 @@ grep -qi "#ff00ff" "$work/probe.txt" || { echo "FAIL: the group probe shows no m
 echo "ok: $k motion recipes are clips of examples/imp.char; its $(echo $clips | wc -w) clips render, no magenta; the probe shows its group"
 
 # The starters (goblin and golem as copied to $work/w) and examples/imp.char pass lint --clips and check --motion.
-for pair in "starter/goblin.char:$work/w/imp.char" "starter/golem.char:$work/w/golem.char" "starter/duelist.char:$skill/starter/duelist.char" "starter/hound.char:$skill/starter/hound.char" "starter/shrine.char:$skill/starter/shrine.char" "starter/burst.char:$skill/starter/burst.char" "examples/imp.char:$imp"; do
+for pair in "starter/goblin.char:$work/w/imp.char" "starter/golem.char:$work/w/golem.char" "starter/duelist.char:$skill/starter/duelist.char" "starter/hound.char:$skill/starter/hound.char" "starter/shrine.char:$skill/starter/shrine.char" "starter/burst.char:$skill/starter/burst.char" "starter/beast.char:$skill/starter/beast.char" "examples/imp.char:$imp"; do
   label=${pair%%:*}; f=${pair#*:}
   if ! "$exe" lint "$f" --clips > "$work/lint.txt"; then
     echo "FAIL: $label fails doug lint --clips"; grep -B2 "fail" "$work/lint.txt" | head -20; exit 1
@@ -96,4 +96,4 @@ for pair in "starter/goblin.char:$work/w/imp.char" "starter/golem.char:$work/w/g
     echo "FAIL: $label fails doug check --motion"; cat "$work/motion.txt"; exit 1
   fi
 done
-echo "ok: the six starters and examples/imp.char pass doug lint --clips and doug check --motion"
+echo "ok: the seven starters and examples/imp.char pass doug lint --clips and doug check --motion"

@@ -17,6 +17,22 @@ const CARDS: &[(&str, &str)] = &[
     ("game", include_str!("game.md")),
 ];
 
+/// Files of Doug's own a `.char` file includes by `doug:NAME`: shared skeletons, stances and
+/// clips a body puts its own solids on.
+const LIBRARY: &[(&str, &str)] = &[
+    ("quadruped", include_str!("library/quadruped.char")),
+    ("quadruped-clips", include_str!("library/quadruped-clips.char")),
+];
+
+/// A library file's text.
+pub fn library(name: &str) -> Option<&'static str> {
+    LIBRARY.iter().find(|l| l.0 == name).map(|l| l.1)
+}
+
+pub fn library_names() -> String {
+    LIBRARY.iter().map(|l| format!("doug:{}", l.0)).collect::<Vec<_>>().join(", ")
+}
+
 /// Whole characters `doug new NAME` starts from.
 pub const STARTERS: &[(&str, &str)] = &[
     ("golem", include_str!("../../skills/doug-sprites/starter/golem.char")),
@@ -25,6 +41,7 @@ pub const STARTERS: &[(&str, &str)] = &[
     ("shrine", include_str!("../../skills/doug-sprites/starter/shrine.char")),
     ("burst", include_str!("../../skills/doug-sprites/starter/burst.char")),
     ("alchemist", include_str!("../../examples/artist/alchemist.char")),
+    ("beast", include_str!("../../skills/doug-sprites/starter/beast.char")),
 ];
 
 /// The starters' names, with `sep` between.
@@ -37,12 +54,12 @@ pub fn card(topic: &str) -> Option<String> {
     match topic {
         "fix" => Some(fixes()),
         "all" => Some(CARDS.iter().map(|c| c.1.to_string()).chain([fixes()]).collect::<Vec<_>>().join("\n")),
-        _ => CARDS.iter().find(|c| c.0 == topic).map(|c| c.1.to_string()),
+        _ => CARDS.iter().find(|c| c.0 == topic).map(|c| c.1.to_string()).or_else(|| library(topic.strip_prefix("doug:").unwrap_or(topic)).map(|t| t.to_string())),
     }
 }
 
 pub fn topics() -> String {
-    CARDS.iter().map(|c| c.0).chain(["fix", "all"]).collect::<Vec<_>>().join(", ")
+    CARDS.iter().map(|c| c.0).chain(["fix", "all"]).chain(LIBRARY.iter().map(|l| l.0)).collect::<Vec<_>>().join(", ")
 }
 
 /// What each check finds and how to fix it, from the checks' own table.
@@ -234,6 +251,20 @@ mod tests {
         missing.sort();
         missing.dedup();
         assert!(missing.is_empty(), "on no card (put each on the card an agent reads for it, or in NOT_ON_A_CARD with why): {:?}", missing);
+    }
+
+    #[test]
+    fn a_body_on_the_shared_skeleton_takes_its_clips_and_another_build_keeps_them_whole() {
+        let wolf = STARTERS.iter().find(|s| s.0 == "beast").expect("the beast starter").1;
+        let none = |_: &str| Err("no files".to_string());
+        let s = crate::sprite::format::parse(wolf, &none).expect("reads doug:quadruped and its clips");
+        let names: Vec<&str> = s.clips.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["idle", "walk", "bite", "pounce", "hurt", "die"]);
+        assert!(crate::sprite::anim::clip_frame_data(s.clips.iter().find(|c| c.name == "bite").unwrap()).is_some(), "the bite hits");
+        // Short and heavy, long in the leg: the same clips, nothing failing.
+        passes("boar", include_str!("../../examples/beasts/boar.char"));
+        passes("stag", include_str!("../../examples/beasts/stag.char"));
+        assert!(crate::sprite::format::parse("sprite x 8x8\ninclude doug:nothing\n", &none).unwrap_err().contains("doug:quadruped"), "an unknown name lists what there is");
     }
 
     #[test]

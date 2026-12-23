@@ -1,0 +1,127 @@
+# doug:quadruped: an animal on four legs, its joints and stances. Include it first in a model
+# block, then reshape it with `build` and give it its own solids, written for this skeleton as it
+# stands here (a dog's size, about 30 px tall): the solids follow the build.
+#   x to its left, y up, z the way it faces; 0,0,0 the ground under its belly.
+#   hind legs: thigh, shin, paw (steady); front legs: arm, wrist, hand (steady); hips, chest,
+#   neck, head, jaw, tail. The stances: rest, breathe, alert, walk-a, pass-a, walk-b, pass-b,
+#   crouch, leap, land, bite-wind, bite, hurt, down. Every reach is written from a joint, so a
+#   longer or wider build keeps its feet under it.
+joint hips 0,17,-10
+joint chest hips 0,18,-2
+joint neck chest 0,22,10
+joint head neck 0,27,15
+joint jaw head 0,25,17
+joint tail hips 0,20,-15
+joint thigh.L hips 4.2,16,-10 mirror
+joint shin.L thigh.L 4.6,8.5,-12.5 mirror
+joint paw.L shin.L 4.6,2,-11 steady mirror
+joint arm.L chest 4.4,17,7 mirror
+joint wrist.L arm.L 4.6,9,6.5 mirror
+joint hand.L wrist.L 4.6,2,7.5 steady mirror
+
+stance rest
+stance breathe from=rest
+turn chest -4,0,0
+turn neck 7,0,0
+turn tail -10,0,0
+stance alert from=rest
+turn neck -12,0,0
+turn head 8,0,0
+turn tail -25,0,0
+stance walk-a from=rest
+move hips 0,-.6,0
+reach hand.L hand.L+0,0,6.5
+reach paw.R paw.R+0,0,6
+reach hand.R hand.R+0,0,-6
+reach paw.L paw.L+0,0,-6
+turn neck 6,0,0
+turn tail 0,10,0
+stance pass-a from=rest
+move hips 0,.6,0
+reach hand.L hand.L+0,0,-.5
+reach paw.R paw.R
+reach hand.R hand.R+0,3.5,.5
+reach paw.L paw.L+0,3,1
+stance walk-b from=rest
+move hips 0,-.6,0
+reach hand.R hand.R+0,0,6.5
+reach paw.L paw.L+0,0,6
+reach hand.L hand.L+0,0,-6
+reach paw.R paw.R+0,0,-6
+turn neck 6,0,0
+turn tail 0,-10,0
+stance pass-b from=rest
+move hips 0,.6,0
+reach hand.R hand.R+0,0,-.5
+reach paw.L paw.L
+reach hand.L hand.L+0,3.5,.5
+reach paw.R paw.R+0,3,1
+stance crouch from=rest
+move hips 0,-4,-1
+move chest 0,-4,0
+turn neck 10,0,0
+turn tail -15,0,0
+reach hand.L hand.L+0,0,1
+reach hand.R hand.R+0,0,1
+reach paw.L paw.L+0,0,1
+reach paw.R paw.R+0,0,1
+stance leap from=rest
+move hips 0,7,2
+move chest 0,8,3
+turn neck -6,0,0
+turn tail 15,0,0
+reach hand.L hand.L+0,9,9
+reach hand.R hand.R+0,8,8
+reach paw.L paw.L+0,6,-7
+reach paw.R paw.R+0,5,-6
+stance land from=rest
+move hips 0,1,0
+move chest 0,-2.5,1
+turn neck 12,0,0
+reach hand.L hand.L+0,0,4
+reach hand.R hand.R+0,0,3
+reach paw.L paw.L+0,1.5,-3
+reach paw.R paw.R+0,1,-2
+stance bite-wind from=rest
+move chest 0,1,-2
+move hips 0,0,-1
+turn neck -16,0,0
+turn head -6,0,0
+turn tail -20,0,0
+reach hand.L hand.L
+reach hand.R hand.R
+reach paw.L paw.L
+reach paw.R paw.R
+stance bite from=rest
+move chest 0,-1,4
+move hips 0,-.5,2
+move neck 0,0,2
+turn neck 6,0,0
+turn head -4,0,0
+turn jaw 30,0,0
+turn tail 10,0,0
+reach hand.L hand.L+0,0,3
+reach hand.R hand.R
+reach paw.L paw.L
+reach paw.R paw.R
+stance hurt from=rest
+move chest 0,2,-4
+move hips 0,.5,-2
+turn neck -24,0,0
+turn head -10,0,0
+turn jaw 14,0,0
+turn tail -30,0,0
+reach hand.L hand.L+0,1.5,-1
+reach hand.R hand.R
+reach paw.L paw.L
+reach paw.R paw.R
+stance down from=rest
+move hips 0,-8,0
+move chest 0,-6.5,0
+turn neck 8,0,0
+turn head 6,0,0
+turn tail 30,0,0
+reach hand.L hand.L+2,0,10
+reach hand.R hand.R+-2,0,9
+reach paw.L paw.L+1.5,0,4
+reach paw.R paw.R+-1.5,0,4
