@@ -37,6 +37,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
   `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
   6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+- `clip ... steps`: a planted foot that two stances put apart steps there in an arc instead of
+  sliding or dipping through the floor (a lunge's recovery).
 - `require clips A,B` and `require event NAME in A,B` lines: `doug check` names a missing clip or a
   clip without the event and fails, so a game's art is checked by Doug, not by its own script.
 - `point NAME JOINT X,Y,Z` in a model and `doug export --points NAME,...` (and `points` in the MCP

@@ -320,6 +320,8 @@ pub struct Clip {
     /// `weight=light|medium|heavy`: the overlap, the settle after a hit-stop and the recovery's
     /// ease that a blow of that weight has, where the clip does not say them itself.
     pub weight: Option<Weight>,
+    /// `steps`: a planted foot that two poses put apart steps there, lifted, instead of sliding.
+    pub steps: bool,
     pub looped: bool,
     /// Empty cells added round the drawing (left, top, right, bottom) so a part can move or turn
     /// out past it (a sword swung out in front). Coordinates stay the drawing's.

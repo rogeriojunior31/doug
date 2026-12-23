@@ -175,11 +175,11 @@ impl Pose {
     /// this one) and `after` (the key after `to`): a joint keeps moving through a key instead of
     /// stopping on it. Turns are splined as quaternions, kept on one side and made whole again;
     /// moves and sizes as points. `lag` as in `blend_down`; planted points keep a straight blend.
-    pub fn flow(&self, to: &Pose, before: &Pose, after: &Pose, e: f64, js: &[Joint], lag: f64, tension: f64) -> Pose {
+    pub fn flow(&self, to: &Pose, before: &Pose, after: &Pose, e: f64, js: &[Joint], lag: f64, tension: f64, steps: bool) -> Pose {
         if e == 1.0 {
             return to.clone();
         }
-        let mut p = self.blend_down(to, e, js, lag);
+        let mut p = self.blend_with(to, e, js, lag, steps);
         let lags = Pose::lags(js, e, lag);
         let sp = |a: V3, b: V3, c: V3, d: V3, t: f64| [0, 1, 2].map(|k| crate::sprite::anim::spline(a[k], b[k], c[k], d[k], t, tension));
         for j in 0..p.own.len() {
@@ -236,6 +236,13 @@ impl Pose {
     /// a joint `d` links from the root starts when `1 - (1 - lag)^d` of the move is done, and makes
     /// up the rest by the end, so every one is on the key at `e` = 1. Planted points keep `e`.
     pub fn blend_down(&self, to: &Pose, e: f64, js: &[Joint], lag: f64) -> Pose {
+        self.blend_with(to, e, js, lag, false)
+    }
+
+    /// `blend_down`; with `steps`, a planted foot (a `steady` joint put on the same height in
+    /// both poses) that the two put more than a unit apart steps there, lifted in an arc, instead
+    /// of sliding on the ground.
+    pub fn blend_with(&self, to: &Pose, e: f64, js: &[Joint], lag: f64, steps: bool) -> Pose {
         if e == 1.0 {
             return to.clone();
         }
@@ -250,6 +257,14 @@ impl Pose {
                 let at = lerp(*a, *b, e);
                 reach(js, &mut own, *j, at, None);
                 pins.push((*j, at));
+            } else if let Some((_, b)) = to.pins.iter().find(|(k, b)| steps && k == j && js[*j].steady && (a[1] - b[1]).abs() < 0.5 && len(sub(*a, *b)) <= STEP) {
+                // A step: along the ground smoothly, up and down in an arc a third of its length.
+                let d = len(sub(*a, *b));
+                let s = e * e * (3.0 - 2.0 * e);
+                let mut at = lerp(*a, *b, s);
+                at[1] += (0.35 * d).min(3.0) * (std::f64::consts::PI * e).sin();
+                reach(js, &mut own, *j, at, None);
+                pins.push((*j, at));
             }
         }
         Pose { own, pins, face: if e < 0.5 { self.face.clone() } else { to.face.clone() } }
@@ -259,6 +274,10 @@ impl Pose {
         places(js, &self.own)
     }
 }
+
+/// The longest step a planted foot takes between two poses (`steps`), in units; further, it is
+/// left to the joints, as without.
+const STEP: f64 = 24.0;
 
 /// A loose joint's spring unless it says: 2.4 swings a second, damping ratio .35.
 pub const SPRING: (f64, f64) = (2.4, 0.35);
@@ -330,6 +349,21 @@ mod tests {
     }
 
     #[test]
+    fn a_foot_set_down_elsewhere_steps_there_instead_of_sliding() {
+        let js = leg();
+        let put = |x: f64| Pose::of(&js, &Stance { reach: vec![(3, Reach { to: [x, 4.0, 3.0], on: None, bend: None })], ..Stance::default() });
+        let (a, b) = (put(2.0), put(8.0));
+        let foot = |p: &Pose| p.places(&js)[3].at;
+        // Without steps the pin lets go: the foot follows the joints. With, it lifts mid-way.
+        let mid = a.blend_with(&b, 0.5, &js, 0.0, true);
+        assert!((foot(&mid)[0] - 5.0).abs() < 1e-6 && (foot(&mid)[1] - 6.1).abs() < 1e-6, "{:?}", foot(&mid));
+        // Down on the ground at both ends, and a near move still slides as it did.
+        assert!((foot(&a.blend_with(&b, 0.0, &js, 0.0, true))[1] - 4.0).abs() < 1e-6);
+        let near = put(2.5);
+        assert_eq!(a.blend_with(&near, 0.5, &js, 0.0, true), a.blend_with(&near, 0.5, &js, 0.0, false));
+    }
+
+    #[test]
     fn a_planted_foot_stays_put_while_the_hips_move() {
         let js = leg();
         let foot = (3, Reach { to: [4.0, 4.0, 3.0], on: None, bend: None });
@@ -367,10 +401,10 @@ mod tests {
         let (p0, p1, p2, p3) = (turn(0.0), turn(20.0), turn(40.0), turn(60.0));
         let ang = |p: &Pose| 2.0 * p.own[0].0.w.clamp(-1.0, 1.0).acos().to_degrees();
         // On the keys it is the keys.
-        assert!((ang(&p1.flow(&p2, &p0, &p3, 0.0, &js, 0.0, 0.0)) - 20.0).abs() < 1e-6);
-        assert!((ang(&p1.flow(&p2, &p0, &p3, 1.0, &js, 0.0, 0.0)) - 40.0).abs() < 1e-6);
+        assert!((ang(&p1.flow(&p2, &p0, &p3, 0.0, &js, 0.0, 0.0, false)) - 20.0).abs() < 1e-6);
+        assert!((ang(&p1.flow(&p2, &p0, &p3, 1.0, &js, 0.0, 0.0, false)) - 40.0).abs() < 1e-6);
         // On an even run it moves evenly: just past the key it has gone about a tenth of the way.
-        let a = ang(&p1.flow(&p2, &p0, &p3, 0.1, &js, 0.0, 0.0));
+        let a = ang(&p1.flow(&p2, &p0, &p3, 0.1, &js, 0.0, 0.0, false));
         assert!((a - 22.0).abs() < 0.5, "{}", a);
     }
 

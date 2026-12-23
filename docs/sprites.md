@@ -230,7 +230,7 @@ files the agent names, with the rights of whoever starts it.
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C] [smooth]` | Part of the drawing a frame can place again, turned (a held weapon); `smooth` turns it with clean edges, see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
-| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [weight=W] [loop] [floor]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
+| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [weight=W] [loop] [floor] [steps]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
@@ -402,6 +402,12 @@ Every key pose is drawn exactly as written; only the in-betweens change, so a sw
 the body and a recovery settles from the trunk out. Each joint that starts late eases over its own
 part of the move, so it lands as softly as the hips. 15 to 25 reads as weight; past 40 the limbs
 seem to snap at the end of each move.
+
+`steps` on a model's clip makes a planted foot step instead of slide: where two poses put a
+`steady` foot (`reach foot.L ...`) on the ground at the same height but a unit or more apart (up
+to 24), it goes there along the ground smoothly and lifted in an arc a third of the way's length
+(3 units at most), down on both keys. Without it the foot is left to the leg's joints between the
+two and drags, or dips through the floor. A lunge's recovery is the case it is for.
 
 `weight=light|medium|heavy` on a clip gives what a blow of that weight has, where the clip does not
 say it itself: on a model an `overlap` of 10, 18 or 25; a `settle` of 40, 60 or 90 ms on every frame

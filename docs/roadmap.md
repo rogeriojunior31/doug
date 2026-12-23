@@ -331,8 +331,12 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
 - [ ] Weight presets, next: anticipation, follow-through and hit-stop times from the weight
   (sword 100/50/50/50/100/50 ms and so on), `style=brute|nimble` on a model, spring stiffness.
   Done when: a game's own clip retiming script is no longer needed.
-- [ ] Planted feet and weight shift: `plant foot.L`, auto-plant within 3 units, `shift=auto`
-  puts the hips over the support foot; metric "slide". Done when: feet hold still in a light jab.
+- [x] Stepping feet: `clip ... steps` lifts a planted foot that two stances put 1 to 24 units
+  apart, in an arc, instead of letting it drag (measured with `--points`: the heavy's recovery
+  dragged a foot 16 px and 1 px into the ground; now it steps, 3 px up).
+- [ ] Planted feet and weight shift, the rest: a foot that should not move held (the light's back
+  foot slides 2 px, under a unit, between its stances), `shift=auto` putting the hips over the
+  support foot, a "slide" metric in `check --motion` from the points.
 - [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one
   generated in-between when the trunk jumps more than 12 px.
 - [ ] A first key's `tween` starts from rest or the guard, not from itself (or warns).

@@ -753,7 +753,9 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                     match b {
                         "loop" => c.looped = true,
                         "floor" => c.floor = true,
-                        _ => return Err(err(format!("clip: unknown flag '{}' (loop, floor)", b))),
+                        "steps" if s.model.is_some() => c.steps = true,
+                        "steps" => return Err(err("steps lifts a model's feet: this file has none above the clip".to_string())),
+                        _ => return Err(err(format!("clip: unknown flag '{}' (loop, floor, steps)", b))),
                     }
                 }
                 clip = Some(c);

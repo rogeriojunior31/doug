@@ -44,3 +44,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   points land in cell pixels, leave with a hold, are absent where none were asked.
 - `require clips A,B` / `require event NAME in A,B`: `doug check` names what is missing and fails
   (checked on a copy of the skill's imp asking for a `block` clip and a `hit` event).
+- Feet, measured with `--points foot.L,foot.R`: the heavy's recovery dragged the front foot 16 px
+  back along the ground and 1 px into it; the light's lunge slid it. `clip ... steps` lifts a
+  planted foot that moves between stances in an arc (up to 3 px here), smooth along the ground;
+  pops unchanged (light 1, heavy 8), the recovery looked at side by side. Opt-in, so the game's
+  sheets do not change until its clips ask.
