@@ -28,7 +28,7 @@ The user wants a picture, not a file format.
 ## Which way in
 
 - The `doug_make` tool is there (the `doug` MCP server): use `doug_spec`, `doug_new`, `doug_make`,
-  `doug_look`, `doug_scene`, `doug_read`, `doug_live`, `doug_notes` and `doug_export` in place of the commands below. `doug_make` with
+  `doug_look`, `doug_scene`, `doug_read`, `doug_live`, `doug_notes`, `doug_export` and `doug_build` in place of the commands below. `doug_make` with
   `edits` changes the file and returns the picture in one call.
 - `doug help` answers in a terminal: use the commands below, and open the pictures they write.
 - Neither: run `install.sh` or `install.ps1` from the Doug checkout or download (or `cargo build

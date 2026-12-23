@@ -197,9 +197,27 @@ pub fn png(w: usize, h: usize, rgba: &[u8]) -> Vec<u8> {
         raw.push(0); // no filter
         raw.extend_from_slice(&rgba[y * w * 4..(y + 1) * w * 4]);
     }
+    png_rows(w, h, &raw)
+}
+
+/// As `png`, taking the pixels to work in: each row moves over to make room for its filter byte
+/// in the same memory, so a big sheet is not held twice (give it room for `h` bytes more, or it
+/// grows once).
+pub fn png_owned(w: usize, h: usize, mut rgba: Vec<u8>) -> Vec<u8> {
+    let row = w * 4;
+    rgba.resize((row + 1) * h, 0);
+    for y in (0..h).rev() {
+        rgba.copy_within(y * row..(y + 1) * row, y * (row + 1) + 1);
+        rgba[y * (row + 1)] = 0; // no filter
+    }
+    png_rows(w, h, &rgba)
+}
+
+/// The PNG of rows that each start with their filter byte.
+fn png_rows(w: usize, h: usize, raw: &[u8]) -> Vec<u8> {
     let mut z = vec![0x78, 0x01];
-    z.extend(deflate(&raw));
-    z.extend(adler32(&raw).to_be_bytes());
+    z.extend(deflate(raw));
+    z.extend(adler32(raw).to_be_bytes());
     let mut ihdr = Vec::new();
     ihdr.extend((w as u32).to_be_bytes());
     ihdr.extend((h as u32).to_be_bytes());
@@ -376,6 +394,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_png_written_in_place_is_the_same_png() {
+        let (w, h) = (7, 5);
+        let px: Vec<u8> = (0..w * h * 4).map(|i| (i * 37 % 251) as u8).collect();
+        assert_eq!(super::png_owned(w, h, px.clone()), super::png(w, h, &px));
     }
 
     #[test]

@@ -163,7 +163,25 @@ pub struct Owners {
     /// How many pixels each solid would show with nothing before it, in the `show` where it is biggest.
     pub alone: Vec<usize>,
     /// By view (the main drawing's name is empty): its yaw and each pixel's solid.
-    pub pics: HashMap<String, (f64, Vec<Option<usize>>)>,
+    pub pics: HashMap<String, (f64, Vec<Who>)>,
+}
+
+/// The solid a pixel is on, kept small: a model has hundreds of pictures of tens of thousands of
+/// pixels each, and they are kept while the file is open.
+pub type Who = Option<u16>;
+
+/// Each pixel's solid, as kept.
+fn whose(o: Vec<Option<usize>>) -> Vec<Who> {
+    o.into_iter().map(|k| k.map(|k| k as u16)).collect()
+}
+
+/// A drawn cell kept in 4 bytes until the drawings become rows (0: empty; else material and tone).
+fn pack(g: Vec<render::Cell>) -> Vec<u32> {
+    g.into_iter().map(|c| c.map_or(0, |(m, t)| ((m as u32) << 8 | t as u32) + 1)).collect()
+}
+
+fn unpack(c: u32) -> render::Cell {
+    (c != 0).then(|| (((c - 1) >> 8) as usize, ((c - 1) & 0xff) as usize))
 }
 
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -205,7 +223,10 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     let poses: Vec<Pose> = m.stances.iter().map(|t| Pose::of(&m.joints, t)).collect();
     let at = |p: &Posed| poses[p.from].blend(&poses[p.to], p.e, &m.joints);
     // Every picture, then the chars they need, so a file's regions come out in one order.
-    let mut made: Vec<(Option<String>, Vec<render::Cell>)> = Vec::new();
+    let mut made: Vec<(Option<String>, Vec<u32>)> = Vec::new();
+    if m.solids.len() >= u16::MAX as usize || m.mats.len() >= 1 << 23 || steps.iter().any(|&n| n > 256) {
+        return Err("model: too many solids, materials or tones".to_string());
+    }
     let mut own = Owners { names: m.solids.iter().map(|x| x.name.clone()).collect(), alone: vec![0; m.solids.len()], pics: HashMap::new() };
     for v in &m.shows {
         let pose = v.stance.map_or(&rest, |i| &poses[i]);
@@ -218,8 +239,8 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         for (k, n) in alone.into_iter().enumerate() {
             own.alone[k] = own.alone[k].max(n);
         }
-        own.pics.insert(if v.view == "main" { String::new() } else { v.view.clone() }, (v.yaw, o));
-        made.push(((v.view != "main").then(|| v.view.clone()), g));
+        own.pics.insert(if v.view == "main" { String::new() } else { v.view.clone() }, (v.yaw, whose(o)));
+        made.push(((v.view != "main").then(|| v.view.clone()), pack(g)));
     }
     let mut known: HashMap<String, String> = HashMap::new();
     let mut jobs: Vec<Job> = Vec::new();
@@ -280,7 +301,10 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             steady.push(names);
         }
     }
-    let drawn = each(&jobs, |j| render::draw(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..]))));
+    let drawn = each(&jobs, |j| {
+        let (g, o) = render::draw(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..])));
+        (pack(g), whose(o))
+    });
     for (j, (g, o)) in jobs.iter().zip(drawn) {
         let (name, cells) = &mut made[j.place];
         *cells = g;
@@ -288,15 +312,18 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     }
     // A loop's shading is steadied, when each of its frames has a drawing of its own.
     for names in &steady {
-        let mut of: Vec<(usize, &mut Vec<render::Cell>)> = made.iter_mut().filter_map(|(v, g)| names.iter().position(|n| v.as_ref() == Some(n)).map(|i| (i, g))).collect();
+        let mut of: Vec<(usize, &mut Vec<u32>)> = made.iter_mut().filter_map(|(v, g)| names.iter().position(|n| v.as_ref() == Some(n)).map(|i| (i, g))).collect();
         of.sort_by_key(|o| o.0);
-        let mut of: Vec<&mut Vec<render::Cell>> = of.into_iter().map(|o| o.1).collect();
-        let whose: Vec<&Vec<Option<usize>>> = names.iter().map(|n| &own.pics[n].1).collect();
-        render::settle(&mut of, s.w, |i, j, mat| whose[i][j].map_or(true, |k| m.solids[k].mat != mat));
+        let mut cells: Vec<Vec<render::Cell>> = of.iter().map(|o| o.1.iter().map(|&c| unpack(c)).collect()).collect();
+        let whose: Vec<&Vec<Who>> = names.iter().map(|n| &own.pics[n].1).collect();
+        render::settle(&mut cells.iter_mut().collect::<Vec<_>>(), s.w, |i, j, mat| whose[i][j].map_or(true, |k| m.solids[k as usize].mat != mat));
+        for (o, g) in of.iter_mut().zip(cells) {
+            *o.1 = pack(g);
+        }
     }
     s.clips = clips;
     // A letter for each material and tone in use, then private chars.
-    let mut used: Vec<(usize, usize)> = made.iter().flat_map(|g| g.1.iter().flatten().copied()).collect();
+    let mut used: Vec<(usize, usize)> = made.iter().flat_map(|g| g.1.iter().filter_map(|&c| unpack(c))).collect();
     used.sort();
     used.dedup();
     let mut free = LETTERS.chars().chain((0..0x400).filter_map(|i| char::from_u32(0xE800 + i))).filter(|c| !s.regions.contains_key(c)).collect::<Vec<_>>().into_iter();
@@ -329,7 +356,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
                         row.push(' ');
                     }
                     row.push('1');
-                    row.push(c.map_or('.', |c| ch[&c]));
+                    row.push(unpack(*c).map_or('.', |c| ch[&c]));
                 }
                 row
             })

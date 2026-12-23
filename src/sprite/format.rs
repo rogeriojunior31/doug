@@ -217,11 +217,28 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
     };
     // A model is drawn from its ramps' lengths, never their colours (and a palette keeps every
     // ramp's length), so one drawing serves each colourway: shared ones are kept, by text.
-    let s = if SHARE.load(std::sync::atomic::Ordering::Relaxed) {
+    let keep = KEEP.load(std::sync::atomic::Ordering::Relaxed);
+    let s = if keep > 0 {
         let key = (text.to_string(), only.map(|o| o.to_vec()));
         let cell = {
             let mut all = SHARED.lock().map_err(|_| "a drawing stopped".to_string())?;
-            all.get_or_insert_with(HashMap::new).entry(key).or_default().clone()
+            let (map, order) = all.get_or_insert_with(Default::default);
+            match map.get(&key) {
+                Some(c) => c.clone(),
+                None => {
+                    // The oldest kept drawing goes when there are too many (a job still
+                    // using it keeps its own handle).
+                    let c = Drawn::default();
+                    map.insert(key.clone(), c.clone());
+                    order.push_back(key);
+                    while order.len() > keep {
+                        if let Some(old) = order.pop_front() {
+                            map.remove(&old);
+                        }
+                    }
+                    c
+                }
+            }
         };
         cell.get_or_init(|| drawn(text, load, only)).clone()?
     } else {
@@ -230,16 +247,24 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
     coloured(s, palette)
 }
 
-/// Whether `parse_only` keeps each drawn model for the colourways and jobs that follow
-/// (`share_drawings`), and those it keeps, by expanded text and clips asked.
-static SHARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How many drawn models `parse_only` keeps for the colourways and jobs that follow
+/// (`share_drawings`; 0: none), and those it keeps, by expanded text and clips asked, oldest first.
+static KEEP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 type Drawn = std::sync::Arc<std::sync::OnceLock<Result<Sprite, String>>>;
-static SHARED: std::sync::Mutex<Option<HashMap<(String, Option<Vec<String>>), Drawn>>> = std::sync::Mutex::new(None);
+type Key = (String, Option<Vec<String>>);
+static SHARED: std::sync::Mutex<Option<(HashMap<Key, Drawn>, std::collections::VecDeque<Key>)>> = std::sync::Mutex::new(None);
 
-/// From now on a model drawn once is drawn once for the whole run (several colourways or jobs of
-/// one file share it). It stays in memory until the program ends.
-pub fn share_drawings() {
-    SHARE.store(true, std::sync::atomic::Ordering::Relaxed);
+/// From now on a model is drawn once for every colourway and job that asks for it while it is
+/// among the last `keep` drawn (a drawing can take tens of MB, so they are not all kept). 0: each is
+/// drawn again, and the kept ones are let go. Returns the earlier `keep`.
+pub fn share_drawings(keep: usize) -> usize {
+    let was = KEEP.swap(keep, std::sync::atomic::Ordering::Relaxed);
+    if keep == 0 {
+        if let Ok(mut all) = SHARED.lock() {
+            *all = None;
+        }
+    }
+    was
 }
 
 /// A file's text read and its model drawn, before any colourway is put in.

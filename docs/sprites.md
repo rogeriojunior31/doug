@@ -194,7 +194,8 @@ made when it is not there, for an app with no project folder.
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
-| `doug_export` | An Aseprite-style sheet |
+| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data (see Aseprite) |
+| `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time |
 
 It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
 `/mcp__doug__draw` and so on. It speaks protocol 2026-07-28 and the
@@ -949,7 +950,9 @@ paths from the folder Doug runs in; a line starting with `#` is a comment). `N` 
 a quarter of the cores by default, and each takes an even share of the cores for its own drawing,
 so one run fills the machine without starting more threads than it has. A model drawn for one line
 serves the lines that draw the same file with other colours (a palette changes colours, never the
-drawing). Every line runs; the failed ones are listed after, and Doug ends with an error.
+drawing): such lines run one after another, and only the last few drawings are kept, so a long
+file does not fill the memory. Every line runs; the failed ones are listed after, and Doug ends
+with an error.
 
 ```
 # art.jobs

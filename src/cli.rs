@@ -139,10 +139,26 @@ pub fn run() {
 /// comment line. All lines run, then the failed ones are listed.
 fn cmd_build(args: &[String]) -> Result<(), String> {
     let (file, most) = match args {
-        [f] => (f, (crate::par::threads() / 4).max(1)),
-        [f, j, n] | [j, n, f] if j == "--jobs" => (f, n.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?),
+        [f] => (f, None),
+        [f, j, n] | [j, n, f] if j == "--jobs" => (f, Some(n.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?)),
         _ => return Err("usage: doug build JOBS [--jobs N]   (each line: export ... or sprite ..., as typed after doug)".to_string()),
     };
+    let (said, failed) = build_jobs(file, most)?;
+    for f in &failed {
+        eprintln!("error: {}", f);
+    }
+    println!("{}", said);
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} jobs failed", failed.len()))
+    }
+}
+
+/// The work of `doug build` (and the `doug_build` tool): what it did in a line, and each failed
+/// line's error. `most`: lines at once (None: a quarter of the cores).
+fn build_jobs(file: &str, most: Option<usize>) -> Result<(String, Vec<String>), String> {
+    let most = most.unwrap_or((crate::par::threads() / 4).max(1));
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
     let jobs: Vec<(usize, Vec<String>)> = text
         .lines()
@@ -155,7 +171,28 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
             return Err(format!("{} line {}: '{}': a job is export or sprite", file, n, w[0]));
         }
     }
-    crate::sprite::format::share_drawings();
+    // Lines that differ only in colourway and output run one after another, so the drawing they
+    // share is still kept when the next one asks (only the last few drawings are).
+    let mut jobs = jobs;
+    let same = |w: &[String]| -> Vec<String> {
+        let mut k = Vec::new();
+        let mut i = 0;
+        while i < w.len() {
+            if matches!(w[i].as_str(), "--palette" | "-o" | "--out") {
+                i += 2;
+                continue;
+            }
+            k.push(w[i].clone());
+            i += 1;
+        }
+        k
+    };
+    let mut first: std::collections::HashMap<Vec<String>, usize> = std::collections::HashMap::new();
+    for (k, (_, w)) in jobs.iter().enumerate() {
+        first.entry(same(w)).or_insert(k);
+    }
+    jobs.sort_by_key(|(_, w)| first[&same(w)]);
+    let was = crate::sprite::format::share_drawings(2 * most);
     let started = std::time::Instant::now();
     let failed: Vec<String> = crate::par::each_by(&jobs, most, |(n, w)| {
         let mut w = w.clone();
@@ -176,15 +213,8 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
     .into_iter()
     .flatten()
     .collect();
-    for f in &failed {
-        eprintln!("error: {}", f);
-    }
-    println!("{} jobs, {} failed, {:.1} s", jobs.len(), failed.len(), started.elapsed().as_secs_f64());
-    if failed.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("{} of {} jobs failed", failed.len(), jobs.len()))
-    }
+    crate::sprite::format::share_drawings(was);
+    Ok((format!("{} jobs, {} failed, {:.1} s", jobs.len(), failed.len(), started.elapsed().as_secs_f64()), failed))
 }
 
 /// `doug sprite FILE.char -o OUT [--view NAME] [--odd] [--scale N]`: renders a sprite drawing
@@ -988,9 +1018,24 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             if !out.ends_with(".json") {
                 return Err(format!("doug_export: out is a .json file, got '{}'", out));
             }
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), ..Export::default() };
+            let stops = match args.get("hitstop").and_then(|v| v.as_str()) {
+                None | Some("frames") => false,
+                Some("data") => true,
+                Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
+            };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, ..Export::default() };
             let wrote = export_all(&file, &out, &pick(), &opts)?;
             Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
+        }
+        "doug_build" => {
+            let jobs = need("jobs")?;
+            let most = args.get("at_once").and_then(|v| v.as_f64()).map(|n| n.max(1.0) as usize);
+            let (said, failed) = build_jobs(&jobs, most)?;
+            let mut text = said;
+            for f in &failed {
+                text.push_str(&format!("\n{}", f));
+            }
+            Ok(vec![Text(text)])
         }
         _ => Err(format!("no tool '{}'", name)),
     }
@@ -1237,25 +1282,33 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
         picks.push((None, pick.clone()));
     }
     // Several colourways of one model: it is drawn once for them all.
-    if pick.palette.as_deref() == Some("all") {
-        crate::sprite::format::share_drawings();
+    let all = pick.palette.as_deref() == Some("all");
+    // (Inside `doug build`, which already shares, its setting stays.)
+    let was = if all { crate::sprite::format::share_drawings(1) } else { 0 };
+    if was > 0 {
+        crate::sprite::format::share_drawings(was);
     }
     let mut wrote = Vec::new();
-    for (name, p) in picks {
-        let s = parse_pick_only(&text, &load, &p, o.only.as_deref()).map_err(|e| format!("{}: {}", file, e))?;
-        let to = match name {
-            Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
-            None => out.to_string(),
-        };
-        export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops)?;
-        wrote.push(to);
+    let r = (|| {
+        for (name, p) in picks {
+            let s = parse_pick_only(&text, &load, &p, o.only.as_deref()).map_err(|e| format!("{}: {}", file, e))?;
+            let to = match name {
+                Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
+                None => out.to_string(),
+            };
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops)?;
+            wrote.push(to);
+        }
+        Ok::<(), String>(())
+    })();
+    if all && was == 0 {
+        crate::sprite::format::share_drawings(0);
     }
-    Ok(wrote)
+    r.map(|_| wrote)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
 fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool) -> Result<(), String> {
-    let s = s.clone();
     let names: Vec<String> = s.clip_names(only.as_deref());
     if names.is_empty() {
         return Err(format!("{}: no clips to export", file));
@@ -1337,7 +1390,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
-    write(&png, crate::io::png(w, h, &px))?;
+    write(&png, crate::io::png_owned(w, h, px))?;
     if split {
         if fit_top.is_some() {
             for c in fx.iter_mut() {
@@ -1347,7 +1400,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             }
         }
         let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &fx, &image, VERSION);
-        write(&format!("{}_fx.png", base), crate::io::png(w, h, &px))?;
+        write(&format!("{}_fx.png", base), crate::io::png_owned(w, h, px))?;
     }
     // The normal map sheet, frame for frame in the same places (OUT_n.png).
     if normals {
@@ -1358,7 +1411,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             }
         }
         let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
-        write(&format!("{}_n.png", base), crate::io::png(w, h, &px))?;
+        write(&format!("{}_n.png", base), crate::io::png_owned(w, h, px))?;
     }
     write(&format!("{}.json", base), text.into_bytes())
 }

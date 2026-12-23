@@ -30,7 +30,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   sheet and the hitting frame carries `"hitstop": MS`, so a game freezes only when the blow lands.
   Without it the hold is drawn, as before.
 
+### Changed (memory)
+
+- `doug build` keeps only the last few drawn models (two for each line running), and runs lines
+  that differ only in colourway one after another so they still share one: a game's 616 jobs ran
+  out of memory, and now finish.
+- A model's pictures are kept in 4 bytes a pixel until they become rows, the solid of each pixel
+  in 2, and an export no longer copies its sprite or its sheet to write the PNG: a top-down
+  fighter's export peaks at 1.5 GB instead of 3.1 GB, a side one at 0.4 GB instead of 0.9 GB.
+  The same bytes.
+
 ### Added (builds)
+
+- The MCP server has `doug_build` (a jobs file, as `doug build`), and `doug_export` takes
+  `hitstop: data`; the skill shows both. `--palette all` lets its shared drawings go when it ends.
 
 - `doug build JOBS [--jobs N]`: every line an export or sprite command, all run in one process
   that shares the cores among them and draws each model once for its colourways. A fighting game's

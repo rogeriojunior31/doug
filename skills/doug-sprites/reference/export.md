@@ -28,6 +28,23 @@ Aseprite's array-mode sheet JSON plus `imp_sheet.png`: one row per clip, every c
 shape engine importers for Aseprite sheets read; no engine or Aseprite build was run against it.
 Doug does not read Aseprite files. The PNG is at scale 1.
 
+For a game, give the hit-stop as data: a `hitstop=MS` frame's hold is then left out of the sheet
+and the hitting frame carries `"hitstop": MS`, so the game freezes only when the blow lands (a miss
+plays in its own time). Without `--hitstop data` the hold is a drawn frame.
+
+```sh
+doug export imp.char --format aseprite --hitstop data -o imp_game.json
+```
+
+A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
+after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this
+is much faster than one `doug` a sheet (and never run several `doug build` at once).
+
+```sh
+printf 'export imp.char --format aseprite -o imp_all.json\nsprite imp.char -o imp_still.png\n' > art.jobs
+doug build art.jobs
+```
+
 ```sh
 doug export imp.char --format app -o imp_app.json
 ```

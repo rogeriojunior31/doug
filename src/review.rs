@@ -362,7 +362,7 @@ fn cut_off(f: &Frame, cx: &lint::Ctx, model: bool) -> Vec<(i32, i32)> {
 
 /// The view of the model a picture shows, and where the drawing's corner is on it; None when the
 /// frame's operations moved cells about.
-fn drawing<'a>(s: &'a Sprite, l: &Seen) -> Option<(&'a (f64, Vec<Option<usize>>), i32, i32)> {
+fn drawing<'a>(s: &'a Sprite, l: &Seen) -> Option<(&'a (f64, Vec<crate::model::Who>), i32, i32)> {
     let own = s.owners.as_ref()?;
     match &l.clip {
         None => own.pics.get(match l.label.strip_prefix("drawing ")? {
@@ -380,7 +380,7 @@ fn drawing<'a>(s: &'a Sprite, l: &Seen) -> Option<(&'a (f64, Vec<Option<usize>>)
 /// The solid each cell is on, or beside (the outline lies next to its solid).
 fn solids_of(s: &Sprite, l: &Seen, cells: &[(i32, i32)]) -> Vec<String> {
     let (Some(own), Some(((_, pic), dx, dy))) = (s.owners.as_ref(), drawing(s, l)) else { return Vec::new() };
-    let at = |x: i32, y: i32| if x < 0 || y < 0 || x >= s.w as i32 || y >= s.h as i32 { None } else { pic[y as usize * s.w + x as usize] };
+    let at = |x: i32, y: i32| if x < 0 || y < 0 || x >= s.w as i32 || y >= s.h as i32 { None } else { pic[y as usize * s.w + x as usize].map(usize::from) };
     const NEAR: [(i32, i32); 9] = [(0, 0), (0, 1), (1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
     cells.iter().filter_map(|&(x, y)| NEAR.iter().find_map(|n| at(x - dx + n.0, y - dy + n.1))).map(|k| own.names[k].clone()).collect()
 }
@@ -437,7 +437,7 @@ fn solids_lost(s: &Sprite, seen: &[Seen]) -> Vec<(&'static str, usize, Vec<(i32,
     let (Some(own), Some(m)) = (s.owners.as_ref(), s.model.as_ref()) else { return out };
     let mut most: std::collections::HashMap<&str, (usize, usize)> = std::collections::HashMap::new();
     for (k, name) in own.names.iter().enumerate() {
-        let n = own.pics.values().map(|p| p.1.iter().filter(|o| **o == Some(k)).count()).max().unwrap_or(0);
+        let n = own.pics.values().map(|p| p.1.iter().filter(|o| o.map(usize::from) == Some(k)).count()).max().unwrap_or(0);
         let e = most.entry(name).or_default();
         *e = (e.0.max(n), e.1.max(own.alone[k]));
     }
@@ -463,7 +463,7 @@ fn solids_lost(s: &Sprite, seen: &[Seen]) -> Vec<(&'static str, usize, Vec<(i32,
             None => eyes.push((c, solid.joint, vec![k])),
         }
     }
-    let shows = |pic: &[Option<usize>], eye: &[usize]| -> Vec<(i32, i32)> { pic.iter().enumerate().filter(|o| o.1.map_or(false, |k| eye.contains(&k))).map(|(j, _)| ((j % s.w) as i32, (j / s.w) as i32)).collect() };
+    let shows = |pic: &[crate::model::Who], eye: &[usize]| -> Vec<(i32, i32)> { pic.iter().enumerate().filter(|o| o.1.map_or(false, |k| eye.contains(&usize::from(k)))).map(|(j, _)| ((j % s.w) as i32, (j / s.w) as i32)).collect() };
     let wide = |c: &[(i32, i32)]| c.iter().map(|c| c.0).max().zip(c.iter().map(|c| c.0).min()).map_or(0, |(b, a)| b - a + 1);
     for (_, _, eye) in &eyes {
         if own.pics.values().all(|p| wide(&shows(&p.1, eye)) < 2) {

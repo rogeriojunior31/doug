@@ -23,7 +23,9 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
     let (cw, ch) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let cols = clips.iter().map(|c| c.frames.len()).max().unwrap_or(0).max(1);
     let (sw, sh) = (cw * cols, ch * clips.len().max(1));
-    let mut px = vec![0u8; sw * sh * 4];
+    // Room for a byte more a row, so `io::png_owned` writes the PNG without a second copy.
+    let mut px = Vec::with_capacity(sw * sh * 4 + sh);
+    px.resize(sw * sh * 4, 0u8);
     let rect = |x: usize, y: usize, w: usize, h: usize| Json::Obj(vec![("x".into(), Json::Num(x as f64)), ("y".into(), Json::Num(y as f64)), ("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
     let size = |w: usize, h: usize| Json::Obj(vec![("w".into(), Json::Num(w as f64)), ("h".into(), Json::Num(h as f64))]);
     let (mut frames, mut tags) = (Vec::new(), Vec::new());
