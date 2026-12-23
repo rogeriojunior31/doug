@@ -3,9 +3,18 @@ an AI agent you talk to. One program, nothing else to install.
 
 **New in this version**
 
-- `doug make` and `doug check --motion` find a body that comes apart: a torso that slides over a skirt
-  standing still (`torn`), with the frame, the row and how to fix it.
-- The Vults mobster stays whole when he throws his gun down.
+- Faster: a model's drawings, an export and the PNG writing run on every core, a ray stops at the
+  nearest solid, repeated poses are drawn once. A game fighter's sheet exports in 1 to 2 s instead
+  of 3 to 6.6 s, the same bytes. `DOUG_THREADS=N` caps the cores, `DOUG_TIME=1` times each step.
+- For a game engine: `doug export --trim` (frames cut to their pixels, packed), `--normals` from a
+  model's solids, `--packed` (one RGBA texture: palette index, normal, shine in grey steps, with a
+  32-wide palette, `--skins` a row each), `--colours N`, `--areas` and `--hull N` (hit areas as
+  capsules and convex polygons), `--mask` (what a hand carries, lit), `--points`, `--hitstop data`,
+  `--split-fx`.
+- Livelier motion: `overlap=`, `ease=spline`, `ease=back`, `settle=`, `weight=light|medium|heavy`,
+  springs on loose joints, `steps` for a planted foot, `from=STANCE`, events on frames.
+- `doug build` runs many exports in one process and skips what has not changed; `doug live`,
+  `doug look` and `doug notes` to see and review; MCP tools for each.
 
 **Install.** Download the archive for your system, unpack it, and in its folder run:
 

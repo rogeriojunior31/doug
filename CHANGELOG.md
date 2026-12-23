@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Changed (speed)
 
 - A model's drawings are shared among the machine's cores: a character of 29 clips reads about three
