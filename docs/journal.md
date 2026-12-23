@@ -61,3 +61,6 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   roadmap now asks for a `from=STANCE` on the clip line instead.
 - `clip ... from=STANCE`: the fighter's light with `from=guard` opens on an in-between out of the
   guard instead of two equal pictures; same frame count, pops unchanged (1).
+- Speed: a limb or blade is now tried by a pixel only near its spine on the picture (`Shape::spine`,
+  every point of the part within its widest radius of that line). The fighter's sheet: model drawn
+  1841 to 1432 ms on one core, 275 to 248 ms on 16, PNG identical; full regression passed.

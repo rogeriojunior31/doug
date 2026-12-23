@@ -111,6 +111,16 @@ impl Shape {
         }
     }
 
+    /// For a shape that lies within a distance of a line of points (a limb, a blade), those points
+    /// and the distance: a tighter bound than the ball's for a long thin part.
+    pub fn spine(&self) -> Option<(Vec<V3>, f64)> {
+        match self {
+            Shape::Limb { pts, r, .. } if pts.len() >= 2 => Some((pts.clone(), r.iter().copied().fold(0.0, f64::max))),
+            Shape::Blade { a, b, width, curve, edge } => Some((vec![*a, blade_mid(*a, *b, *curve, *edge), *b], width / 2.0)),
+            _ => None,
+        }
+    }
+
     /// The shape seen in a mirror across the body's middle.
     pub fn mirrored(&self) -> Shape {
         let m = |p: &V3| [-p[0], p[1], p[2]];
@@ -160,6 +170,14 @@ mod tests {
                 if s.dist(p) < 0.0 {
                     inside += 1;
                     assert!(len(sub(p, c)) <= r + 1e-6, "{:?} at {:?}", s, p);
+                    if let Some((pts, r)) = s.spine() {
+                        let off = pts.windows(2).map(|w| {
+                            let (d, q) = (sub(w[1], w[0]), sub(p, w[0]));
+                            let t = (dot(q, d) / dot(d, d)).clamp(0.0, 1.0);
+                            len(sub(q, mul(d, t)))
+                        });
+                        assert!(off.fold(f64::MAX, f64::min) <= r + 1e-6, "{:?} off its spine at {:?}", s, p);
+                    }
                 }
             }
             assert!(inside > 10, "{:?} is empty", s);

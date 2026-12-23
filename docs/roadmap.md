@@ -263,7 +263,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   `render::draw` trying solids nearest first, only those whose ball reaches the row, and
   stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid
   written first). Done: the game's three fighters export in 1.0, 1.6 and 2.0 s (were 3.0, 4.7
-  and 6.6 s), same bytes. Not yet: tighter bounds than a ball for long limbs and blades.
+  and 6.6 s), same bytes. Limbs and blades are tried only near their spine on the picture (one core 1.84 to 1.43 s
+  on the fighter, same bytes).
 - [x] An incremental build: `doug build` skips a line whose words, read files, Doug and outputs
   are unchanged (`JOBS.done`), `--force` runs all. Done: on the game's jobs an edited character
   runs only its own lines.

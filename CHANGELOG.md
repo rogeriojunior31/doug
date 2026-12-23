@@ -37,6 +37,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
   `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
   6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+- Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
+  the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
+  same pictures).
 - `clip ... from=STANCE`: a model clip's first key with `tween=N` moves out of that stance into
   the key, instead of being one picture N times; the frame count is the same.
 - `doug build` skips a line whose words, files read (with includes and parts), Doug and outputs

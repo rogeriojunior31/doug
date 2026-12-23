@@ -209,6 +209,28 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
             (x, y, near, (r * big + 0.1) * m.scale, p.q.inv().apply(light), p.toward(cam.eye))
         })
         .collect();
+    // A limb's spine on the picture, its segments and how far from them it reaches: a pixel off
+    // them misses it, which its ball (around the whole limb) does not tell.
+    let spines: Vec<Option<(Vec<[f64; 4]>, f64)>> = m
+        .solids
+        .iter()
+        .zip(&ps)
+        .map(|(s, p)| {
+            let (pts, r) = s.shape.spine()?;
+            let big = p.size[0].max(p.size[1]).max(p.size[2]);
+            let at: Vec<(f64, f64)> = pts.iter().map(|q| { let (x, y, _) = cam.see(p.put(*q)); (x, y) }).collect();
+            Some((at.windows(2).map(|w| [w[0].0, w[0].1, w[1].0, w[1].1]).collect(), (r * big + 0.1) * m.scale))
+        })
+        .collect();
+    let off_spine = |k: usize, px: f64, py: f64| -> bool {
+        let Some((segs, r)) = &spines[k] else { return false };
+        segs.iter().all(|&[ax, ay, bx, by]| {
+            let (dx, dy) = (bx - ax, by - ay);
+            let l = dx * dx + dy * dy;
+            let t = if l > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l).clamp(0.0, 1.0) } else { 0.0 };
+            (px - ax - t * dx).powi(2) + (py - ay - t * dy).powi(2) > r * r
+        })
+    };
     // The nearest solid wins a pixel; of two as near, the one written first. Trying them nearest
     // first lets the rest be passed over once one is met (the winner does not depend on the order).
     let mut order: Vec<usize> = (0..m.solids.len()).collect();
@@ -235,7 +257,7 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                 let s = &m.solids[k];
                 let (cx, cy, near, r, _, ray) = seen[k];
                 // Off the ball across (the cheap test first: |dx| > r means hypot > r too).
-                if (px - cx).abs() > r || (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) {
+                if (px - cx).abs() > r || (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) || off_spine(k, px, py) {
                     continue;
                 }
                 // March from the ball's near side to its far one, in the solid's rest pose.
