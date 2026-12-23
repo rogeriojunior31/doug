@@ -4,12 +4,83 @@
 // read. Each clip is one row of the PNG; every cell has one size, the box that holds every clip's
 // canvas lined up on the drawing's top-left, so frames of different clips stay aligned.
 // `meta.slices` has one slice, `drawing`, the drawing's own box within a cell.
+//
+// Trimmed (`export_trimmed`), each frame is cut to the box of its pixels and a picture that
+// repeats (a hold, a hit-stop) is kept once; the pieces are packed on shelves, and each frame says
+// where its piece sits in the cell (`trimmed`, `spriteSourceSize`, `sourceSize`), as Aseprite
+// writes a trimmed, packed sheet.
 
 use super::appsheet::Rendered;
 use super::json::{self, Json};
 
 /// The sheet's pixels (RGBA, `w * h`) and its JSON; `image` is the PNG's file name for `meta.image`.
 pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
+    export_as(name, w, h, clips, image, version, false)
+}
+
+/// As `export`, each frame cut to its pixels and each repeated picture kept once, packed.
+pub fn export_trimmed(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
+    export_as(name, w, h, clips, image, version, true)
+}
+
+/// A frame's piece of a trimmed sheet: where it is on the sheet, its size, and where it sits in
+/// the cell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Piece {
+    at: (usize, usize),
+    size: (usize, usize),
+    off: (usize, usize),
+}
+
+/// Lays out a trimmed sheet: each frame's box of pixels in its cell (an empty frame: one clear
+/// pixel), the same picture once, packed on shelves tallest first, about as wide as tall. Returns
+/// the sheet's size, each frame's piece in order, and for each piece the frame that draws it.
+fn pack(cells: &[(usize, usize, &crate::sprite::Frame)]) -> ((usize, usize), Vec<Piece>, Vec<Option<usize>>) {
+    use std::collections::HashMap;
+    // Each frame's box within its own canvas, and its picture.
+    let mut boxes = Vec::new();
+    let mut same: HashMap<(usize, usize, Vec<Option<[u8; 3]>>), usize> = HashMap::new();
+    let mut first: Vec<usize> = Vec::new(); // per frame: the frame whose picture it shows
+    for (i, (dx, dy, f)) in cells.iter().enumerate() {
+        let (mut l, mut t, mut r, mut b) = (usize::MAX, usize::MAX, 0, 0);
+        for y in 0..f.h {
+            for x in 0..f.w {
+                if f.px[y * f.w + x].is_some() {
+                    (l, t, r, b) = (l.min(x), t.min(y), r.max(x + 1), b.max(y + 1));
+                }
+            }
+        }
+        let (off, size) = if l == usize::MAX { ((0, 0), (1, 1)) } else { ((dx + l, dy + t), (r - l, b - t)) };
+        let pic: Vec<Option<[u8; 3]>> = if l == usize::MAX { Vec::new() } else { (t..b).flat_map(|y| (l..r).map(move |x| (x, y))).map(|(x, y)| f.px[y * f.w + x]).collect() };
+        let k = *same.entry((size.0, size.1, pic)).or_insert(i);
+        first.push(k);
+        boxes.push((off, size));
+    }
+    // Shelves: the distinct pictures, tallest first, rows as wide as the square of their area.
+    let mut own: Vec<usize> = (0..cells.len()).filter(|&i| first[i] == i).collect();
+    let area: usize = own.iter().map(|&i| boxes[i].1 .0 * boxes[i].1 .1).sum();
+    let widest = own.iter().map(|&i| boxes[i].1 .0).max().unwrap_or(1);
+    let width = widest.max((area as f64 * 1.1).sqrt().ceil() as usize);
+    own.sort_by(|&a, &b| boxes[b].1 .1.cmp(&boxes[a].1 .1).then(a.cmp(&b)));
+    let mut at = vec![(0, 0); cells.len()];
+    let (mut x, mut y, mut shelf, mut sw) = (0, 0, 0, 0);
+    for &i in &own {
+        let (w, h) = boxes[i].1;
+        if x + w > width {
+            (x, y, shelf) = (0, y + shelf, 0);
+        }
+        at[i] = (x, y);
+        x += w;
+        shelf = shelf.max(h);
+        sw = sw.max(x);
+    }
+    let sh = y + shelf;
+    let pieces = (0..cells.len()).map(|i| Piece { at: at[first[i]], size: boxes[i].1, off: boxes[i].0 }).collect();
+    let draws = (0..cells.len()).map(|i| (first[i] == i).then_some(i)).collect();
+    ((sw.max(1), sh.max(1)), pieces, draws)
+}
+
+fn export_as(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
     // The cell: every canvas, placed by its origin.
     let (mut x0, mut y0, mut x1, mut y1) = (0i32, 0i32, w as i32, h as i32);
     for c in clips {
@@ -22,7 +93,15 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
     }
     let (cw, ch) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let cols = clips.iter().map(|c| c.frames.len()).max().unwrap_or(0).max(1);
-    let (sw, sh) = (cw * cols, ch * clips.len().max(1));
+    let (mut sw, mut sh) = (cw * cols, ch * clips.len().max(1));
+    // Trimmed: every frame's piece, packed.
+    let packed = trim.then(|| {
+        let cells: Vec<(usize, usize, &crate::sprite::Frame)> = clips.iter().flat_map(|c| c.frames.iter().map(move |(_, f)| ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize, f))).collect();
+        pack(&cells)
+    });
+    if let Some(((w, h), _, _)) = &packed {
+        (sw, sh) = (*w, *h);
+    }
     // Room for a byte more a row, so `io::png_owned` writes the PNG without a second copy.
     let mut px = Vec::with_capacity(sw * sh * 4 + sh);
     px.resize(sw * sh * 4, 0u8);
@@ -33,24 +112,41 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
     for (row, c) in clips.iter().enumerate() {
         let from = n;
         for (k, (ms, f)) in c.frames.iter().enumerate() {
-            let (ox, oy) = (k * cw, row * ch);
             // The canvas's top-left within the cell.
             let (dx, dy) = ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize);
-            for y in 0..f.h {
-                for x in 0..f.w {
-                    if let Some(rgb) = f.px[y * f.w + x] {
-                        let o = ((oy + dy + y) * sw + ox + dx + x) * 4;
-                        px[o..o + 3].copy_from_slice(&rgb);
-                        px[o + 3] = 255;
+            // Where the cell's top-left falls on the sheet; trimmed, the piece's top-left less its
+            // place in the cell, and drawn only by the first frame with that picture.
+            let (ox, oy, draw) = match &packed {
+                None => ((k * cw) as i64, (row * ch) as i64, true),
+                Some((_, pieces, draws)) => {
+                    let p = pieces[n];
+                    (p.at.0 as i64 - p.off.0 as i64, p.at.1 as i64 - p.off.1 as i64, draws[n].is_some())
+                }
+            };
+            if draw {
+                for y in 0..f.h {
+                    for x in 0..f.w {
+                        if let Some(rgb) = f.px[y * f.w + x] {
+                            let o = (((oy + (dy + y) as i64) as usize) * sw + (ox + (dx + x) as i64) as usize) * 4;
+                            px[o..o + 3].copy_from_slice(&rgb);
+                            px[o + 3] = 255;
+                        }
                     }
                 }
             }
+            let (frame, trimmed, source) = match &packed {
+                None => (rect(k * cw, row * ch, cw, ch), false, rect(0, 0, cw, ch)),
+                Some((_, pieces, _)) => {
+                    let p = pieces[n];
+                    (rect(p.at.0, p.at.1, p.size.0, p.size.1), true, rect(p.off.0, p.off.1, p.size.0, p.size.1))
+                }
+            };
             let mut cell = vec![
                 ("filename".into(), Json::Str(format!("{} {} {}", name, c.name, k))),
-                ("frame".into(), rect(ox, oy, cw, ch)),
+                ("frame".into(), frame),
                 ("rotated".into(), Json::Bool(false)),
-                ("trimmed".into(), Json::Bool(false)),
-                ("spriteSourceSize".into(), rect(0, 0, cw, ch)),
+                ("trimmed".into(), Json::Bool(trimmed)),
+                ("spriteSourceSize".into(), source),
                 ("sourceSize".into(), size(cw, ch)),
                 ("duration".into(), Json::Num(ms.round())),
             ];
@@ -124,6 +220,34 @@ mod tests {
         let tags = v.get("meta").unwrap().get("frameTags").unwrap().as_arr().unwrap();
         assert_eq!(tags[1].get("from").unwrap().as_f64(), Some(2.0));
         assert_eq!(tags[1].get("repeat").unwrap().as_str(), Some("1"));
+    }
+
+    #[test]
+    fn a_trimmed_sheet_keeps_each_picture_once_and_says_where_it_sits() {
+        let (r, g) = (Some([255, 0, 0]), Some([0, 255, 0]));
+        // 4x3 canvases: a red pixel at 1,1; the same again (a hold); green 2x1 at 2,2; nothing.
+        let mut one = Frame { w: 4, h: 3, px: vec![None; 12] };
+        one.px[5] = r;
+        let mut two = Frame { w: 4, h: 3, px: vec![None; 12] };
+        (two.px[10], two.px[11]) = (g, g);
+        let empty = Frame { w: 4, h: 3, px: vec![None; 12] };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(50.0, one.clone()), (50.0, one), (50.0, two), (50.0, empty)], events: vec![], hitstop: vec![] };
+        let (w, h, px, j) = export_trimmed("dot", 4, 3, &[a], "dot.png", "1.0");
+        let v = json::parse(&j).unwrap();
+        let fr = v.get("frames").unwrap().as_arr().unwrap();
+        let num = |f: &Json, k: &str, q: &str| f.get(k).unwrap().get(q).unwrap().as_f64().unwrap() as usize;
+        // Every frame says it is trimmed, its cell stays 4x3, and its piece sits where it was drawn.
+        assert!(fr.iter().all(|f| f.get("trimmed").unwrap().as_bool() == Some(true) && num(f, "sourceSize", "w") == 4));
+        assert_eq!((num(&fr[0], "spriteSourceSize", "x"), num(&fr[0], "spriteSourceSize", "y"), num(&fr[0], "frame", "w")), (1, 1, 1));
+        assert_eq!((num(&fr[2], "spriteSourceSize", "x"), num(&fr[2], "spriteSourceSize", "y"), num(&fr[2], "frame", "w")), (2, 2, 2));
+        // The hold shows the same piece of the sheet.
+        assert_eq!((num(&fr[1], "frame", "x"), num(&fr[1], "frame", "y")), (num(&fr[0], "frame", "x"), num(&fr[0], "frame", "y")));
+        // Three pieces (red, green, the empty frame's clear pixel), on a sheet far smaller than 16x3.
+        assert!(w * h <= 6, "{}x{}", w, h);
+        let at = |f: &Json| (num(f, "frame", "y") * w + num(f, "frame", "x")) * 4;
+        assert_eq!(&px[at(&fr[0])..at(&fr[0]) + 4], &[255, 0, 0, 255]);
+        assert_eq!(&px[at(&fr[2])..at(&fr[2]) + 8], &[0, 255, 0, 255, 0, 255, 0, 255]);
+        assert_eq!(px[at(&fr[3]) + 3], 0, "the empty frame's pixel is clear");
     }
 
     #[test]

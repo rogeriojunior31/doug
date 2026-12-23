@@ -32,3 +32,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   in-out at the start, about 9% past near the end). `weight=heavy` alone on the heavy: pops 10
   (8 with none of it), `torn` 0; the two extra are the loose skirt still swinging from the
   settle. Looked at the sheet: blades drag, the contact settles, the recovery rises evenly.
+- `export --trim`: a trimmed, packed atlas, opt-in so the game's sheets do not change under it.
+  The fighter: 6000x3640 to 1326x1302, PNG 957 KB to 385 KB and 254 to 90 ms. Checked by
+  rebuilding all 340 frames from the packed sheet and the JSON and comparing with the full sheet:
+  0 pixels differ, colours and normal map. MCP `doug_export` takes `trim`; skill and docs say it.

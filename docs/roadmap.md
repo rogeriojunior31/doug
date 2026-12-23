@@ -253,9 +253,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] The game's build script writes a JOBS file of what changed and calls `doug build` once
   (falling back to one process a sheet with an older Doug). Same bytes on its stage jobs.
 - [ ] Required clips and events (`require` lines) checked by Doug, not by the game's script.
-- [ ] A trimmed, packed atlas (`spriteSourceSize`, each distinct picture once): a top-down
-  fighter's sheet is 18200x9920 (722 MB of RGBA, mostly empty cells), and it is now most of an
-  export's 1.5 GB peak. Changes the output, so the game's importer reads trimmed frames.
+- [x] A trimmed, packed atlas: `export --trim` (`spriteSourceSize`, each distinct picture once,
+  shelves). Done: the game fighter's 340 frames, 6000x3640 to 1326x1302, rebuilt frame by frame
+  from the packed sheet pixel for pixel (colours and normals); the PNG 254 to 90 ms. Not yet:
+  with `--split-fx`; the game's importer reading it (its own task); the sheet still laid out in
+  full in memory before trimming the frames (a peak to take down next).
 - [x] Faster PNG (table CRC, bit reversal, matches compared 8 bytes at a time), and
   `render::draw` trying solids nearest first, only those whose ball reaches the row, and
   stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid

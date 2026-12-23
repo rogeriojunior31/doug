@@ -31,6 +31,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   from each line's first pixel found once, and the tone clean-up allocates nothing per pixel.
 - `DOUG_TIME=1` prints how long each step of an export took.
 
+### Added (export)
+
+- `doug export --format aseprite --trim` (and `trim` in the MCP `doug_export`): each frame cut to
+  its pixels, each repeated picture kept once, packed on shelves; frames carry `trimmed`,
+  `spriteSourceSize` and `sourceSize` as Aseprite writes them. A fighter's sheet goes from
+  6000x3640 to 1326x1302, every frame the same pixels; `--normals` follows the same layout.
+
 ### Added (motion)
 
 - `clip NAME overlap=N`: a model's joints move one after another down each chain, N% of a move

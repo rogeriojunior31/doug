@@ -36,6 +36,14 @@ plays in its own time). Without `--hitstop data` the hold is a drawn frame.
 doug export imp.char --format aseprite --hitstop data -o imp_game.json
 ```
 
+`--trim` cuts each frame to its pixels and keeps a repeated picture once: a sheet many times
+smaller. The reader must then place each frame by its `spriteSourceSize` (where the piece sits in
+the cell); check that the game's importer does before switching.
+
+```sh
+doug export imp.char --format aseprite --trim -o imp_trim.json
+```
+
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
 after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this
 is much faster than one `doug` a sheet (and never run several `doug build` at once).

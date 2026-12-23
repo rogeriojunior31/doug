@@ -1023,7 +1023,8 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some("data") => true,
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, ..Export::default() };
+            let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, ..Export::default() };
             let wrote = export_all(&file, &out, &pick(), &opts)?;
             Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
         }
@@ -1211,6 +1212,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut split = false;
     let mut up2 = false;
     let mut stops = false;
+    let mut trim = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1218,6 +1220,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         match a {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--split-fx" => split = true,
+            "--trim" => trim = true,
             "--upscale" => {
                 if val(i)? != "2" {
                     return Err("--upscale takes 2 (MMPX)".to_string());
@@ -1244,12 +1247,18 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim]".to_string());
     }
     if stops && format != "aseprite" {
         return Err("--hitstop data goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops };
+    if trim && format != "aseprite" {
+        return Err("--trim goes with --format aseprite".to_string());
+    }
+    if trim && split {
+        return Err("--trim does not go with --split-fx yet (the effects would need pieces of their own)".to_string());
+    }
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1263,6 +1272,8 @@ struct Export {
     up2: bool,
     /// `--hitstop data`: holds left out, their time on the hitting frame.
     stops: bool,
+    /// `--trim`: each frame cut to its pixels, a repeated picture kept once, packed.
+    trim: bool,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1296,7 +1307,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
                 None => out.to_string(),
             };
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim)?;
             wrote.push(to);
         }
         Ok::<(), String>(())
@@ -1308,7 +1319,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool) -> Result<(), String> {
     let names: Vec<String> = s.clip_names(only.as_deref());
     if names.is_empty() {
         return Err(format!("{}: no clips to export", file));
@@ -1392,7 +1403,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let t = std::time::Instant::now();
-    let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
+    let sheet = if trim { crate::adapt::aseprite::export_trimmed } else { crate::adapt::aseprite::export };
+    let (w, h, px, text) = sheet(&s.name, sw, sh, &clips, &image, VERSION);
     crate::par::lap("sheet laid out", t);
     let t = std::time::Instant::now();
     write(&png, crate::io::png_owned(w, h, px))?;
@@ -1416,7 +1428,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 *f = crate::sprite::light::normal_map(f, &cx);
             }
         }
-        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
+        let (w, h, px, _) = sheet(&s.name, sw, sh, &clips, &image, VERSION);
         write(&format!("{}_n.png", base), crate::io::png_owned(w, h, px))?;
     }
     write(&format!("{}.json", base), text.into_bytes())

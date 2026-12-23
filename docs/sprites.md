@@ -194,7 +194,7 @@ made when it is not there, for an app with no project folder.
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
-| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data (see Aseprite) |
+| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it (see Aseprite) |
 | `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time |
 
 It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
@@ -965,6 +965,15 @@ frame makes is left out of the sheet, and the frame that asked for it carries `"
 (beside its own `duration`, which is unchanged). The game freezes for that time only when the blow
 lands, so a swing that misses plays in its own time. The hold's `shake=` is then the game's to do.
 Without it (`--hitstop frames`, the default) the hold is a frame of the sheet, as before.
+
+`--trim` packs the sheet: each frame is cut to the box of its pixels, a picture that repeats (a
+hold, a hit-stop, an empty frame) is kept once, and the pieces sit on shelves, tallest first, in a
+sheet about as wide as tall. Each frame then has `"trimmed": true`, its `frame` is its piece on the
+sheet, `spriteSourceSize` is where the piece sits in the cell and `sourceSize` is the cell, as
+Aseprite writes a trimmed sheet: a reader draws the piece at the cell's corner plus
+`spriteSourceSize.x, .y`. A fighter's 340 frames go from 6000x3640 to 1326x1302 (the PNG three
+times faster to write and less than half the bytes), each frame the same pixels. `--normals` comes
+out in the same layout; `--split-fx` does not go with it yet.
 
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
