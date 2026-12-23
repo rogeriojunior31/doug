@@ -10,6 +10,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - A model's drawings are shared among the machine's cores: a character of 29 clips reads about three
   times faster, its pixels the same.
 - `doug export --clips A,B` draws only those clips of a model, not all of them first.
+- `doug sprite` without `--clip` draws none of a model's clips: a portrait that took 6.6 s takes
+  0.4 s.
+- PNG writing keeps its match chains for the last 64K bytes only (it held one entry per byte of the
+  sheet, up to 2 GB for a large one) and sums its checksum a block at a time; a model's drawings
+  turn into rows without a string per pixel. A fighter's sheet exports in 1.75 s instead of 3 s.
+  Every output is byte for byte the same.
 
 ### Added (events)
 
