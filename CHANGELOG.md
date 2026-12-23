@@ -31,6 +31,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   the body instead of moving with it as one block.
 - `ease=spline` reaches a model's joints: each flows through the stances before and after (turns
   as a quaternion spline), so a long tween bends into an arc; it was a straight blend.
+- `ease=back` (past the pose by a tenth of the move, back on it at the end) and `settle=MS` on a
+  frame (after the key and its hit-stop, a frame past it and the key again): a heavy swing ends with
+  a 1-2 px overshoot; on a model the joints further down the chain go further past.
 
 ### Added (hit-stop as data)
 

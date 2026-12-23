@@ -62,7 +62,9 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 `overlap=20` on the `clip` line (a percent, 0 to 60) moves the joints one after another down each
 chain, the hips first and the hand and its blade last; key poses stay as written. Use it on
 strikes, recoveries and walks when the body moves as one block. `ease=spline` on a long tween
-(4 frames or more) bends the move into an arc through the keys around it.
+(4 frames or more) bends the move into an arc through the keys around it. `settle=80` on a
+contact frame adds a frame past the pose after the hit-stop and the pose again; `ease=back` on a
+recovery lands in the guard past it and back.
 
 `dirs=4` or `8` on the `clip` line draws it from every side. Get the side view right first, then look
 at `CLIP-ways.png`: a fault from one way alone is usually a solid to nudge, not a stance to change.

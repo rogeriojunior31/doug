@@ -629,6 +629,12 @@ instead of a straight line; planted feet still hold, and with `overlap=` the lag
 **Hit-stop.** `hitstop=MS` on a frame holds it that much longer at contact; `shake=PX` (with
 `hitstop=`) jolts the whole picture by that many pixels during the hold.
 
+**Overshoot.** `ease=back` reaches a pose fast, goes past it by about a tenth of the move and comes
+back onto it on the tween's last frame (a recovery that lands in the guard with weight).
+`settle=MS` on a key adds two frames after it (and after its hit-stop): one a tenth of the move
+past it, then the key again, MS between them, with no event, smear or hit-stop of their own. On a
+model every joint goes past, the ones further down the chain a little more, so a blade whips.
+
 **Events.** `event=NAME` (or `event=NAME,NAME`) on a frame says what happens in the game while it
 shows: a blow that hurts, a foot that lands, an arrow that leaves. It draws nothing and holds for every
 frame the line makes (its in-betweens and its hit-stop). `doug export --format aseprite` writes it on

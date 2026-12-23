@@ -306,9 +306,10 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   (quaternion spline, `Pose::flow`). Done: the game fighter's heavy rise and recovery bend into
   arcs, `torn` 0. Found: a walk of 8 keys with `tween=2` changes under a pixel (keys too close,
   feet pinned), so arcs pay on long tweens. Not yet: a `flow` default and the "stops" metric.
-- [ ] Overshoot and settle: `ease=back`, `settle=MS` (two frames past the target and back),
-  default on contact and recovery. Done when: a heavy swing ends with a 1-2 px overshoot and
-  no new pops.
+- [x] Overshoot and settle: `ease=back`, `settle=MS` (a frame past the key and the key again,
+  after its hit-stop). Done: the game fighter's heavy with `settle=80` overshoots 2 px past the
+  contact, pops unchanged (9), `torn` 0. Not yet: the default on contact and recovery (it would
+  change every clip's bytes; it belongs with the weight presets).
 - [ ] Springs on any joint: `spring=f,z,r` (frequency, damping, response) on `joint` lines,
   generalising the fixed `loose` spring; blades lag on the wind-up and overshoot on contact;
   chains of springs for tails. Done when: two blades stop moving in parallel, `torn` stays 0.

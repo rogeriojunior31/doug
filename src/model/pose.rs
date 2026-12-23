@@ -173,7 +173,7 @@ impl Pose {
     /// stopping on it. Turns are splined as quaternions, kept on one side and made whole again;
     /// moves and sizes as points. `lag` as in `blend_down`; planted points keep a straight blend.
     pub fn flow(&self, to: &Pose, before: &Pose, after: &Pose, e: f64, js: &[Joint], lag: f64, tension: f64) -> Pose {
-        if e >= 1.0 {
+        if e == 1.0 {
             return to.clone();
         }
         let mut p = self.blend_down(to, e, js, lag);
@@ -216,7 +216,8 @@ impl Pose {
                     return e;
                 }
                 let d = 1.0 - (1.0 - lag).powi(depth[j]);
-                ((e - d) / (1.0 - d)).clamp(0.0, 1.0)
+                // Past 1 (an overshoot) a joint further down goes further past.
+                ((e - d) / (1.0 - d)).max(0.0)
             })
             .collect()
     }
@@ -225,7 +226,7 @@ impl Pose {
     /// a joint `d` links from the root starts when `1 - (1 - lag)^d` of the move is done, and makes
     /// up the rest by the end, so every one is on the key at `e` = 1. Planted points keep `e`.
     pub fn blend_down(&self, to: &Pose, e: f64, js: &[Joint], lag: f64) -> Pose {
-        if e >= 1.0 {
+        if e == 1.0 {
             return to.clone();
         }
         let at = Pose::lags(js, e, lag);

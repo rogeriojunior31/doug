@@ -1041,7 +1041,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if let Some(b) = bare.first() {
             return Err(format!("frame: unexpected '{}'", b));
         }
-        const KNOWN: [&str; 7] = ["tween", "ease", "tension", "hitstop", "shake", "event", "from"];
+        const KNOWN: [&str; 8] = ["tween", "ease", "tension", "hitstop", "shake", "event", "from", "settle"];
         if let Some(k) = kv.keys().find(|k| !KNOWN.contains(k)) {
             return Err(format!("frame: unknown setting '{}' ({})", k, KNOWN.join(", ")));
         }
@@ -1054,7 +1054,8 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             Some("in-out") => Some(Ease::InOut),
             Some("hold") => Some(Ease::Hold),
             Some("spline") => Some(Ease::Spline),
-            Some(e) => return Err(format!("ease is linear, in, out, in-out, hold or spline, got '{}'", e)),
+            Some("back") => Some(Ease::Back),
+            Some(e) => return Err(format!("ease is linear, in, out, in-out, hold, spline or back, got '{}'", e)),
         };
         let tension = match kv.get("tension") {
             None => 0.0,
@@ -1066,6 +1067,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             }
         };
         let hitstop = kv.get("hitstop").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: hitstop is a time in ms"))?;
+        let settle = kv.get("settle").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: settle is a time in ms (both settling frames)"))?;
         let shake = kv.get("shake").map_or(Ok(0), |v| v.parse::<i32>().map_err(|_| "frame: shake is whole pixels"))?;
         if kv.contains_key("shake") && hitstop == 0.0 {
             return Err("frame: shake= goes with hitstop=".to_string());
@@ -1074,7 +1076,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
         if events.iter().any(|e| e.is_empty() || !e.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
             return Err("frame: event=NAME[,NAME]: letters, digits, - and _".to_string());
         }
-        let mut f = ClipFrame { ms, tween, ease, tension, kind, hitstop, shake, events, ..ClipFrame::default() };
+        let mut f = ClipFrame { ms, tween, ease, tension, kind, hitstop, settle, shake, events, ..ClipFrame::default() };
         match kv.get("from").copied() {
             None => {}
             Some("previous") => {

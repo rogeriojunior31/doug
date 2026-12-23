@@ -8,9 +8,9 @@
         room: space round rows for a part that moves out of the drawing
         overlap: a model's joints move one after another down each chain, N% of a move apart
         (hips, then chest, arm, hand, blade); keys stay exact. 15 to 25 for weight
-    frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [event=NAME,...] [from=previous]
+    frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [settle=MS] [event=NAME,...] [from=previous]
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
-        MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold, spline (flows through the keys around it: a long rise or recovery bends into an arc)
+        MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold, spline (flows through the keys around it: a long rise or recovery bends into an arc), back (past the pose and onto it). settle=MS: after the key (and its hit-stop), a frame past it and the key again
     frame anticipation|contact|squash|stretch|recovery|hold     named times, in place of MS
 
 For a model, a frame's pose is `stance NAME [yaw=DEG] [trail=JOINT,...]`; the yaw carries on from
@@ -21,7 +21,8 @@ again.
   equal, are one hold).
 - Strike: wind-up held 90 to 160 ms, 1 or 2 fast frames of 35 ms with `trail`, contact with
   `hitstop=50` to `110`, a follow-through held 80 ms, a recovery with `tween=4` or more.
-  `overlap=20` on the clip line makes the blade drag behind the body instead of moving with it.
+  `overlap=20` on the clip line makes the blade drag behind the body instead of moving with it;
+  `settle=60` to `90` on the contact and `ease=back` on the recovery give the weight back.
 - Every side: `dirs=4`. `make` writes `NAME-ways.png`, all its frames from each way. For a game seen
   from above, `model pitch=30` to `40` and a higher `foot=`.
 

@@ -97,6 +97,9 @@ pub enum Ease {
     InOut,
     /// Stays on the previous pose and jumps on the last frame.
     Hold,
+    /// Fast, past the pose by about a tenth of the move, and back onto it on the last frame (a
+    /// blade that overshoots and settles).
+    Back,
     /// A cardinal spline through the keys before and after (the frame's `tension`: 0 a
     /// Catmull-Rom curve, 1 straight lines), so motion flows through a key instead of stopping.
     Spline,
@@ -197,6 +200,11 @@ impl Ease {
                 }
             }
             Ease::Spline => t,
+            Ease::Back if t <= 0.0 => 0.0,
+            Ease::Back => {
+                let (c1, u) = (1.70158, t - 1.0);
+                1.0 + (c1 + 1.0) * u * u * u + c1 * u * u
+            }
         }
     }
 }
@@ -256,6 +264,9 @@ pub struct ClipFrame {
     pub ease: Option<Ease>,
     /// The spline's tension (`ease=spline tension=T`), 0 to 1.
     pub tension: f64,
+    /// Settle (`settle=MS`): after the key, a frame past it (a tenth more of the move that reached
+    /// it) and the key again, MS between them.
+    pub settle: f64,
     /// A key pose's kind (`frame contact`), for its default time and spacing.
     pub kind: Option<Kind>,
     /// Hit-stop: the frame is held this many ms more, everything frozen (followers too).
@@ -907,7 +918,7 @@ fn smear_cells(g: &mut Grid, cells: &[rotate::Cell], (px, py): (f64, f64), from:
 }
 
 fn lerp(a: f64, b: f64, e: f64) -> f64 {
-    if e >= 1.0 {
+    if e == 1.0 {
         b
     } else if e <= 0.0 {
         a
@@ -1019,7 +1030,7 @@ pub struct Around<'a> {
 pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Option<&Around>) -> ClipFrame {
     let mut f = b.clone();
     f.tween = 1;
-    if e >= 1.0 {
+    if e == 1.0 {
         return f;
     }
     if let (Some(p), Some(q)) = (&a.stance, &b.stance) {
@@ -1125,6 +1136,9 @@ pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Opti
     f
 }
 
+/// How far `settle=` goes past a key: this much more of the move that reached it.
+const OVERSHOOT: f64 = 0.1;
+
 /// Settles a clip as read: tweens become frames, smears learn where their part turned from,
 /// followers get their moves and hit-stops their frozen frames. `rig` is the sprite's bones.
 /// Sheet entries are settled after the sheets are built (`snap`).
@@ -1153,6 +1167,25 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
                 tween(prev, k, ease.at(t), rig)
             };
             clip.frames.push(f);
+        }
+        if k.settle > 0.0 {
+            // Past the key and back: the frames move, nothing else happens on them.
+            let quiet = |mut f: ClipFrame| {
+                f.ms = k.settle / 2.0;
+                (f.hitstop, f.shake, f.afterimage, f.settle) = (0.0, 0, None, 0.0);
+                f.events.clear();
+                if let Some(s) = f.stance.as_mut() {
+                    s.trail.clear();
+                }
+                for op in f.ops.iter_mut() {
+                    if let Op::Turn { smear, .. } | Op::Pose { smear, .. } | Op::Reach { smear, .. } = op {
+                        *smear = None;
+                    }
+                }
+                f
+            };
+            clip.frames.push(quiet(tween(prev, k, 1.0 + OVERSHOOT, rig)));
+            clip.frames.push(quiet(tween(prev, k, 1.0, rig)));
         }
     }
     // Smears turn from the same turn's angle in the frame before (the last one's in a loop), or
@@ -1990,6 +2023,24 @@ mod tests {
         assert_eq!(got, ["", "hit+step", "hit+step", "hit", "hit", ""]);
         let bad = crate::sprite::format::parse("sprite b 1x1\nregion a #ff0000\nrows\na\nend\nclip c\nframe 10 event=hit,\nend\n", &|_| Err("none".into()));
         assert!(bad.err().unwrap().contains("event=NAME"));
+    }
+
+    #[test]
+    fn back_goes_past_and_settle_overshoots_after_the_freeze() {
+        // ease=back: past the pose before the end, on it at the end.
+        assert!(Ease::Back.at(0.7) > 1.05 && Ease::Back.at(1.0) == 1.0 && Ease::Back.at(0.0) == 0.0);
+        let a = ClipFrame { ms: 50.0, ops: vec![turn(0.0)], ..ClipFrame::default() };
+        let b = ClipFrame { ms: 50.0, ops: vec![turn(90.0)], hitstop: 80.0, settle: 60.0, events: vec!["hit".into()], shift: (10, 0), ..ClipFrame::default() };
+        let mut clip = Clip { frames: vec![a, b], ..Clip::default() };
+        finish(&mut clip, &[]);
+        // The start, the hit, its freeze, past it, back on it.
+        let ms: Vec<f64> = clip.frames.iter().map(|f| f.ms).collect();
+        assert_eq!(ms, vec![50.0, 50.0, 80.0, 30.0, 30.0]);
+        let angle = |f: &ClipFrame| amount(&f.ops[0]).unwrap()[0];
+        assert!((angle(&clip.frames[3]) - 99.0).abs() < 1e-9, "{}", angle(&clip.frames[3]));
+        assert_eq!(clip.frames[3].shift, (11, 0));
+        assert_eq!(angle(&clip.frames[4]), 90.0);
+        assert!(clip.frames[3..].iter().all(|f| f.events.is_empty() && f.hitstop == 0.0 && !f.held));
     }
 
     #[test]
