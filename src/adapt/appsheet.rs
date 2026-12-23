@@ -154,6 +154,30 @@ impl Rendered {
         Rendered { name: self.name.clone(), looped: self.looped, origin: self.origin, frames, events: self.events.clone(), hitstop: self.hitstop.clone(), points: self.points.clone(), areas: self.areas.clone(), deep: Vec::new() }
     }
 
+    /// Every frame's time put on whole ticks of a game running at `hz` a second: the clip's
+    /// running time rounded to the nearest tick at each frame's end, a frame at least one tick, so
+    /// a frame of 22 ms at 60 a second is not shown one tick and then two; a hit-stop the same.
+    /// A loop has no hit to keep in place: each frame is rounded on its own, so a walk of 34 ms
+    /// frames goes 2, 2, 2 ticks and not once 3 (its length a little off), unless that moves the
+    /// loop's length by more than a tenth. A tick's time is written a hair short (16.666 for
+    /// 16.667), so a game adding up the ticks turns the drawing on the tick it ends, not one later.
+    pub fn on_ticks(&mut self, hz: f64) {
+        let tick = 1000.0 / hz;
+        let total: f64 = self.frames.iter().map(|f| f.0).sum();
+        let each: Vec<i64> = self.frames.iter().map(|f| ((f.0 / tick).round() as i64).max(1)).collect();
+        let even = self.looped && (each.iter().sum::<i64>() as f64 * tick - total).abs() <= total * 0.1;
+        let (mut real, mut at) = (0.0, 0i64);
+        for (i, (ms, _)) in self.frames.iter_mut().enumerate() {
+            real += *ms;
+            let k = if even { each[i] } else { ((real / tick).round() as i64 - at).max(1) };
+            at += k;
+            *ms = ticks(k, tick);
+        }
+        for h in self.hitstop.iter_mut().filter(|h| **h > 0.0) {
+            *h = ticks(((*h / tick).round() as i64).max(1), tick);
+        }
+    }
+
     /// Hit-stop as data: each hold (`held`, one a frame) leaves the clip, and its time goes to the
     /// frame before it, the one that hits.
     pub fn holds_as_data(&mut self, held: &[bool]) {
@@ -537,9 +561,31 @@ pub fn compare(a: &AppSheet, b: &AppSheet, only: Option<&[String]>) -> Result<Co
     Ok(cmp)
 }
 
+
+/// `k` ticks of `tick` ms, a thousandth short and cut to thousandths.
+fn ticks(k: i64, tick: f64) -> f64 {
+    ((k as f64 * tick * 1000.0).floor() - 1.0) / 1000.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn times_on_ticks_keep_the_clip_and_show_each_frame_for_whole_ticks() {
+        let f = Frame { w: 1, h: 1, px: vec![None] };
+        let mut r = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: [22.0, 22.0, 22.0, 34.0, 8.0, 60.0].iter().map(|ms| (*ms, f.clone())).collect(), events: Vec::new(), hitstop: vec![0.0, 0.0, 0.0, 70.0, 0.0, 0.0], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        r.on_ticks(60.0);
+        let ticks: Vec<f64> = r.frames.iter().map(|(ms, _)| *ms * 60.0 / 1000.0).collect();
+        assert!(ticks.iter().all(|t| (t - t.round()).abs() < 0.001 && *t < t.round() && t.round() >= 1.0), "{:?}", ticks);
+        assert_eq!(ticks.iter().map(|t| t.round() as i64).collect::<Vec<_>>(), [1, 2, 1, 2, 1, 3], "168 ms: 10 ticks; the 8 ms frame gets one, the next gives it back");
+        assert_eq!((r.hitstop[3] * 60.0 / 1000.0).round(), 4.0);
+        assert_eq!(r.hitstop[0], 0.0);
+        // A loop of 34 ms frames: 2 ticks each, the loop 667 ms and not 683.
+        let mut walk = Rendered { looped: true, frames: vec![(34.0, f.clone()); 20], hitstop: Vec::new(), ..r.clone() };
+        walk.on_ticks(60.0);
+        assert!(walk.frames.iter().all(|(ms, _)| (ms * 60.0 / 1000.0).round() == 2.0));
+    }
 
     const SHEET: &str = r##"{"id":"dot","name":"Dot","size":[3,2],"perch":2,"palette":{"0":"#000000","B":"#ff0000","#":"#00ff00"},"parts":{"f0":[".B","0#"],"f1":["B"]},"clips":{"idle":{"loop":true,"frames":[{"ms":100,"dx":0,"dy":0,"layers":[["f0",0,0]]},{"ms":50.5,"dx":0,"dy":0,"layers":[["f1",-1,-2]]}]}},"extra":{"pad":4}}"##;
 

@@ -1072,6 +1072,14 @@ one convex polygon of at most 8 corners, `"hulls": {"hand.R": [[x, y], ...]}`, f
 polygon shape: it holds every capsule whole (corners are only moved outward, so a blade keeps its
 reach).
 
+`--ticks HZ` puts every frame's time on whole ticks of a game running at HZ a second (60): the
+clip's running time is rounded to the nearest tick at each frame's end, each frame at least one
+tick, and a hit-stop as data the same. A drawing of 22 ms at 60 a second is otherwise shown for
+one tick, then two; with durations written in whole milliseconds (17, 16, 17) one can start and
+end between two ticks and never be seen. A tick's time is written a thousandth short (`16.666`),
+so an engine that adds up its ticks (Godot's `AnimatedSprite2D` does) turns each drawing on the
+tick it ends. Frame data (`--godot`) and the clip's hits stay where they were.
+
 `--mask hand.R,hand.L` (a model's joints) also writes `OUT_mask.png`, laid out as the sheet: white
 where each frame shows what those joints and the joints under them carry (a weapon and the hand
 on it), as seen: what the body hides is left out, so a shader that lights the weapon for a

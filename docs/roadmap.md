@@ -409,6 +409,12 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   active and recovery at 60 a second. Done: the light fighter's 10 blows match, frame for frame,
   what the game's `migrate_moves.gd` `_timing` works out (6/6/9 for its light, 21/7/23 its heavy).
   Left for the game: its `pace` (a move played faster than drawn) and `throw`/`take` windows.
+- [x] Even cadence: `export --ticks 60` puts every frame on whole ticks. Done: the fighting game's
+  top-down light fighter, played as Godot plays it, has every drawing for the ticks written
+  (without, 8 of its heavy's 33 were a tick long or short), its walk 2 ticks a drawing, its frame
+  data unchanged. Found: a loop whose frames rounded one by one would change its length by more
+  than a tenth (a dash of 29 ms frames) keeps the uneven ticks; and a clip the game plays at
+  another `speed_scale` (a walk at the stick's speed) is off the ticks again.
 - [ ] Weight presets, next: `style=brute|nimble` on a model, spring stiffness from the weight.
 - [x] Stepping feet: `clip ... steps` lifts a planted foot that two stances put 1 to 24 units
   apart, in an arc, instead of letting it drag (measured with `--points`: the heavy's recovery

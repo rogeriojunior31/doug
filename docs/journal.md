@@ -244,3 +244,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   the sides, which a side view hardly shows, then, carried by a chest leaning back, put the sword
   behind the head: the hands now go up from their rest and `aim` the weapons up. The big guard's
   run popped (stride .42h, one drawing a step): .36h and a drawing between each two keys.
+- Even cadence for the game. Looked at how the fighting game plays its sheets: Godot's
+  AnimatedSprite2D with times in ms, at 60 ticks a second. 74 to 95% of the frames in its sheets
+  are off the tick (22, 34, 21 ms), so a drawing is shown one tick, then two; and with whole ms
+  (17, 16, 17) a frame can start and end between two ticks. `--ticks 60` rounds the running time
+  at each frame's end to a tick (a loop each frame alone, so a walk stays 2, 2, 2) and writes a
+  tick a thousandth short. Simulated playback of the top-down light fighter: every drawing for
+  its ticks, against 8 of 33 off in the heavy before; frame data the same.

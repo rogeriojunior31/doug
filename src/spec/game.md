@@ -19,6 +19,9 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
                            clip, loops, ms; events, hitstop, frame_data (Vector3i startup,
                            active, recovery), points, areas, hulls as metadata
     --hitstop data         hit-stops as data on the frame, not as repeated frames
+    --ticks 60             every frame's time on whole ticks of a game at 60 a second, the clip's
+                           time and its hits where they were: a 22 ms frame is not shown one
+                           tick and then two, and none falls between two ticks unseen
     --points NAME,...      each frame's place of a model `point` (a blade's tip)
     --areas JOINT,...      hit areas as capsules round those joints' solids; --hull N: polygons
     --normals              OUT_n.png from the solids, for 2D lights

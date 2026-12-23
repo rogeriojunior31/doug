@@ -55,7 +55,9 @@ AnimatedSprite2D: an animation a clip, its loop and frame times set; `get_meta("
 sheet plays (with `--hitstop data`, the freeze left out). `--hitstop data`
 leaves the freeze to the game, so a miss plays in its own time.
 
-Add what the game reads: `--points tip` for a blade's tip, `--areas hand.R --hull 8` for hit
+Add `--ticks 60` (the game's ticks a second) so each drawing lasts whole ticks: frames of 22
+or 34 ms are shown unevenly at 60 a second, and one that starts and ends between two ticks is
+never seen. Add what the game reads: `--points tip` for a blade's tip, `--areas hand.R --hull 8` for hit
 shapes, `--normals` for 2D lights, `--mask hand.R --weapon` for a weapon drawn apart from the body.
 
 **Done when** the files are there and you have opened the PNG.

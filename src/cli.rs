@@ -1440,6 +1440,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut skins: Vec<String> = Vec::new();
     let mut mask: Vec<String> = Vec::new();
     let mut hull = 0;
+    let mut ticks = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1448,6 +1449,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--split-fx" => split = true,
             "--packed" => packed = true,
+            "--ticks" => { ticks = Some(val(i)?.parse().ok().filter(|n: &f64| (10.0..=500.0).contains(n)).ok_or("--ticks is the game's ticks a second, 10 to 500 (60)")?); i += 1; }
             "--hull" => { hull = val(i)?.parse().ok().filter(|n: &usize| (3..=32).contains(n)).ok_or("--hull is the most corners of a hit area's polygon, 3 to 32")?; i += 1; }
             "--mask" => { mask = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
@@ -1483,7 +1485,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--godot]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--ticks 60] [--godot]".to_string());
     }
     if weapon && mask.is_empty() {
         return Err("--weapon cuts what the --mask joints carry out as a sheet of its own: it goes with --mask".to_string());
@@ -1517,7 +1519,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon, ticks };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1551,6 +1553,8 @@ struct Export {
     mask: Vec<String>,
     /// `--hull N`: each hit area also as one convex polygon of at most N corners.
     hull: usize,
+    /// `--ticks HZ`: every frame's time on whole ticks of a game running at HZ a second.
+    ticks: Option<f64>,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1600,7 +1604,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
             if o.godot {
                 // The JSON is BASE.json whether or not `-o` named it so.
                 let base = to.strip_suffix(".json").unwrap_or(&to);
@@ -1637,7 +1641,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool, ticks: Option<f64>) -> Result<(), String> {
     if !mask.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --mask names a model's joints: this file has no model", file)) };
         if let Some(a) = mask.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1833,6 +1837,11 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 e.hitstop.clear();
             }
         }
+        if let Some(hz) = ticks {
+            for r in std::iter::once(&mut clip).chain(effects.iter_mut()).chain(masked.iter_mut()) {
+                r.on_ticks(hz);
+            }
+        }
         Ok((clip, effects, pairs, masked))
     };
     let t = std::time::Instant::now();
@@ -1957,7 +1966,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         all
     });
     // One packing for the sheet and every sheet laid out as it (effects, mask, normals, packed).
-    let plan = crate::adapt::aseprite::plan(sw, sh, &clips, like.as_deref().unwrap_or(&clips), trim);
+    let mut plan = crate::adapt::aseprite::plan(sw, sh, &clips, like.as_deref().unwrap_or(&clips), trim);
+    plan.exact = ticks.is_some();
     let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(&plan, what);
     let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, &plan, &clips, &image, VERSION, hull);
     crate::par::lap("sheet laid out", t);
@@ -1991,7 +2001,11 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let weapons = weapon.then(|| under(&clips));
     let wbase = format!("{}_weapon", base);
     let wimage = format!("{}.png", wbase).rsplit(['/', '\\']).next().unwrap_or("").to_string();
-    let wplan = weapons.as_ref().map(|ws| crate::adapt::aseprite::plan(sw, sh, ws, ws, true));
+    let wplan = weapons.as_ref().map(|ws| {
+        let mut p = crate::adapt::aseprite::plan(sw, sh, ws, ws, true);
+        p.exact = ticks.is_some();
+        p
+    });
     let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(wplan.as_ref().expect("a weapon sheet"), what);
     if let (Some(ws), Some(wp)) = (&weapons, &wplan) {
         let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, wp, ws, &wimage, VERSION, hull);

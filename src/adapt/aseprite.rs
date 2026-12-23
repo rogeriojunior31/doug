@@ -92,6 +92,8 @@ pub struct Plan {
     ch: usize,
     size: (usize, usize),
     packed: Option<(Vec<Piece>, Vec<Option<usize>>)>,
+    /// Times kept to the thousandth (`--ticks`), not rounded to whole milliseconds.
+    pub exact: bool,
 }
 
 /// The plan of a sheet of `clips`, packed by the pictures of `like` when trimmed.
@@ -114,7 +116,7 @@ pub fn plan(w: usize, h: usize, clips: &[Rendered], like: &[Rendered], trim: boo
         size = wh;
         (pieces, draws)
     });
-    Plan { x0, y0, cw, ch, size, packed }
+    Plan { x0, y0, cw, ch, size, packed, exact: false }
 }
 
 /// The sheet's RGBA pixels, `clips` drawn where `plan` puts each frame: its width, height and
@@ -189,7 +191,8 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
                 ("trimmed".into(), Json::Bool(trimmed)),
                 ("spriteSourceSize".into(), source),
                 ("sourceSize".into(), size(cw, ch)),
-                ("duration".into(), Json::Num(ms.round())),
+                // Whole milliseconds, unless a time was put on a tick (`--ticks`): kept to the thousandth.
+                ("duration".into(), Json::Num(if plan.exact { (ms * 1000.0).floor() / 1000.0 } else { ms.round() })),
             ];
             // Not Aseprite's: what happens in the game during this frame. Readers skip what they do not know.
             if let Some(e) = c.events.get(k).filter(|e| !e.is_empty()) {
