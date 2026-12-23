@@ -138,3 +138,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   first cut (drop the corner of least area) shortened a blade by 0.3 px at its tip, so corners
   are dropped by carrying the neighbouring sides out till they meet: the polygon only grows. The
   circles are sampled on their circumscribed 16-gon for the same reason.
+- Shine in grey steps (the game's 4.1 asks for a grey glow mask): a `glow` colour's shine is its
+  Oklab lightness against the file's lightest glow, 1 to 254. The game's torch (four glow
+  colours) comes out in four steps, its pale core at 254 and its dark rim at 152; looked at
+  beside the colour sheet, the core is white and the flame's edge grey. A file with one glow
+  colour packs as before.

@@ -302,8 +302,9 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   31, green and blue the normal x right and y down, alpha 255 less the shine) and its 32-wide
   palette, laid out as the colour sheet. Done: the fighter at `--colours 24 --trim`, 633719 drawn
   pixels, each one's palette colour and normal equal to the colour and normal sheets'; relit from
-  the left and the right it lights the side that faces the light. Not yet: shine in grey steps
-  (a `glow` colour is full, 254); the weapon in its own atlas. Skins: `--skins` adds a palette
+  the left and the right it lights the side that faces the light. Shine in grey steps: done, a
+  `glow` colour shines by its lightness against the lightest (the game's torch: four steps, its
+  pale core full, its dark rim at 152). Not yet: the weapon in its own atlas. Skins: `--skins` adds a palette
   row each (done: the fighter's `dusk`, with no cut each colour is one colour of the skin; cut to 24
   the plume shares the helm's white, and the export names that index). Found: weighing the skins
   in the colour cut (two colours as far as in their farthest skin) put the wrong hue on a third of

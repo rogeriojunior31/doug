@@ -1031,8 +1031,10 @@ laid out as `OUT.png` (the same JSON), and `OUT_palette.png`, its colours:
 - red: the colour's index in the palette, 1 to 31 (0 where nothing is drawn);
 - green and blue: the normal (as `--normals` makes it), x to the right and y down as the image
   runs, -1 to 1 as 0 to 255; the shader makes z;
-- alpha: 255 less the shine: 255, or 1 on a `glow` colour; never 0 on a drawn pixel, so an
-  importer that clears colour under alpha 0 keeps the index and the normal.
+- alpha: 255 less the shine: 255 where nothing shines; on a `glow` colour, a grey step by its
+  lightness against the file's lightest glow (1 there, higher on a darker one: an ember's rim
+  shines less than its core); never 0 on a drawn pixel, so an importer that clears colour under
+  alpha 0 keeps the index and the normal.
 
 The palette is 32 pixels wide, index 0 empty, the colours darkest first. A sheet of more than 31
 colours is refused, so `--packed` goes with `--colours 31` or fewer. A model's normals are its

@@ -3,8 +3,9 @@
 // - R: the colour's index in the palette, 1 to 31 (0: nothing drawn);
 // - G and B: the surface's normal, x right and y down as the image runs, -1 to 1 as 0 to 255 (z
 //   is what makes it whole);
-// - A: 255 less the shine (255 for no shine, 1 for a `glow` colour): never 0 on a drawn pixel, so
-//   an importer that clears the colour under alpha 0 keeps the index and the normal.
+// - A: 255 less the shine (255 for no shine; on a `glow` colour, 1 for the lightest and higher as
+//   the colour is darker): never 0 on a drawn pixel, so an importer that clears the colour under
+//   alpha 0 keeps the index and the normal.
 //
 // The palette is a row of 32 colours, index 0 empty, the rest darkest first; a recolour (another
 // palette of the file) is one more row, the same index for the same place.
@@ -47,17 +48,28 @@ pub fn pack(colour: &Frame, normal: &Frame, pal: &[Rgb]) -> Frame {
     Frame { w: colour.w, h: colour.h, px }
 }
 
-/// Where a frame shines: its pixels of a `glow` colour.
-pub fn shine(colour: &Frame, glow: &[Rgb]) -> Frame {
-    Frame { w: colour.w, h: colour.h, px: colour.px.iter().map(|c| c.filter(|c| glow.contains(c)).map(|_| [255; 3])).collect() }
+/// How much a `glow` colour shines, 1 to 254: its Oklab lightness against the lightest of `glow`,
+/// so an ember's dark rim shines less than its core and a file's lightest glow shines full.
+pub fn glow_level(c: Rgb, glow: &[Rgb]) -> u8 {
+    let top = glow.iter().map(|g| lint::oklab(*g).0).fold(0.0, f64::max);
+    if top <= 0.0 {
+        return 254;
+    }
+    (254.0 * lint::oklab(c).0 / top).round().clamp(1.0, 254.0) as u8
 }
 
-/// The sheet's RGBA bytes with the shine in alpha: 255 where `mask` (laid out the same) is empty, 1
-/// where it shines.
+/// Where a frame shines and how much: a grey of `glow_level` on its pixels of a `glow` colour.
+pub fn shine(colour: &Frame, glow: &[Rgb]) -> Frame {
+    let px = colour.px.iter().map(|c| c.filter(|c| glow.contains(c)).map(|c| [glow_level(c, glow); 3])).collect();
+    Frame { w: colour.w, h: colour.h, px }
+}
+
+/// The sheet's RGBA bytes with the shine in alpha: 255 where `mask` (laid out the same) is empty,
+/// 255 less its grey where it shines.
 pub fn with_shine(mut sheet: Vec<u8>, mask: &[u8]) -> Vec<u8> {
     for (p, m) in sheet.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
         if p[3] > 0 && m[3] > 0 {
-            p[3] = 1;
+            p[3] = 255 - m[0].clamp(1, 254);
         }
     }
     sheet
@@ -128,6 +140,20 @@ mod tests {
         let rgba = |f: &Frame| f.px.iter().flat_map(|p| p.map_or([0; 4], |c| [c[0], c[1], c[2], 255])).collect::<Vec<u8>>();
         let a: Vec<u8> = with_shine(rgba(&p), &rgba(&mask)).chunks(4).map(|p| p[3]).collect();
         assert_eq!(a, vec![0, 1, 255]);
+    }
+
+    #[test]
+    fn a_darker_glow_colour_shines_less_and_the_lightest_full() {
+        let (core, rim, steel) = ([255, 240, 190], [200, 90, 30], [120, 120, 130]);
+        let glow = [core, rim];
+        let f = frame(vec![Some(core), Some(rim), Some(steel), None]);
+        let g = shine(&f, &glow);
+        assert_eq!(g.px[0], Some([254; 3]), "the lightest glow shines full");
+        let r = g.px[1].unwrap()[0];
+        assert!(r > 100 && r < 220, "the rim shines, less: {}", r);
+        assert_eq!((g.px[2], g.px[3]), (None, None), "steel and nothing do not");
+        let sheet = with_shine(vec![9, 0, 0, 255, 9, 0, 0, 255, 9, 0, 0, 255, 0, 0, 0, 0], &crate::io::rgba(&g, 1).2);
+        assert_eq!(sheet.iter().skip(3).step_by(4).copied().collect::<Vec<_>>(), vec![1, 255 - r, 255, 0]);
     }
 
     #[test]

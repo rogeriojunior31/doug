@@ -52,6 +52,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   `--skins NAME,...` (MCP `skins`) adds a palette row per palette of the file, the same indexes
   recoloured, and notes an index the colour cut made one where a skin keeps two colours apart.
   Fixed on the way: `--packed` without `--normals` took a model's normals from the picture.
+  The shine comes in grey steps: a `glow` colour shines by its lightness against the file's
+  lightest glow, so an ember's dark rim shines less than its core.
 - Frames that come to the very same pose (holds, loose joints at rest) are drawn once and copied:
   5 to 11% of a fighter's drawings, 4 to 10% off its model drawing, the same pictures.
 - A model frame with a trail is traced once for both its drawings (with the smear, and the bare

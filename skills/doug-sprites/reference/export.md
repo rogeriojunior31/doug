@@ -51,7 +51,7 @@ an export ships a sheet without them.
 
 For a game that lights and recolours in a shader, `--packed` adds `OUT_p.png` (red the palette
 index 1 to 31, green and blue the normal x right and y down, alpha 255 less the shine of `glow`
-colours) and `OUT_palette.png` (32 colours a row), laid out as `OUT.png`; it needs 31 colours or
+colours, a darker glow colour shining less) and `OUT_palette.png` (32 colours a row), laid out as `OUT.png`; it needs 31 colours or
 fewer. `--skins NAME,...` (the file's palettes) adds a palette row each, the same indexes
 recoloured; a note names an index the colour cut made one where a skin keeps two colours apart:
 
