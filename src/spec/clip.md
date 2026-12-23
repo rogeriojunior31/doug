@@ -1,6 +1,6 @@
 # clip: animations
 
-    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [overlap=N] [weight=light|medium|heavy] [floor] [steps] ... end
+    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [overlap=N] [weight=light|medium|heavy] [from=STANCE] [floor] [steps] ... end
         dirs: a model's clip from every side, a clip a way: NAME-down (facing the viewer),
         NAME-right, NAME-up, NAME-left, and with 8 NAME-down-right and so on. Write it once;
         its first yaw is the way itself. Place its items with `on=JOINT` or `on=ground`
@@ -8,6 +8,7 @@
         room: space round rows for a part that moves out of the drawing
         overlap: a model's joints move one after another down each chain, N% of a move apart
         (hips, then chest, arm, hand, blade); keys stay exact. 15 to 25 for weight
+        from=STANCE: a first key with tween=N comes out of this model stance (not a loop)
         steps: a planted foot that two stances put apart steps there, lifted, instead of sliding
         weight: overlap 10/18/25, settle 40/60/90 ms after each hit-stop, and ease=back on a
         last recovery key of tween=3 or more, where the clip does not say them itself

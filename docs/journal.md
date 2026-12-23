@@ -59,3 +59,5 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - Tried a note for a first key with `tween=N` (it repeats one picture N times). The game's
   fighter does it in 10 clips and counts those frames for hitboxes, so the note was dropped; the
   roadmap now asks for a `from=STANCE` on the clip line instead.
+- `clip ... from=STANCE`: the fighter's light with `from=guard` opens on an in-between out of the
+  guard instead of two equal pictures; same frame count, pops unchanged (1).

@@ -342,9 +342,9 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   support foot. The "slide" metric is measured (`check --motion`); a fault once tuned on clips.
 - [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one
   generated in-between when the trunk jumps more than 12 px.
-- [ ] A first key's `tween` starts from rest or the guard, not from itself. Not a warning: the
-  game's fighter writes `frame 35 tween=2` first in 10 clips, and its hitboxes count those frames,
-  so a note on every check would be noise. Wants a `from=STANCE` on the clip line instead.
+- [x] A first key's `tween` starts from rest or the guard: `clip ... from=STANCE` (same frame
+  count, so a game's frame indexes hold). Not a warning: the game's fighter writes
+  `frame 35 tween=2` first in 10 clips, and a note on every check would be noise.
 - [ ] `check --motion` gains lockstep, stops, dead hold, slide and hand-path straightness, made
   gates once tuned.
 

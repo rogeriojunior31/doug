@@ -69,7 +69,8 @@ contact frame adds a frame past the pose after the hit-stop and the pose again; 
 recovery lands in the guard past it and back. A hand with `loose=.4 spring=3,.4` (each hand its
 own numbers, no `mirror`) makes its blade lag and overshoot, so two blades part. `steps` on the
 `clip` line lifts a planted foot that moves between stances (a lunge's recovery) instead of
-sliding it.
+sliding it. `from=guard` on it makes a first `frame ... tween=N` move out of the guard instead of
+holding its own pose N frames.
 
 `dirs=4` or `8` on the `clip` line draws it from every side. Get the side view right first, then look
 at `CLIP-ways.png`: a fault from one way alone is usually a solid to nudge, not a stance to change.

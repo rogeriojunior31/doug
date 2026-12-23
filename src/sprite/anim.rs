@@ -322,6 +322,9 @@ pub struct Clip {
     pub weight: Option<Weight>,
     /// `steps`: a planted foot that two poses put apart steps there, lifted, instead of sliding.
     pub steps: bool,
+    /// `from=STANCE`: the model's stance a first key with `tween=N` comes from (outside a loop);
+    /// without it such a key is its own picture N times.
+    pub from: Option<usize>,
     pub looped: bool,
     /// Empty cells added round the drawing (left, top, right, bottom) so a part can move or turn
     /// out past it (a sword swung out in front). Coordinates stay the drawing's.
@@ -1209,9 +1212,18 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             &keys[i.clamp(0, n as isize - 1) as usize]
         }
     };
+    // A first key outside a loop comes from the clip's `from=` stance when it has one.
+    let start = match (clip.from, keys.first().and_then(|k| k.stance.as_ref().map(|s| (k, s)))) {
+        (Some(st), Some((k, s))) if !clip.looped => {
+            let mut f = k.clone();
+            f.stance = Some(crate::model::Posed { from: st, to: st, e: 1.0, yaw: s.yaw, trail: Vec::new(), around: None });
+            Some(f)
+        }
+        _ => None,
+    };
     for (i, k) in keys.iter().enumerate() {
         let steps = k.tween.max(1);
-        let prev = if i > 0 { &keys[i - 1] } else if clip.looped { &keys[n - 1] } else { k };
+        let prev = if i > 0 { &keys[i - 1] } else if clip.looped { &keys[n - 1] } else { start.as_ref().unwrap_or(k) };
         let ease = k.spacing();
         for j in 1..=steps {
             let t = j as f64 / steps as f64;

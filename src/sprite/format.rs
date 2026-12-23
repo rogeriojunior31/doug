@@ -745,9 +745,13 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
                 for k in kv.keys() {
-                    if !["canvas", "at", "room", "dirs", "overlap", "weight"].contains(k) {
-                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap, weight)", k)));
+                    if !["canvas", "at", "room", "dirs", "overlap", "weight", "from"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap, weight, from)", k)));
                     }
+                }
+                if let Some(v) = kv.get("from") {
+                    let m = s.model.as_ref().ok_or_else(|| err("from= names a model's stance: this file has none above the clip".to_string()))?;
+                    c.from = Some(m.stance(v).map_err(err)?);
                 }
                 if let Some(v) = kv.get("weight") {
                     let w = anim::Weight::named(v).ok_or_else(|| err("weight is light, medium or heavy".to_string()))?;

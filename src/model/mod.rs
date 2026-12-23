@@ -529,6 +529,23 @@ mod tests {
     }
 
     #[test]
+    fn a_first_key_tweens_from_the_clips_from_stance() {
+        let leg = "joint thigh hips 2,8,0\njoint shin thigh 2,4,1\njoint foot shin 2,1,0 steady\nsolid thigh a limb 2,8,0 2,4,1 r=1\nsolid shin a limb 2,4,1 2,1,0 r=1\n";
+        let head = HEAD.replace("stance rest", &format!("{}stance rest\nreach foot 2,1,0", leg));
+        let clip = |from: &str| format!("{}stance out from=rest\nreach foot 8,1,0\nend\nclip c{}\nframe 40 tween=4\nstance out\nend\n", head, from);
+        let foot = |s: &crate::sprite::Sprite| -> Vec<f64> {
+            let m = s.model.as_ref().unwrap();
+            s.clips[0].frames.iter().map(|f| f.posed.as_ref().and_then(|(p, y)| m.point("foot", p, *y)).unwrap().0).collect()
+        };
+        let (held, moved) = (foot(&read(&clip("")).expect("parses")), foot(&read(&clip(" from=rest")).expect("parses")));
+        assert_eq!(held.len(), 4);
+        assert!(held.windows(2).all(|w| (w[0] - w[1]).abs() < 1e-6), "{:?}", held);
+        // From rest the foot travels out, landing where the key puts it.
+        assert!(moved[0] < moved[3] - 1.0 && (moved[3] - held[3]).abs() < 1e-6, "{:?} {:?}", moved, held);
+        assert!(read(&clip(" from=nowhere")).is_err());
+    }
+
+    #[test]
     fn a_hidden_blade_leaves_no_smear() {
         let head = HEAD.replace("stance rest", "joint arm hips 0,8,0 axis=0,1,0\nsolid arm a blade 0,8,0 0,18,0 width=2\nstance rest\nsize arm SIZE");
         let differs = |size: &str| {
