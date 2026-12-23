@@ -40,6 +40,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- A `point` on a blade is where the blade is drawn: a straight blade's small turn to even its
+  steps is followed, so `--points` gives the drawn tip (it was up to 0.7 px off).
 - Faster PNG writing: past 1 MiB of pixels the picture is deflated in pieces on every core, each
   still matching back into the one before (the fighter's sheet: 235 to 46 ms, 0.06% bigger, the
   same pixels; a smaller picture is written byte for byte as before).

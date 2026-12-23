@@ -101,3 +101,5 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   Summed over the jobs: model drawn 28 s, clips 6 s, PNG 4.5 s, layout 1 s. In one draw the ray
   loop is 72% (1.01 of 1.41 s on one core), the passes after it 0.18 s, the shading 0.06 s. What
   is left there changes where rays stop, so bytes; not done blind.
+- Fixed: a `point` on a blade now follows `even` (the blade's turn for even steps); the light's
+  tips marked on three frames land on the drawn tips, and a tip point equals its area's end.

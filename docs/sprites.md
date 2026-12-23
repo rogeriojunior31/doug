@@ -993,7 +993,8 @@ times faster to write and less than half the bytes), each frame the same pixels.
 out in the same layout; `--split-fx` does not go with it yet.
 
 `--points NAME,...` (a model's file) gives each frame the places of the model's named points
-(`point` lines) or joints: `"points": {"edge.L": [158, 96.7], "foot.L": [115.4, 125.4]}`, in the
+(`point` lines) or joints: `"points": {"edge.L": [158, 96.7], "foot.L": [115.4, 125.4]}` (a point
+on a blade goes where the blade is drawn, the tip on the tip's pixel), in the
 cell's pixels from its top-left (the space of `spriteSourceSize`, so a trimmed frame needs no other
 offset), to a tenth of a pixel. They follow the frame's final pose (loose joints swung, overlap,
 splines), its shift and the clip's corner; `--upscale 2` doubles them, `--hitstop data` drops them

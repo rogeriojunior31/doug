@@ -41,7 +41,19 @@ impl Camera {
 /// Where a point carried by `joint` (given as at rest) is seen on the drawing, unrounded.
 pub fn seen(m: &Model, pose: &Pose, yaw: f64, joint: usize, at: V3) -> (f64, f64) {
     let pl = pose.places(&m.joints);
-    let (x, y, _) = Camera::new(m, yaw).see(pl[joint].put(at));
+    let cam = Camera::new(m, yaw);
+    // A point on one of the joint's blades goes where that blade is drawn: a straight blade is
+    // turned a little about its grip so its line steps evenly (`even`).
+    let on_blade = m.solids.iter().filter(|s| s.joint == joint).find(|s| match &s.shape {
+        Shape::Blade { a, b, width, .. } => {
+            let (d, q) = (sub(*b, *a), sub(at, *a));
+            let t = (dot(q, d) / dot(d, d).max(1e-9)).clamp(0.0, 1.0);
+            len(sub(q, mul(d, t))) <= width + 1.0
+        }
+        _ => false,
+    });
+    let place = on_blade.map_or(pl[joint], |s| even(&pl[joint], s, &cam));
+    let (x, y, _) = cam.see(place.put(at));
     (x, y)
 }
 

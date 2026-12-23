@@ -552,11 +552,12 @@ mod tests {
         for f in &s.clips[0].frames {
             let (pose, yaw) = f.posed.as_ref().expect("posed");
             let caps = m.area("arm.L", pose, *yaw).expect("a joint");
-            // The fist's ball and the blade's two segments; the blade's last end is its tip (as
-            // drawn: a straight blade is turned a little so its line steps evenly).
+            // The fist's ball and the blade's two segments; the blade's last end is its tip, where
+            // the point on it is (both as drawn: a straight blade is turned a little so its line
+            // steps evenly).
             assert_eq!(caps.len(), 3, "{:?}", caps);
             let (x, y) = m.point("tip", pose, *yaw).unwrap();
-            assert!(caps.iter().any(|c| (c[2] - x).hypot(c[3] - y) < 1.0), "{:?} {} {}", caps, x, y);
+            assert!(caps.iter().any(|c| (c[2] - x).hypot(c[3] - y) < 1e-6), "{:?} {} {}", caps, x, y);
             assert!(caps.iter().all(|c| c[4] > 0.5 && c[4] < 2.0));
             // The hips carry the arms: their area holds both arms' too.
             assert_eq!(m.area("hips", pose, *yaw).unwrap().len(), 1 + 3 + 1);

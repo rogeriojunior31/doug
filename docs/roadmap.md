@@ -278,8 +278,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] Hit areas from the weapon's own shape, per frame: `export --areas hand.R` gives capsules
   of everything a joint carries (the game's roadmap 3.1 asks for "the hit area taken from the
   weapon's mesh, per frame"). Done: the fighter's swords and boots, checked drawn over the frames.
-  Not yet: a `point` on a straight blade does not follow the small turn that evens the blade's
-  steps (up to 0.7 px off the drawn tip); the areas do.
+  A `point` on a blade follows the small turn that evens a straight blade's steps, as the areas
+  do, so a tip point is the drawn tip (it was up to 0.7 px off).
 - [x] A silhouette view: `doug sprite --silhouette` fills the figure black (the game's phase 0
   silhouette test). Done: today's four fighters side by side read apart.
 - [x] A colour budget: `require colours N` fails `doug check` over N colours, naming the nearest
