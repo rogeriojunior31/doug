@@ -1011,6 +1011,11 @@ drum) the circle round it. They are the weapon's own shape as drawn in that fram
 the body hides it or not, never its smear; they follow the frame as points do. A game takes the
 capsules as they are (a capsule shape each) or a box round them.
 
+`--mask hand.R,hand.L` (a model's joints) also writes `OUT_mask.png`, laid out as the sheet: white
+where each frame shows what those joints and the joints under them carry (a weapon and the hand
+on it), as seen: what the body hides is left out, so a shader that lights the weapon for a
+telegraph never lights the body over it. Name the joint of the weapon alone when it has one.
+
 `--colours N` cuts the whole sheet (every clip, effects too) to N colours, an indexed palette:
 the nearest two colours are made one, again and again, the less used taking the more used one's
 colour. Nearness is Oklab with hue and chroma counted three times lightness, so a ramp gives up

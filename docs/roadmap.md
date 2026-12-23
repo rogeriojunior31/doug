@@ -291,6 +291,10 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   fighter's helm reads round and its limbs as cylinders. Not yet: `doug sprite --normals` (a still)
   and the effects keep the estimate. The game's "brilho" mask is glow (embers, candles, eyes), in
   the packed sheet below.
+- [x] A weapon mask: `export --mask hand.R,hand.L` writes `OUT_mask.png` in the sheet's layout,
+  white where the frame shows what the joints carry (the game's 2.1 telegraph). Done: the
+  fighter's light and heavy, trimmed with hit-stop as data, both blades and gloves marked, no
+  mask pixel off the drawing. Not yet: the mask in the packed sheet's alpha (3.1).
 - [x] The packed sheet: `export --packed` writes the game's F5 texture (red the palette index 1 to
   31, green and blue the normal x right and y down, alpha 255 less the shine) and its 32-wide
   palette, laid out as the colour sheet. Done: the fighter at `--colours 24 --trim`, 633719 drawn

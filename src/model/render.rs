@@ -80,6 +80,28 @@ pub fn normals(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64) -> Vec<Opti
     })
 }
 
+/// Where the drawing shows what `joints` (and the joints under them) carry: the pixels whose ray
+/// meets one of their solids first (a weapon as seen, the hand over it and the body before it left
+/// out).
+pub fn mask(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, joints: &[usize]) -> Vec<bool> {
+    let at = look(m, pose, yaw);
+    let carried: Vec<bool> = m
+        .solids
+        .iter()
+        .map(|s| {
+            let mut j = Some(s.joint);
+            while let Some(k) = j {
+                if joints.contains(&k) {
+                    return true;
+                }
+                j = m.joints[k].parent;
+            }
+            false
+        })
+        .collect();
+    trace(m, w, h, &at, |k, _, _| carried[k]).into_iter().map(|c| c == Some(true)).collect()
+}
+
 /// What a joint and the joints under it carry, seen on the drawing: per solid, a capsule
 /// `[x0, y0, x1, y1, r]` (a limb or blade a capsule a segment; any other shape the circle round it).
 /// A game's hit area: the weapon's own shape, behind the body or not.

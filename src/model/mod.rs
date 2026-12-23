@@ -174,6 +174,13 @@ impl Model {
         render::normals(self, w, h, pose, yaw)
     }
 
+    /// Where the drawing shows what the named joints carry: `render::mask`. None for a name that is
+    /// no joint.
+    pub fn mask(&self, joints: &[String], w: usize, h: usize, pose: &Pose, yaw: f64) -> Option<Vec<bool>> {
+        let js = joints.iter().map(|n| self.joints.iter().position(|j| &j.name == n)).collect::<Option<Vec<usize>>>()?;
+        Some(render::mask(self, w, h, pose, yaw, &js))
+    }
+
     /// The hit area of a joint (and the joints under it), on the drawing: `render::area`.
     pub fn area(&self, joint: &str, pose: &Pose, yaw: f64) -> Option<Vec<[f64; 5]>> {
         let j = self.joints.iter().position(|j| j.name == joint)?;
@@ -605,6 +612,23 @@ mod tests {
             assert_eq!(m.area("hips", pose, *yaw).unwrap().len(), 1 + 3 + 1);
         }
         assert!(m.area("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
+    }
+
+    #[test]
+    fn a_joints_mask_is_what_it_carries_as_seen() {
+        let head = HEAD.replace("stance rest", "solid arm.L a blade 7,8,0 7,16,0 width=2 edge=1,0,0\nstance rest");
+        let s = read(&format!("{}end\nclip c\nframe 40\nstance rest\nend\n", head)).expect("parses");
+        let m = s.model.as_ref().expect("a model");
+        let (pose, yaw) = s.clips[0].frames[0].posed.as_ref().expect("posed");
+        let arm = m.mask(&["arm.L".to_string()], s.w, s.h, pose, *yaw).expect("a joint");
+        let all = m.mask(&["hips".to_string()], s.w, s.h, pose, *yaw).unwrap();
+        let drawn = super::render::normals(m, s.w, s.h, pose, *yaw);
+        // The arm and its blade are some of the figure; the hips carry it all, as drawn.
+        let n = arm.iter().filter(|b| **b).count();
+        assert!(n > 4 && n < all.iter().filter(|b| **b).count(), "{}", n);
+        assert!(all.iter().zip(&drawn).all(|(a, d)| *a == d.is_some()));
+        assert!(arm.iter().zip(&all).all(|(a, b)| !*a || *b));
+        assert!(m.mask(&["nothing".to_string()], s.w, s.h, pose, *yaw).is_none());
     }
 
     #[test]

@@ -130,3 +130,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   weigh the skins (farthest and summed distance): wrong hues fell to a third but wrong lightness
   rose to 30% of the body, so the cut stays as it was and the export notes each index a skin
   splits. Also fixed: `--packed` alone used the 2D normal estimate on a model.
+- `--mask JOINT,...` for the game's 2.1 (the blade lit to telegraph a blow): `render::mask` traces
+  the frame and marks the pixels whose ray meets the joints' solids first, so the hand over the
+  grip and the body before the blade are not lit. Overlaid in red on the fighter's light and
+  heavy: both blades and gloves, nothing off the drawing.
