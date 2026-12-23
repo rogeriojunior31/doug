@@ -14,3 +14,14 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   the contact and the recovery; `torn` 0, pops 9 as before. Found: above about 5 Hz a 60 ms frame
   hides the lag. Regression: all checks passed.
 - Game requests: `DOUG-PEDIDOS.md` not there yet.
+- Speed, measured with the new `DOUG_TIME=1` on the game fighter (522 drawings, a 6000x3640
+  sheet): the model's drawing is 75% rays, the PNG 254 ms on one core. Rays: a per-block (8 px)
+  list of the solids whose ball reaches the block, and `|dx| > r` before `hypot`; even_edges finds
+  each line's first pixel once instead of 48 times; tidy without a Vec per pixel. One thread
+  2.30 s to 1.94 s, 16 threads 350 to 300 ms; the PNG byte for byte the same. The PNG's deflate is
+  already about 3 ns a byte: faster would change the bytes of every sheet, left for the trimmed
+  atlas, which makes the sheet itself smaller. Full regression (`DOUG_FULL=1`): all checks passed
+  with the knight's fixture sheet. Against the Vults checkout it fails on `mobster` (stumble frames
+  3 to 6): that is from 369cf9b (2026-12-22), which converted the mobster again on purpose while
+  the Vults sheet stayed as it was; Doug at 165d093 gives the same 5 frames. Not touched: the
+  Vults sheet is for whoever works on Vults to take.

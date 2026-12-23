@@ -4,6 +4,13 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// With `DOUG_TIME` set, says on stderr how long a step took (for finding where time goes).
+pub fn lap(what: &str, since: std::time::Instant) {
+    if std::env::var_os("DOUG_TIME").is_some() {
+        eprintln!("time {:>8.1} ms  {}", since.elapsed().as_secs_f64() * 1000.0, what);
+    }
+}
+
 /// How many threads a pool may use: `DOUG_THREADS` when it is a whole number of at least 1,
 /// otherwise every core the machine offers.
 pub fn threads() -> usize {

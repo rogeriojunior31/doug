@@ -24,6 +24,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   (for a build that runs several Doug processes at once).
 - `doug export --palette all` draws a model once for all its colourways.
 
+### Changed (speed)
+
+- A model draws about 15% faster, the same pixels: a pixel tries only the solids whose ball reaches
+  its block of 8 across (a cheap test before the round one), the silhouette's steps are evened
+  from each line's first pixel found once, and the tone clean-up allocates nothing per pixel.
+- `DOUG_TIME=1` prints how long each step of an export took.
+
 ### Added (motion)
 
 - `clip NAME overlap=N`: a model's joints move one after another down each chain, N% of a move

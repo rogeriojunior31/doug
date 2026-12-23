@@ -962,7 +962,9 @@ Without it (`--hitstop frames`, the default) the hold is a frame of the sheet, a
 
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
-1); without it each process takes all the cores.
+1); without it each process takes all the cores. `DOUG_TIME=1` says on stderr how long each step
+of an export took (reading, drawing the model, colours, clips, laying out the sheet, the PNG), to
+see where a slow build spends its time.
 
 ### Many exports in one run
 

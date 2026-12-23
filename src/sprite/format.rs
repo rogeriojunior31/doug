@@ -271,7 +271,9 @@ pub fn share_drawings(keep: usize) -> usize {
 fn drawn(text: &str, load: &Loader, only: Option<&[String]>) -> Result<Sprite, String> {
     let mut s = Sprite::default();
     let mut ink_set = false;
+    let t = std::time::Instant::now();
     read_into(&mut s, text, load, &mut ink_set, 0)?;
+    crate::par::lap("read", t);
     if s.w == 0 || s.h == 0 {
         return Err("missing `sprite NAME WxH` line".to_string());
     }
@@ -285,7 +287,9 @@ fn drawn(text: &str, load: &Loader, only: Option<&[String]>) -> Result<Sprite, S
     if let Some(only) = only.filter(|only| s.model.is_some() && only.iter().all(|n| s.clips.iter().any(|c| &c.name == n))) {
         s.clips.retain(|c| only.contains(&c.name));
     }
+    let t = std::time::Instant::now();
     crate::model::build(&mut s)?;
+    crate::par::lap("model drawn", t);
     Ok(s)
 }
 
@@ -301,7 +305,9 @@ fn coloured(mut s: Sprite, palette: Option<&str>) -> Result<Sprite, String> {
             s.ramps.insert(ramp, tones);
         }
     }
+    let t = std::time::Instant::now();
     build_sheets(&mut s)?;
+    crate::par::lap("colours and angle sheets", t);
     // Which sheet entry each frame's sheet bones take (drawn poses among them).
     let mut clips = std::mem::take(&mut s.clips);
     for c in clips.iter_mut() {

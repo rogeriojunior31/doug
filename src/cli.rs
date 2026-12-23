@@ -1352,11 +1352,13 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         }
         Ok((clip, effects))
     };
+    let t = std::time::Instant::now();
     for r in crate::par::each(&names, one) {
         let (clip, effects) = r?;
         clips.push(clip);
         fx.extend(effects);
     }
+    crate::par::lap("clips rendered", t);
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" && up2 {
         return Err("--upscale goes with --format aseprite".to_string());
@@ -1389,8 +1391,12 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let base = out.strip_suffix(".json").unwrap_or(out).to_string();
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
+    let t = std::time::Instant::now();
     let (w, h, px, text) = crate::adapt::aseprite::export(&s.name, sw, sh, &clips, &image, VERSION);
+    crate::par::lap("sheet laid out", t);
+    let t = std::time::Instant::now();
     write(&png, crate::io::png_owned(w, h, px))?;
+    crate::par::lap("png written", t);
     if split {
         if fit_top.is_some() {
             for c in fx.iter_mut() {

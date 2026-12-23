@@ -212,13 +212,23 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
         let py = y as f64 + 0.5;
         // The solids whose ball reaches this row.
         let row: Vec<usize> = order.iter().copied().filter(|&k| (py - seen[k].1).abs() <= seen[k].3).collect();
+        // And of those, by blocks of pixels across, the ones whose ball reaches the block (in the
+        // same order): a pixel tries only solids near it.
+        const BLOCK: usize = 8;
+        let blocks: Vec<Vec<usize>> = (0..w.div_ceil(BLOCK))
+            .map(|b| {
+                let (lo, hi) = ((b * BLOCK) as f64 + 0.5, ((b * BLOCK + BLOCK).min(w) - 1) as f64 + 0.5);
+                row.iter().copied().filter(|&k| seen[k].0 + seen[k].3 >= lo && seen[k].0 - seen[k].3 <= hi).collect()
+            })
+            .collect();
         for x in 0..w {
             let px = x as f64 + 0.5;
             let mut best: Option<(usize, f64, V3)> = None;
-            for &k in &row {
+            for &k in &blocks[x / BLOCK] {
                 let s = &m.solids[k];
                 let (cx, cy, near, r, _, ray) = seen[k];
-                if (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) {
+                // Off the ball across (the cheap test first: |dx| > r means hypot > r too).
+                if (px - cx).abs() > r || (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) {
                     continue;
                 }
                 // March from the ball's near side to its far one, in the solid's rest pose.
@@ -314,17 +324,19 @@ fn tidy(out: &mut [Cell], w: usize, h: usize) {
         for i in 0..w * h {
             let Some((m, t)) = was[i] else { continue };
             let (x, y) = (i % w, i / w);
-            let mut near = Vec::with_capacity(4);
+            let (mut near, mut n) = ([0usize; 4], 0);
             for (ok, j) in [(x + 1 < w, i + 1), (x > 0, i.wrapping_sub(1)), (y + 1 < h, i + w), (y > 0, i.wrapping_sub(w))] {
-                if let (true, Some(Some((n, u)))) = (ok, was.get(j)) {
-                    if *n == m {
-                        near.push(*u);
+                if let (true, Some(Some((k, u)))) = (ok, was.get(j)) {
+                    if *k == m {
+                        near[n] = *u;
+                        n += 1;
                     }
                 }
             }
-            if near.len() > 1 && !near.contains(&t) {
+            let near = &mut near[..n];
+            if n > 1 && !near.contains(&t) {
                 near.sort();
-                out[i] = Some((m, near[near.len() / 2]));
+                out[i] = Some((m, near[n / 2]));
             }
         }
     }
@@ -342,11 +354,13 @@ fn even_edges(out: &mut [Cell], hits: &mut [Option<Hit>], w: usize, h: usize) {
             2 => d * w + i,
             _ => (h - 1 - d) * w + i,
         };
+        // Each line's first pixel, found once: a pass below moves one line's out by one.
+        let mut first: Vec<Option<usize>> = (0..lines).map(|i| (0..deep).find(|&d| out[cell(i, d)].is_some())).collect();
         for _ in 0..12 {
             // Runs of lines with their first pixel at one depth: (depth, first line, length).
             let mut runs: Vec<(usize, usize, usize)> = Vec::new();
             for i in 0..lines {
-                let Some(d) = (0..deep).find(|&d| out[cell(i, d)].is_some()) else { continue };
+                let Some(d) = first[i] else { continue };
                 match runs.last_mut() {
                     Some(r) if r.0 == d && r.1 + r.2 == i => r.2 += 1,
                     _ => runs.push((d, i, 1)),
@@ -373,9 +387,16 @@ fn even_edges(out: &mut [Cell], hits: &mut [Option<Hit>], w: usize, h: usize) {
                 })
             });
             let Some(i) = line else { break };
-            let Some(d) = (1..deep).find(|&d| out[cell(i, d)].is_some()) else { break };
+            // (A line already at the edge brings out its next pixel past the first, as before.)
+            let Some(d) = (match first[i] {
+                Some(0) => (1..deep).find(|&d| out[cell(i, d)].is_some()),
+                d => d,
+            }) else {
+                break;
+            };
             out[cell(i, d - 1)] = out[cell(i, d)];
             hits[cell(i, d - 1)] = hits[cell(i, d)];
+            first[i] = Some(first[i].map_or(d - 1, |f| f.min(d - 1)));
         }
     }
 }
