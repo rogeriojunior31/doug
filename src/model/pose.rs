@@ -220,7 +220,14 @@ impl Pose {
                 }
                 let d = 1.0 - (1.0 - lag).powi(depth[j]);
                 // Past 1 (an overshoot) a joint further down goes further past.
-                ((e - d) / (1.0 - d)).max(0.0)
+                let s = ((e - d) / (1.0 - d)).max(0.0);
+                // A joint that starts late eases in and out over its own part of the move, so it
+                // lands as softly as the root instead of catching up at the end.
+                if depth[j] > 0 && s < 1.0 {
+                    s * s * (3.0 - 2.0 * s)
+                } else {
+                    s
+                }
             })
             .collect()
     }

@@ -25,3 +25,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   3 to 6): that is from 369cf9b (2026-12-22), which converted the mobster again on purpose while
   the Vults sheet stayed as it was; Doug at 165d093 gives the same 5 frames. Not touched: the
   Vults sheet is for whoever works on Vults to take.
+- `clip ... weight=light|medium|heavy`. Testing it showed two flaws in today's motion work, both
+  fixed: with `overlap=` a late joint caught up at the end of the move (the hand jolted on
+  landing; now each eases over its own window: the heavy's pops 9 to 8 at `overlap=25`), and
+  `ease=back` started 4.7 times faster than linear (now a smoothstep with a bump: as gentle as
+  in-out at the start, about 9% past near the end). `weight=heavy` alone on the heavy: pops 10
+  (8 with none of it), `torn` 0; the two extra are the loose skirt still swinging from the
+  settle. Looked at the sheet: blades drag, the contact settles, the recovery rises evenly.

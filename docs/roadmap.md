@@ -317,9 +317,13 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   (`r`, anticipation) and a spring that keeps a blade's direction instead of a point's.
 - [ ] Life on holds: `breathe=2.2s amp=1` on a model; a "dead hold" fault for a frame over
   100 ms (not hit-stop) that changes 0 px. Done when: idles breathe over about 2 s.
-- [ ] Weight presets: `weight=light|medium|heavy` on a clip and `style=brute|nimble` on a
-  model set anticipation, follow-through, recovery, hit-stop, overlap and spring stiffness from
-  the numbers above. Done when: a game's own clip retiming script is no longer needed.
+- [x] Weight presets: `weight=light|medium|heavy` on a clip sets overlap, settle after hit-stop
+  and an `ease=back` recovery. Done: the game fighter's heavy with `weight=heavy` alone drags its
+  blades, settles after the contact and lands softly (pops 10, allowed for a leap; `torn` 0).
+  Found: a settle kicks the loose skirt, which still swings on the recovery (2 pops of 1 to 3 px).
+- [ ] Weight presets, next: anticipation, follow-through and hit-stop times from the weight
+  (sword 100/50/50/50/100/50 ms and so on), `style=brute|nimble` on a model, spring stiffness.
+  Done when: a game's own clip retiming script is no longer needed.
 - [ ] Planted feet and weight shift: `plant foot.L`, auto-plant within 3 units, `shift=auto`
   puts the hips over the support foot; metric "slide". Done when: feet hold still in a light jab.
 - [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one

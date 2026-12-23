@@ -701,8 +701,15 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
                 for k in kv.keys() {
-                    if !["canvas", "at", "room", "dirs", "overlap"].contains(k) {
-                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap)", k)));
+                    if !["canvas", "at", "room", "dirs", "overlap", "weight"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap, weight)", k)));
+                    }
+                }
+                if let Some(v) = kv.get("weight") {
+                    let w = anim::Weight::named(v).ok_or_else(|| err("weight is light, medium or heavy".to_string()))?;
+                    c.weight = Some(w);
+                    if s.model.is_some() && !kv.contains_key("overlap") {
+                        c.overlap = w.overlap() / 100.0;
                     }
                 }
                 if let Some(v) = kv.get("overlap") {
@@ -1073,7 +1080,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             }
         };
         let hitstop = kv.get("hitstop").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: hitstop is a time in ms"))?;
-        let settle = kv.get("settle").map_or(Ok(0.0), |v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: settle is a time in ms (both settling frames)"))?;
+        let settle = kv.get("settle").map(|v| num(v).ok().filter(|m| *m >= 0.0).ok_or("frame: settle is a time in ms (both settling frames)")).transpose()?;
         let shake = kv.get("shake").map_or(Ok(0), |v| v.parse::<i32>().map_err(|_| "frame: shake is whole pixels"))?;
         if kv.contains_key("shake") && hitstop == 0.0 {
             return Err("frame: shake= goes with hitstop=".to_string());

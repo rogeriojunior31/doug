@@ -97,8 +97,8 @@ pub enum Ease {
     InOut,
     /// Stays on the previous pose and jumps on the last frame.
     Hold,
-    /// Fast, past the pose by about a tenth of the move, and back onto it on the last frame (a
-    /// blade that overshoots and settles).
+    /// Eases out of the pose, goes past the next by about a tenth of the move near the end and
+    /// comes back onto it on the last frame (a blade that overshoots and settles).
     Back,
     /// A cardinal spline through the keys before and after (the frame's `tension`: 0 a
     /// Catmull-Rom curve, 1 straight lines), so motion flows through a key instead of stopping.
@@ -200,11 +200,9 @@ impl Ease {
                 }
             }
             Ease::Spline => t,
-            Ease::Back if t <= 0.0 => 0.0,
-            Ease::Back => {
-                let (c1, u) = (1.70158, t - 1.0);
-                1.0 + (c1 + 1.0) * u * u * u + c1 * u * u
-            }
+            // Smooth out of the pose, then past the next by about a tenth near the end, and back:
+            // a start as gentle as in-out, so the body does not jump on the first frame.
+            Ease::Back => t * t * (3.0 - 2.0 * t) + 1.6 * t * t * t * (1.0 - t),
         }
     }
 }
@@ -265,8 +263,8 @@ pub struct ClipFrame {
     /// The spline's tension (`ease=spline tension=T`), 0 to 1.
     pub tension: f64,
     /// Settle (`settle=MS`): after the key, a frame past it (a tenth more of the move that reached
-    /// it) and the key again, MS between them.
-    pub settle: f64,
+    /// it) and the key again, MS between them. None: the clip's weight says.
+    pub settle: Option<f64>,
     /// A key pose's kind (`frame contact`), for its default time and spacing.
     pub kind: Option<Kind>,
     /// Hit-stop: the frame is held this many ms more, everything frozen (followers too).
@@ -317,6 +315,9 @@ pub struct Clip {
     /// joint waits behind its parent): the hips lead, the hand and what it holds follow, and every
     /// joint still reaches each key on its frame. 0: all together.
     pub overlap: f64,
+    /// `weight=light|medium|heavy`: the overlap, the settle after a hit-stop and the recovery's
+    /// ease that a blow of that weight has, where the clip does not say them itself.
+    pub weight: Option<Weight>,
     pub looped: bool,
     /// Empty cells added round the drawing (left, top, right, bottom) so a part can move or turn
     /// out past it (a sword swung out in front). Coordinates stay the drawing's.
@@ -1136,6 +1137,55 @@ pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Opti
     f
 }
 
+/// How heavy a clip's blow is (`clip NAME weight=W`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Weight {
+    Light,
+    Medium,
+    Heavy,
+}
+
+impl Weight {
+    pub fn named(s: &str) -> Option<Weight> {
+        match s {
+            "light" => Some(Weight::Light),
+            "medium" => Some(Weight::Medium),
+            "heavy" => Some(Weight::Heavy),
+            _ => None,
+        }
+    }
+    /// The percent each joint waits behind its parent.
+    pub fn overlap(self) -> f64 {
+        match self {
+            Weight::Light => 10.0,
+            Weight::Medium => 18.0,
+            Weight::Heavy => 25.0,
+        }
+    }
+    /// The settle after a hit-stop, in ms.
+    pub fn settle(self) -> f64 {
+        match self {
+            Weight::Light => 40.0,
+            Weight::Medium => 60.0,
+            Weight::Heavy => 90.0,
+        }
+    }
+}
+
+/// A weight's defaults on a clip's keys: a frame with a hit-stop settles after it, and the last
+/// key, a recovery of 3 frames or more with no ease or kind of its own, lands past the pose and back.
+fn weigh(clip: &mut Clip) {
+    let Some(w) = clip.weight else { return };
+    for f in clip.frames.iter_mut() {
+        if f.hitstop > 0.0 && f.settle.is_none() {
+            f.settle = Some(w.settle());
+        }
+    }
+    if let Some(last) = clip.frames.last_mut().filter(|f| f.tween >= 3 && f.ease.is_none() && f.kind.is_none()) {
+        last.ease = Some(Ease::Back);
+    }
+}
+
 /// How far `settle=` goes past a key: this much more of the move that reached it.
 const OVERSHOOT: f64 = 0.1;
 
@@ -1143,6 +1193,7 @@ const OVERSHOOT: f64 = 0.1;
 /// followers get their moves and hit-stops their frozen frames. `rig` is the sprite's bones.
 /// Sheet entries are settled after the sheets are built (`snap`).
 pub fn finish(clip: &mut Clip, rig: &[Bone]) {
+    weigh(clip);
     // Tweens: a frame with tween=N becomes N frames from the previous frame's pose (the last one's
     // in a loop; its own for a first frame) to its own.
     let keys = std::mem::take(&mut clip.frames);
@@ -1168,11 +1219,12 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
             };
             clip.frames.push(f);
         }
-        if k.settle > 0.0 {
+        let settle = k.settle.unwrap_or(0.0);
+        if settle > 0.0 {
             // Past the key and back: the frames move, nothing else happens on them.
             let quiet = |mut f: ClipFrame| {
-                f.ms = k.settle / 2.0;
-                (f.hitstop, f.shake, f.afterimage, f.settle) = (0.0, 0, None, 0.0);
+                f.ms = settle / 2.0;
+                (f.hitstop, f.shake, f.afterimage, f.settle) = (0.0, 0, None, None);
                 f.events.clear();
                 if let Some(s) = f.stance.as_mut() {
                     s.trail.clear();
@@ -2028,9 +2080,11 @@ mod tests {
     #[test]
     fn back_goes_past_and_settle_overshoots_after_the_freeze() {
         // ease=back: past the pose before the end, on it at the end.
-        assert!(Ease::Back.at(0.7) > 1.05 && Ease::Back.at(1.0) == 1.0 && Ease::Back.at(0.0) == 0.0);
+        assert!(Ease::Back.at(0.85) > 1.05 && Ease::Back.at(1.0) == 1.0 && Ease::Back.at(0.0) == 0.0);
+        // As gentle as in-out at the start.
+        assert!(Ease::Back.at(0.15) <= Ease::InOut.at(0.15) + 0.03, "{}", Ease::Back.at(0.15));
         let a = ClipFrame { ms: 50.0, ops: vec![turn(0.0)], ..ClipFrame::default() };
-        let b = ClipFrame { ms: 50.0, ops: vec![turn(90.0)], hitstop: 80.0, settle: 60.0, events: vec!["hit".into()], shift: (10, 0), ..ClipFrame::default() };
+        let b = ClipFrame { ms: 50.0, ops: vec![turn(90.0)], hitstop: 80.0, settle: Some(60.0), events: vec!["hit".into()], shift: (10, 0), ..ClipFrame::default() };
         let mut clip = Clip { frames: vec![a, b], ..Clip::default() };
         finish(&mut clip, &[]);
         // The start, the hit, its freeze, past it, back on it.
@@ -2041,6 +2095,20 @@ mod tests {
         assert_eq!(clip.frames[3].shift, (11, 0));
         assert_eq!(angle(&clip.frames[4]), 90.0);
         assert!(clip.frames[3..].iter().all(|f| f.events.is_empty() && f.hitstop == 0.0 && !f.held));
+    }
+
+    #[test]
+    fn a_weight_settles_its_hits_and_lands_its_recovery_unless_told() {
+        let key = |hit: f64, settle: Option<f64>, tween: usize| ClipFrame { ms: 50.0, ops: vec![turn(hit)], hitstop: hit, settle, tween, ..ClipFrame::default() };
+        let mut clip = Clip { weight: Some(Weight::Heavy), frames: vec![key(0.0, None, 1), key(80.0, None, 1), key(40.0, Some(0.0), 1), key(0.0, None, 4)], ..Clip::default() };
+        weigh(&mut clip);
+        assert_eq!(clip.frames[1].settle, Some(90.0));
+        assert_eq!(clip.frames[2].settle, Some(0.0), "settle=0 says none");
+        assert_eq!(clip.frames[0].settle, None);
+        assert_eq!(clip.frames[3].ease, Some(Ease::Back));
+        let mut light = Clip { weight: None, frames: vec![key(80.0, None, 4)], ..Clip::default() };
+        weigh(&mut light);
+        assert_eq!((light.frames[0].settle, light.frames[0].ease), (None, None), "no weight, no defaults");
     }
 
     #[test]

@@ -230,7 +230,7 @@ files the agent names, with the rights of whoever starts it.
 | `angle BONE DEG at=X,Y KEY=COLOUR ...` ... `end` | An approved entry of a bone's angle sheet: literal rows (one char per pixel, `.` empty), the top-left cell at (X, Y) in the drawing, each char's colour (see Angle sheets) |
 | `piece NAME chars=CHARS pivot=X,Y [angle=A] [rows=A-B] [cols=A-B] [fill=X,Y0-Y1,C] [smooth]` | Part of the drawing a frame can place again, turned (a held weapon); `smooth` turns it with clean edges, see below |
 | `pic NAME C=COLOUR ...` ... `end` | A small picture, literal rows (one char per pixel), each char's colour; a char with no colour of its own takes its flat `region`'s colour |
-| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [loop] [floor]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
+| `clip NAME [canvas=WxH] [at=X,Y] [room=N or L,T,R,B] [dirs=D] [overlap=N] [weight=W] [loop] [floor]` ... `end` | An animation, see below; `dirs` makes a model's from every side (see Clips from every side) |
 | `sheet KEY [JSON]` | A field the sheet adapter writes (see Adapters): carried as written; the core does not read it |
 | `lint allow hue RAMP because REASON` | The ramp breaks the lint's hue rule on purpose, for that reason (see Lint) |
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
@@ -396,8 +396,14 @@ cut off; coordinates stay the drawing's, and the floor stays the drawing's botto
 moving every joint at once: a joint waits N% of the move behind its parent, so the hips lead, the
 chest follows, then the arm, the hand and the blade it holds, each making up the rest by the key.
 Every key pose is drawn exactly as written; only the in-betweens change, so a swing drags behind
-the body and a recovery settles from the trunk out. 15 to 25 reads as weight; past 40 the limbs
+the body and a recovery settles from the trunk out. Each joint that starts late eases over its own
+part of the move, so it lands as softly as the hips. 15 to 25 reads as weight; past 40 the limbs
 seem to snap at the end of each move.
+
+`weight=light|medium|heavy` on a clip gives what a blow of that weight has, where the clip does not
+say it itself: on a model an `overlap` of 10, 18 or 25; a `settle` of 40, 60 or 90 ms on every frame
+with a `hitstop=` (write `settle=0` on one to keep it still); and the last key, a recovery of
+`tween=3` or more with no `ease=` or kind of its own, lands with `ease=back`.
 
 ### Selections
 
@@ -636,8 +642,8 @@ instead of a straight line; planted feet still hold, and with `overlap=` the lag
 **Hit-stop.** `hitstop=MS` on a frame holds it that much longer at contact; `shake=PX` (with
 `hitstop=`) jolts the whole picture by that many pixels during the hold.
 
-**Overshoot.** `ease=back` reaches a pose fast, goes past it by about a tenth of the move and comes
-back onto it on the tween's last frame (a recovery that lands in the guard with weight).
+**Overshoot.** `ease=back` eases out of a pose as gently as `in-out`, goes past the next by about
+a tenth of the move near the end and comes back onto it on the tween's last frame (a recovery that lands in the guard with weight).
 `settle=MS` on a key adds two frames after it (and after its hit-stop): one a tenth of the move
 past it, then the key again, MS between them, with no event, smear or hit-stop of their own. On a
 model every joint goes past, the ones further down the chain a little more, so a blade whips.

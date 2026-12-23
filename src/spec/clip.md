@@ -1,6 +1,6 @@
 # clip: animations
 
-    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [overlap=N] [floor] ... end
+    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [overlap=N] [weight=light|medium|heavy] [floor] ... end
         dirs: a model's clip from every side, a clip a way: NAME-down (facing the viewer),
         NAME-right, NAME-up, NAME-left, and with 8 NAME-down-right and so on. Write it once;
         its first yaw is the way itself. Place its items with `on=JOINT` or `on=ground`
@@ -8,6 +8,8 @@
         room: space round rows for a part that moves out of the drawing
         overlap: a model's joints move one after another down each chain, N% of a move apart
         (hips, then chest, arm, hand, blade); keys stay exact. 15 to 25 for weight
+        weight: overlap 10/18/25, settle 40/60/90 ms after each hit-stop, and ease=back on a
+        last recovery key of tween=3 or more, where the clip does not say them itself
     frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [settle=MS] [event=NAME,...] [from=previous]
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
         MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold, spline (flows through the keys around it: a long rise or recovery bends into an arc), back (past the pose and onto it). settle=MS: after the key (and its hit-stop), a frame past it and the key again

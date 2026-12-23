@@ -41,6 +41,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `ease=back` (past the pose by a tenth of the move, back on it at the end) and `settle=MS` on a
   frame (after the key and its hit-stop, a frame past it and the key again): a heavy swing ends with
   a 1-2 px overshoot; on a model the joints further down the chain go further past.
+- `clip NAME weight=light|medium|heavy`: overlap, a settle after each hit-stop and an `ease=back`
+  recovery for a blow of that weight, where the clip does not say them.
+- `overlap=`: a joint that starts late eases over its own part of the move (it caught up at the
+  end before, which jolted the hand on landing); `ease=back` starts as gently as `in-out` (it
+  started fast, so the body jumped on the first frame).
 - `joint ... loose=K spring=F,Z`: a loose joint's own spring (swings a second, damping ratio; the
   default stays 2.4,.35). A hand made loose with its own spring makes its blade lag and overshoot,
   so a fighter's two blades no longer move in parallel.

@@ -59,7 +59,9 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 | Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |
 | Effect | joints of their own that `move` and `size`; the biggest change first, then slower (`burst`) |
 
-`overlap=20` on the `clip` line (a percent, 0 to 60) moves the joints one after another down each
+`weight=heavy` (or `light`, `medium`) on the `clip` line sets overlap, settle and the recovery's
+ease for a blow of that weight in one word; lines of the clip still win. `overlap=20` on the
+`clip` line (a percent, 0 to 60) moves the joints one after another down each
 chain, the hips first and the hand and its blade last; key poses stay as written. Use it on
 strikes, recoveries and walks when the body moves as one block. `ease=spline` on a long tween
 (4 frames or more) bends the move into an arc through the keys around it. `settle=80` on a
