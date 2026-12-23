@@ -76,6 +76,7 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 | Hurt | the head and chest thrown back at once with `recolor`, held 80, recovery `tween=3` |
 | Death | struck, the knees held 160, over backward `ease=in`, the ground held 300; feet `reach` ahead, hips down and `turn hips -86,0,0`; `lint allow motion` with the reason (`duelist`) |
 | Leap | crouch with `size hips 1.1,.88,1.1`, stretch going up, tuck, squash on landing |
+| Reactions of a person (hurt, recoil, dazed, fall, getup, die) | `stance ready from=guard` and `include doug:biped` last in the model, `include doug:biped-clips yaw=70` after it, before the body's own clips: one written after replaces the library's (`doug spec biped`) |
 | Throw, cut off, knocked off | the thing on a joint of its own (`joint sword.R hand.R ...`); `fly sword.R hand.R+0,3,8 on=hand.R turn=40,0,0` leaves from the hand, then a key every 90 to 120 degrees of spin, the last on the ground (`fly sword.R -12,1.6,58`) |
 | Effect | joints of their own that `move` and `size`; the biggest change first, then slower (`burst`) |
 

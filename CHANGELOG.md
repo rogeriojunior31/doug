@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (shared reactions for people)
+
+- `doug:biped` and `doug:biped-clips`: hurt, recoil, dazed, fall, getup and die for any body with
+  the usual joints, from its own `ready` stance; tried on the duelist and a skeleton guard twice
+  its size.
+- `include FILE KEY=VALUE` fills the file's `${KEY}`, with `param KEY DEFAULT` lines in it
+  (`include doug:biped-clips yaw=70`).
+- `h` in a stance's `move`, `reach` and `fly`: times the hips' height, so one stance fits every size.
+
 ### Added (parts off the body)
 
 - `fly JOINT POINT [on=JOINT] [turn=...]` in a stance: a joint and all it carries leave the body

@@ -165,6 +165,19 @@ stands, its colours, and `build` lines for another animal of the same clips: `do
 wolf, `examples/beasts` a boar (legs .7, body 1.3 thick) and a stag (legs 1.7, neck 1.5). A
 `move` in a stance is kept as written, so a long-legged animal kneels in `down`.
 
+`doug:biped`, last in the model block of a person (joints hips, chest, head, arm, elbow, hand,
+thigh, shin, foot, as `doug new duelist` has them), after a stance of its own named `ready`
+(`stance ready from=guard`), gives the stances of being hit and knocked down: reel-hit,
+reel-jolt, reel-daze1, reel-daze2, fall-tip, fall-flat, rise-sit, rise-kneel, die-knees and
+die-heap, each from `ready`, so the hands keep their grip. `include doug:biped-clips yaw=70`
+after the model gives hurt, recoil, dazed (a loop), fall (`event=land`, on its back), getup and
+die (on its face), with the motion faults of a blow and a fall allowed with their reasons. A clip
+of the body's own written after it replaces one.
+
+After the file's name, `include FILE KEY=VALUE` fills the file's `${KEY}`; a `param KEY DEFAULT`
+line in the file says what it takes and the value when the include gives none
+(`doug:quadruped-clips` and `doug:biped-clips` take `yaw`, 70).
+
 ### A close look
 
 `doug look FILE.char --clip NAME --frames 4-7` writes up to 4 frames on one large picture, with rulers
@@ -306,7 +319,7 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
 | `stance NAME [from=OTHER]` | Starts a stance, from a copy of another; the six lines below fill it |
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
-| `move JOINT X,Y,Z` | Moves a joint from its rest place |
+| `move JOINT X,Y,Z` | Moves a joint from its rest place. A number ending in `h` in a `move`, `reach` or `fly` is times the hips' rest height (the root joint's height above the ground): `move hips 0,-.8h,0` lays a small body and a tall one down alike |
 | `size JOINT K\|X,Y,Z` | Draws the joint and all it holds K times as big (0 to 20; 0 hides it), or so many times along each axis of the rest pose: squash and stretch, a flame that grows, smoke that thins |
 | `fly JOINT X,Y,Z\|FROM+X,Y,Z\|FROM [on=JOINT] [turn=LEAN,TWIST,TILT]` | Takes the joint and what hangs on it off the body: its rest place on the point, turned so, whatever its parents do (a thrown sword on its own `sword.R` joint, a cut arm, a helm knocked off). The point is written as a `reach`'s; `on` puts the point and the turn in that joint's frame as the stance poses it, so a throw's first key leaves from the hand. A tween flies straight from one key to the next and turns the short way: a spin is a key every 90 to 120 degrees, and its rest a last key on the ground (`fly sword.R -12,1.6,58`). A `reach` on or under a flown joint is left out |
 | `reach JOINT X,Y,Z\|FROM+X,Y,Z\|FROM [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points. `FROM+X,Y,Z` is the point from joint FROM's rest place (`FROM` alone: that place), the same drawing as the point written out, and a `build` that moves FROM moves the point with it: hands written from the chest and feet from their own rest give a stance every build of the body can share |

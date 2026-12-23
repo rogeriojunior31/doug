@@ -605,6 +605,26 @@ impl Model {
                     ("reach" | "fly", None) if at.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) => Some(self.joint(at)?),
                     _ => None,
                 };
+                // In a move, reach or fly, `.5h` is half the root's rest height (the hips above the
+                // ground): one stance for a small body and a tall one.
+                let hip = self.joints.iter().find(|j| j.parent.is_none()).map_or(1.0, |j| j.at[1]);
+                let v3 = |s: &str| -> Result<V3, String> {
+                    if words[0] == "turn" || words[0] == "aim" || !s.contains('h') {
+                        return v3(s);
+                    }
+                    let n: Vec<f64> = s
+                        .split(',')
+                        .map(|t| match t.strip_suffix('h') {
+                            Some(k) => k.parse::<f64>().map(|k| k * hip),
+                            None => t.parse::<f64>(),
+                        })
+                        .collect::<Result<_, _>>()
+                        .map_err(|_| format!("'{}' is X,Y,Z (a number, or one ending in h: times the hips' height)", s))?;
+                    match n[..] {
+                        [x, y, z] => Ok([x, y, z]),
+                        _ => Err(format!("'{}' is X,Y,Z", s)),
+                    }
+                };
                 let v = match from {
                     Some(f) => {
                         let off = at.split_once('+').map(|(_, o)| v3(o)).transpose()?.unwrap_or([0.0; 3]);

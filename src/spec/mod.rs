@@ -21,6 +21,8 @@ const CARDS: &[(&str, &str)] = &[
 /// clips a body puts its own solids on.
 const LIBRARY: &[(&str, &str)] = &[
     ("quadruped", include_str!("library/quadruped.char")),
+    ("biped", include_str!("library/biped.char")),
+    ("biped-clips", include_str!("library/biped-clips.char")),
     ("quadruped-clips", include_str!("library/quadruped-clips.char")),
 ];
 
@@ -265,6 +267,44 @@ mod tests {
         passes("boar", include_str!("../../examples/beasts/boar.char"));
         passes("stag", include_str!("../../examples/beasts/stag.char"));
         assert!(crate::sprite::format::parse("sprite x 8x8\ninclude doug:nothing\n", &none).unwrap_err().contains("doug:quadruped"), "an unknown name lists what there is");
+    }
+
+    #[test]
+    fn a_person_takes_the_shared_reactions_at_its_own_size_and_side() {
+        let none = |_: &str| Err("no files".to_string());
+        let duelist = STARTERS.iter().find(|s| s.0 == "duelist").expect("the duelist").1;
+        // The duelist without its own hurt and die, the library's in their place.
+        let mut text = String::new();
+        let mut skip = false;
+        for l in duelist.lines() {
+            if l.starts_with("clip hurt") || l.starts_with("clip die") {
+                skip = true;
+            }
+            if !skip {
+                text.push_str(l);
+                text.push('\n');
+            }
+            if skip && l == "end" {
+                skip = false;
+            }
+        }
+        let at = text.find("\n  show main").expect("a main view");
+        text.insert_str(at, "\n  stance ready from=guard\n  include doug:biped");
+        let with = |more: &str| crate::sprite::format::parse(&format!("{}\ninclude doug:biped-clips{}\n", text, more), &none);
+        let s = with("").expect("reads doug:biped and its clips");
+        for c in ["hurt", "recoil", "dazed", "fall", "getup", "die"] {
+            assert!(s.clips.iter().any(|k| k.name == c || k.name.starts_with(&format!("{}-", c))), "{} is there", c);
+        }
+        let side = with(" yaw=0").expect("a yaw");
+        assert_ne!(format!("{:?}", s.clips.iter().find(|c| c.name == "fall").unwrap().frames[0]), format!("{:?}", side.clips.iter().find(|c| c.name == "fall").unwrap().frames[0]), "the yaw the include gives");
+        assert!(with(" spin=3").unwrap_err().contains("takes: yaw"), "a value the file does not take");
+        // `h` is the hips' height: lying down puts the duelist's hips near the ground, as a body
+        // twice as tall's.
+        let m = s.model.as_ref().unwrap();
+        let flat = m.stances.iter().find(|st| st.name == "fall-flat").unwrap();
+        let hips = m.joints[0].at[1];
+        let down = flat.shift.iter().find(|x| x.0 == 0).unwrap().1[1];
+        assert!(((hips + down) / hips - 0.2).abs() < 1e-9, "{} {}", hips, down);
     }
 
     #[test]

@@ -1,0 +1,65 @@
+# doug:biped-clips: hurt, recoil, dazed, fall, getup and die for a doug:biped body, at the yaw
+# the include gives (`include doug:biped-clips yaw=70`). A clip written below it with the same name
+# replaces one.
+param yaw 70
+lint allow motion hurt because the blow throws the body back in one drawing
+lint allow motion recoil because the blow throws the body back in one drawing
+lint allow motion fall because the body is knocked off its feet
+lint allow motion getup because it rises from the ground
+lint allow motion die because it falls to the ground
+
+clip hurt
+frame 50
+  stance reel-hit yaw=${yaw}
+frame 100
+  stance reel-hit
+frame 45 tween=6 ease=in-out
+  stance ready
+end
+
+clip recoil
+frame 40
+  stance reel-jolt yaw=${yaw}
+frame 45 tween=6 ease=in-out
+  stance ready
+end
+
+clip dazed loop
+frame 80 tween=5 ease=in-out
+  stance reel-daze1 yaw=${yaw}
+frame 80 tween=5 ease=in-out
+  stance reel-daze2
+end
+
+clip fall
+frame 40
+  stance reel-jolt yaw=${yaw}
+frame 40 tween=2 ease=out
+  stance fall-tip
+frame 40 tween=3 ease=in event=land
+  stance fall-flat
+frame 300
+  stance fall-flat
+end
+
+clip getup
+frame 120
+  stance fall-flat yaw=${yaw}
+frame 50 tween=3 ease=out
+  stance rise-sit
+frame 50 tween=3 ease=in-out
+  stance rise-kneel
+frame 50 tween=3 ease=in-out
+  stance ready
+end
+
+clip die
+frame 70
+  stance reel-hit yaw=${yaw}
+frame 45 tween=4 ease=in
+  stance die-knees
+frame 45 tween=3 ease=in event=land
+  stance die-heap
+frame 300
+  stance die-heap
+end

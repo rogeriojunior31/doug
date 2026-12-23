@@ -172,9 +172,9 @@ fn flatten(text: &str, dir: &str, load: &Loader, depth: usize) -> Result<Vec<Str
                 let base = load(&path)?;
                 out.extend(flatten(&base, &dir_of(&path), load, depth + 1).map_err(|e| format!("{}: {}", path, e))?);
             }
-            Some(w @ ("include" | "style" | "parts")) if !dir.is_empty() => {
+            Some(w @ ("include" | "style" | "parts")) if !dir.is_empty() && !words.get(1).is_some_and(|f| f.starts_with("doug:")) => {
                 let path = join(dir, words.get(1).ok_or(format!("{}: missing file", w))?);
-                out.push(format!("{} {}", w, path));
+                out.push(std::iter::once(format!("{} {}", w, path)).chain(words[2..].iter().map(|s| s.to_string())).collect::<Vec<_>>().join(" "));
             }
             _ => out.push(line),
         }

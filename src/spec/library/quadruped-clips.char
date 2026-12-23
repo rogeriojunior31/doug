@@ -1,13 +1,15 @@
 # doug:quadruped-clips: the clips of a doug:quadruped body. Include it after the model: idle,
-# walk, bite, pounce, hurt and die, seen from its right and a little in front (yaw 70). A clip
-# written below them with the same name replaces one.
+# walk, bite, pounce, hurt and die, seen from its right and a little in front (yaw 70 unless the include says). A clip
+# written below them with the same name replaces one. `include doug:quadruped-clips yaw=90` for
+# another side.
+param yaw 70
 lint allow motion pounce because a leap: the body leaves the ground and lands
 lint allow motion die because it falls to the ground
 lint allow motion bite because a lunge: the body springs forward
 
 clip idle loop
 frame 160
-  stance rest yaw=70
+  stance rest yaw=${yaw}
 frame 260 tween=1
   stance breathe
 frame 120 tween=1
@@ -16,7 +18,7 @@ end
 
 clip walk loop
 frame 60 tween=2
-  stance walk-a yaw=70
+  stance walk-a yaw=${yaw}
 frame 60 tween=2
   stance pass-a
 frame 60 tween=2
@@ -27,7 +29,7 @@ end
 
 clip bite weight=medium
 frame anticipation event=bite
-  stance bite-wind yaw=70
+  stance bite-wind yaw=${yaw}
 frame 35 tween=3 ease=in
   stance bite
 frame impact event=hit
@@ -40,7 +42,7 @@ end
 
 clip pounce weight=heavy
 frame anticipation
-  stance crouch yaw=70
+  stance crouch yaw=${yaw}
 frame 50 tween=3 ease=out event=jump
   stance leap
 frame 60
@@ -55,7 +57,7 @@ end
 
 clip hurt
 frame 60 tween=1
-  stance hurt yaw=70
+  stance hurt yaw=${yaw}
 frame 100
   stance hurt
 frame 60 tween=3
@@ -64,7 +66,7 @@ end
 
 clip die
 frame 60 tween=1
-  stance hurt yaw=70
+  stance hurt yaw=${yaw}
 frame 160
   stance hurt
 frame 60 tween=4 ease=in

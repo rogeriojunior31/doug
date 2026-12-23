@@ -6,7 +6,9 @@ Inside the `model` block, below the solids:
     turn JOINT LEAN,TWIST,TILT          degrees: lean forward, twist about the vertical, tilt sideways;
                                         above 0: forward, toward its left, its left side up
     size JOINT K|X,Y,Z                  the joint and all it holds, K times as big; 0 hides it
-    move JOINT X,Y,Z                    from its rest place (hips down to crouch)
+    move JOINT X,Y,Z                    from its rest place (hips down to crouch); in a move,
+                                        reach or fly `.5h` is half the hips' height, for a
+                                        stance that fits any size of body
     reach JOINT X,Y,Z|FROM+X,Y,Z|FROM [on=JOINT] [bend=X,Y,Z]
         puts a hand or foot on a point; the two joints above it bend; bend: which way the elbow
         or knee points; on: the point is carried by that joint. FROM+X,Y,Z: the point from that

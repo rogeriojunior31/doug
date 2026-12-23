@@ -1,0 +1,73 @@
+# doug:biped: the stances a person on two legs is hit, knocked down and gets up in. Include it last
+# in a model block whose joints are hips, chest, head, arm, elbow, hand, thigh, shin and foot (.L
+# and .R, as `doug new duelist` has them), after a stance of its own named `ready` that every one
+# here starts from (`stance ready from=guard`): the hands keep their grip. Moves are in `h`, the
+# hips' height, so one stance fits a small body and a tall one. Clips: doug:biped-clips.
+stance reel-hit from=ready
+move hips 0,-.04h,-.08h
+turn hips -6,0,0
+turn chest -24,6,0
+turn head -18,0,0
+stance reel-jolt from=ready
+move hips 0,-.06h,-.1h
+turn hips -8,0,0
+turn chest -24,8,0
+turn head -10,0,4
+stance reel-daze1 from=ready
+move hips 0,-.05h,0
+turn chest 12,0,7
+turn head 16,0,9
+stance reel-daze2 from=ready
+move hips 0,-.06h,0
+turn chest 12,0,-7
+turn head 16,0,-9
+stance fall-tip from=ready
+move hips 0,-.05h,-.25h
+turn hips -40,0,0
+turn chest -14,0,0
+turn head 12,0,0
+reach foot.L foot.L+0,0,.12h on=hips
+reach foot.R foot.R+0,0,.2h on=hips
+reach hand.L hand.L+.15h,.2h,0 on=chest
+reach hand.R hand.R+-.15h,.2h,0 on=chest
+stance fall-flat from=ready
+move hips 0,-.8h,-.55h
+turn hips -86,0,0
+turn chest 0,0,0
+turn head 14,0,0
+reach foot.L foot.L+0,0,.05h on=hips
+reach foot.R foot.R+0,0,.05h on=hips
+reach hand.L hand.L+.1h,.15h,0 on=chest
+reach hand.R hand.R+-.1h,.15h,0 on=chest
+stance rise-sit from=ready
+move hips 0,-.78h,-.3h
+turn hips -30,0,0
+turn chest 34,0,0
+turn head 6,0,0
+reach foot.L foot.L+0,0,.55h
+reach foot.R foot.R+0,0,.4h
+reach hand.L hand.L+.05h,.15h,-.2h on=hips
+reach hand.R hand.R+-.05h,.15h,-.2h on=hips
+stance rise-kneel from=ready
+move hips 0,-.42h,-.1h
+turn hips 6,0,0
+turn chest 18,0,0
+turn head -6,0,0
+reach foot.L foot.L+0,0,.28h
+reach foot.R foot.R+0,.03h,-.42h
+stance die-knees from=ready
+move hips 0,-.48h,-.05h
+turn hips 4,0,0
+turn chest 22,0,0
+turn head 20,0,0
+reach foot.L foot.L+0,.02h,-.4h
+reach foot.R foot.R+0,.02h,-.4h
+stance die-heap from=ready
+move hips 0,-.8h,.35h
+turn hips 82,0,0
+turn chest 4,0,0
+turn head -24,0,10
+reach foot.L foot.L+0,0,-.05h on=hips
+reach foot.R foot.R+0,0,-.05h on=hips
+reach hand.L hand.L+.12h,.2h,0 on=chest
+reach hand.R hand.R+-.12h,.2h,0 on=chest

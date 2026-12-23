@@ -25,7 +25,11 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
     use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]    a part's solids round that joint
     include FILE                        a file's lines here (a file of parts: helms, shields);
                                         `include doug:quadruped` Doug's four-legged skeleton and
-                                        stances (`doug spec quadruped`; clips: doug:quadruped-clips)
+                                        stances (`doug spec quadruped`; clips: doug:quadruped-clips);
+                                        `include doug:biped` after `stance ready from=guard`: a
+                                        person's hit, fall and get-up stances (doug:biped-clips:
+                                        hurt, recoil, dazed, fall, getup, die). `KEY=VALUE` after
+                                        the name fills the file's `${KEY}` (`yaw=70`)
     build JOINT [long=K] [wide=K] [thick=K] [mirror]   reshape when the block ends (0.25 to 4):
         long: the bone that ends at JOINT K times as long (the thigh is `build shin.L long=`);
         wide: its offset across (shoulders: `build arm.L wide=1.3 mirror`); thick: the solids

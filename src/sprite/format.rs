@@ -267,11 +267,41 @@ thread_local! {
 
 /// A file `include` or `style` names: one of Doug's own (`doug:NAME`, built into the program:
 /// `spec::library`), or the reader's.
-fn fetch(load: &Loader, name: &str) -> Result<String, String> {
-    match name.strip_prefix("doug:") {
-        Some(n) => crate::spec::library(n).map(|t| t.to_string()).ok_or_else(|| format!("no doug:{} (has: {})", n, crate::spec::library_names())),
-        None => load(name),
+/// An included file's text: `doug:NAME` is one built into Doug, else the loader reads it. After
+/// the name, `KEY=VALUE` words fill the file's `${KEY}`; a `param KEY DEFAULT` line in the file
+/// gives a value when the include gives none, and names what it takes.
+fn fetch(load: &Loader, words: &[&str]) -> Result<String, String> {
+    let name = words.first().copied().ok_or("include: missing file")?;
+    let text = match name.strip_prefix("doug:") {
+        Some(n) => crate::spec::library(n).map(|t| t.to_string()).ok_or_else(|| format!("no doug:{} (has: {})", n, crate::spec::library_names()))?,
+        None => load(name)?,
+    };
+    let mut vals: Vec<(String, String)> = Vec::new();
+    let mut body = String::with_capacity(text.len());
+    for l in text.lines() {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        if w.first() == Some(&"param") {
+            let [_, k, v] = w[..] else { return Err(format!("{}: param KEY DEFAULT", name)) };
+            vals.push((k.to_string(), v.to_string()));
+        } else {
+            body.push_str(l);
+            body.push('\n');
+        }
     }
+    for kv in &words[1..] {
+        let (k, v) = kv.split_once('=').ok_or_else(|| format!("include {}: '{}' is not KEY=VALUE", name, kv))?;
+        match vals.iter_mut().find(|p| p.0 == k) {
+            Some(p) => p.1 = v.to_string(),
+            None => {
+                let has: Vec<&str> = vals.iter().map(|p| p.0.as_str()).collect();
+                return Err(format!("include {}: no '{}' (takes: {})", name, k, if has.is_empty() { "nothing".to_string() } else { has.join(", ") }));
+            }
+        }
+    }
+    for (k, v) in &vals {
+        body = body.replace(&format!("${{{}}}", k), v);
+    }
+    Ok(body)
 }
 
 /// Says that a file was read (the main file and each one it includes), for whoever listens.
@@ -527,8 +557,9 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 s.model = model.take();
             } else if let Some(file) = line.strip_prefix("include ") {
                 // A file of parts (or any model lines), read as if written here.
-                let file = file.trim();
-                let t = fetch(load, file).map_err(err)?;
+                let words: Vec<&str> = file.split_whitespace().collect();
+                let file = words.first().copied().unwrap_or("");
+                let t = fetch(load, &words).map_err(err)?;
                 for l in t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("# ") && *l != "#") {
                     m.line(l).map_err(|e| err(format!("{}: {}", file, e)))?;
                 }
@@ -547,7 +578,8 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 s.h = h.parse().map_err(|_| err("size is WxH".to_string()))?;
             }
             "style" | "include" => {
-                let t = fetch(load, arg(1)?).map_err(err)?;
+                arg(1)?;
+                let t = fetch(load, &words[1..]).map_err(err)?;
                 read_into(s, &t, load, ink_set, depth + 1).map_err(|e| format!("{}: {}", arg(1).unwrap_or(""), e))?;
             }
             "ink" => {

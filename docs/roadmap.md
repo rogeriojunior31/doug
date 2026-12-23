@@ -343,8 +343,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   (a throw's speed and gravity) would make it one line.
 - [ ] Move and reaction templates with timing targets (`contact=80ms`, lead-in from the guard)
   and clip libraries retargeted by joint names, so a new fighter gets its moves from a library
-  plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,
-  guard break, charge hold, a boss's phase change.
+  plus overrides. Done: reactions, `doug:biped` and `doug:biped-clips` (hurt, recoil, dazed,
+  fall on the back, getup, die on the face) from the body's `ready`, sized by `h`, the yaw an
+  include parameter. Missing: run, juggle hit, guard break, charge hold, a boss's phase change,
+  and attacks; timing targets. Found: a stance from `ready` keeps the hands' grip, so a lying
+  body holds its sword where the guard held it.
 - [ ] File composition: `include`, stance and clip inheritance across files, shared `lint allow`.
 - [x] The full export: the heavy fighter with every side sheet in 2.05 s instead of 3.8 s, the
   same bytes (its 29 files and the medium fighter's 17 compared). Found: `--split-fx` copied the

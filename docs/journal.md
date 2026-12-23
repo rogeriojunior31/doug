@@ -233,3 +233,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   far sword on a joint of its own: the first key written from the hand's rest left the sword in
   the air beside the body, since the hand in the cut is elsewhere, so `on=hand.R` carries the
   point by the hand as posed, and the whole flight reads as a throw.
+- Reactions for people: every humanoid enemy of the game writes its own hurt, dazed and die on
+  the same joints. `doug:biped` gives them from the body's own `ready` stance, sized by a new
+  unit, `h` (the hips' height), and `include ... yaw=70` takes the side as a parameter. Tried on
+  the duelist (hips 22) and a copy of the game's skeleton guard (hips 33): the same lines fall
+  each on its back and get each up. The first names clashed with the bodies' own stances
+  (`struck`, `jolt`): the library's now carry what they do (`reel-`, `fall-`, `rise-`, `die-`).
+  From the front (yaw 0) a fall backward does not read; at 70 it does.
