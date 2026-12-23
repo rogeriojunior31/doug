@@ -250,8 +250,9 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] `doug build JOBS [--jobs N]`: the lines are export and sprite commands, run in one process
   with one thread budget, sharing drawn models. Done: the game's 120 jobs (206 files, byte for
   byte the same) take 25.8 s, against 43 s in 4 processes and 114-172 s before this phase.
-- [ ] The game's build script writes a JOBS file and calls `doug build` instead of its own
-  process pool; required clips and events (`require` lines) checked by Doug.
+- [x] The game's build script writes a JOBS file of what changed and calls `doug build` once
+  (falling back to one process a sheet with an older Doug). Same bytes on its stage jobs.
+- [ ] Required clips and events (`require` lines) checked by Doug, not by the game's script.
 - [x] Faster PNG (table CRC, bit reversal, matches compared 8 bytes at a time), and
   `render::draw` trying solids nearest first, only those whose ball reaches the row, and
   stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid
