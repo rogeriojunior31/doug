@@ -277,15 +277,41 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 
 ### Phase 2b: fluid motion (body, cloth and weapons)
 
-Movement reads stiff. The engine should give weight and flow with one line, not frame-by-frame
-tuning. A review of the references' technique (timing budgets, arcs, overlap) is in progress;
-its numbers and the final list replace these items.
+Movement reads stiff, and the causes are in the engine: `Pose::blend` (`src/model/pose.rs`)
+moves every joint with one shared ease, so hips, arm, hand and blade start and stop together; the
+default `in-out` ease stops at every key, and `ease=spline` reaches model stances as linear; blades
+are welded to the hand and every `loose` joint swings on one fixed spring (2.4 Hz); a first key with
+`tween=` tweens from itself (0 px changed); held frames change nothing; feet pin only within 1
+unit, so they slide. Technique numbers: a sword attack is about 100/50/50/50/100/50 ms, a spear
+200/50/50/50/150/50, a hammer 250/50/50/50/300/100 (follow-through held longest, one smear frame);
+hit-stop grows with the blow, 40-110 ms for light hits and 120-200 ms for heavy ones; joints break
+in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a GIF looked at.
 
-- [ ] Easing per key and per joint, and arcs for end effectors instead of straight paths.
-- [ ] Overlap: child joints lag their parents; anticipation, overshoot and settle generated.
-- [ ] Weight: hips and spine shift with the centre of mass, feet stay planted.
-- [ ] Secondary motion: weapons, cloth, hair and tails on springs with follow-through.
-- [ ] Life in holds (breathing) and timing presets by move weight and by character.
+- [ ] Overlap down the chain: `overlap=MS` on a clip (or a `lead` chain on the model) gives each
+  joint its own ease, delayed by its depth. A `check --motion` metric "lockstep". Done when: the
+  hips turn a frame before the hand and the hand before the blade in a heavy swing, lockstep
+  under 50%.
+- [ ] Flowing keys: `ease=spline` (and a `flow` default) blends model joints through the keys
+  before and after (quaternion spline). Metric "stops". Done when: a walk without
+  `ease=linear` reads as arcs.
+- [ ] Overshoot and settle: `ease=back`, `settle=MS` (two frames past the target and back),
+  default on contact and recovery. Done when: a heavy swing ends with a 1-2 px overshoot and
+  no new pops.
+- [ ] Springs on any joint: `spring=f,z,r` (frequency, damping, response) on `joint` lines,
+  generalising the fixed `loose` spring; blades lag on the wind-up and overshoot on contact;
+  chains of springs for tails. Done when: two blades stop moving in parallel, `torn` stays 0.
+- [ ] Life on holds: `breathe=2.2s amp=1` on a model; a "dead hold" fault for a frame over
+  100 ms (not hit-stop) that changes 0 px. Done when: idles breathe over about 2 s.
+- [ ] Weight presets: `weight=light|medium|heavy` on a clip and `style=brute|nimble` on a
+  model set anticipation, follow-through, recovery, hit-stop, overlap and spring stiffness from
+  the numbers above. Done when: a game's own clip retiming script is no longer needed.
+- [ ] Planted feet and weight shift: `plant foot.L`, auto-plant within 3 units, `shift=auto`
+  puts the hips over the support foot; metric "slide". Done when: feet hold still in a light jab.
+- [ ] Impact frames: `frame impact` (squash, hit-stop by weight, shake, optional flash), and one
+  generated in-between when the trunk jumps more than 12 px.
+- [ ] A first key's `tween` starts from rest or the guard, not from itself (or warns).
+- [ ] `check --motion` gains lockstep, stops, dead hold, slide and hand-path straightness, made
+  gates once tuned.
 
 ### Phase 3: bodies, roster and bosses
 
