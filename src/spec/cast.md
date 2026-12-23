@@ -8,7 +8,8 @@
 
 `doug make FILE --variant all` draws every one: a folder each, `cast.png` with all side by side, and
 a line each with what was found. `--variant NAME` draws one. `--each SLOT=A,B,C` mixes values not
-named in the file (`--each palette=red,blue --each size=0.8,1` makes four). `doug export FILE
+named in the file (`--each palette=red,blue --each size=0.8,1` makes four); `--pick N [--seed
+S]` keeps N of the mixes, the same N for the same seed: a crowd from one file. `doug export FILE
 --format aseprite --variant all -o NAME.json` writes a sheet each, `NAME.VARIANT.json`.
 
 - Slots go at the top, above the lines that use them. Commas inside a value are fine in the file.

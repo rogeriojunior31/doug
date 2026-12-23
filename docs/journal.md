@@ -199,3 +199,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   weapon, effects, Godot) 3.7 s. Found and fixed on the way: `--godot` failed after writing when
   `-o` had no `.json`. Normals and packed draw the clips a second time (62 ms becomes 384 ms) and
   the side sheets' writing is not timed: about 0.7 s of each option goes unseen by `DOUG_TIME`.
+- What the agent sees: the skill had the new features, the MCP's cards did not (`build`,
+  `breathe=`, `frame impact`, `--godot`, `--weapon`, `doug contact` on none). A script found 7
+  lines, 19 settings and 21 options on no card; they are all on one now, a `game` card added, and
+  a test reads the parsers and USAGE so it cannot happen again. The skill gained a task table,
+  `reference/game.md` and two scripts (review a cast, export it for Godot), both run by the skill
+  check. `motion.md` stays one file: it is all hand-drawn rows and bones, already apart from the
+  model clips in `model.md`.

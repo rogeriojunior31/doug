@@ -20,6 +20,14 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
         X,Y,Z a little inside the front of the face; the first is worn until a stance says `face NAME`
     cut SHAPE ...                       taken out of the solid above
     show VIEW [stance=NAME] [yaw=DEG]   a drawing; `main` is the main one; 0 front, 90 right, 180 back
+    part NAME ... end part              solids, cuts and points kept to put on a joint later;
+                                        `@` is the joint, X,Y,Z are from it
+    use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]    a part's solids round that joint
+    include FILE                        a file's lines here (a file of parts: helms, shields)
+    build JOINT [long=K] [wide=K] [thick=K] [mirror]   reshape when the block ends (0.25 to 4):
+        long: the bone that ends at JOINT K times as long (the thigh is `build shin.L long=`);
+        wide: its offset across (shoulders: `build arm.L wide=1.3 mirror`); thick: the solids
+        JOINT carries. Solids, points and reaches follow; the feet stay on the ground
 
     ball X,Y,Z r=R|RX,RY,RZ
     limb X,Y,Z X,Y,Z ... r=R|R0,R1|one a point [flat=K across=X,Y,Z]
@@ -30,6 +38,8 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
 
 - A detail under 1.5 px breaks up: draw eyes and mouth with `face`. A head: 7 px wide or more, 11 for a face with a mouth. `doug new duelist` has four faces.
 - Big solids first (trunk, head, limbs), look, then clothes and gear.
+- A taller or stockier version of a body: `build` lines, not new numbers on every solid. Look at it at
+  rest: a stance whose reach puts a foot on a fixed point bends a longer leg instead.
 - A hood: a ball with a `cut` ball in front, and a dark ball inside for the shade.
 
 ```char

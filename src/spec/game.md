@@ -1,0 +1,36 @@
+# game: a character for a game, from timing to the engine
+
+The order: a body (`model`), clips with weights and hits, every clip checked, then the sheet.
+
+1. Each attack clip: `weight=light|medium|heavy` on its line, the hitting frame `frame impact
+   event=hit` (the weight's hit-stop and shake), the wind-up `frame anticipation`, `ease=back` on
+   the recovery. Idle and guard: `breathe=chest`.
+2. `require clips idle,walk,light,hurt` and `require event hit in light,heavy` at the top: `doug
+   check` fails while the game would miss one.
+3. `doug check FILE --motion`: each clip's frames, length, dead hold, and what moves wrong.
+4. `doug contact FILE`: `out/NAME/contact.png`, every clip in a row, each frame's ms, events framed
+   yellow, the hitting frame red with its hit-stop. Look at it: is the hit where the game needs it?
+5. The sheet: `doug export FILE --format aseprite -o OUT.json` and what the game reads:
+
+    --trim                 frames cut to their pixels and packed (the JSON keeps the cell)
+    --godot                also OUT.tres, a Godot 4 SpriteFrames (implies --trim): an animation a
+                           clip, loops, ms; events, hitstop, points, areas, hulls as metadata
+    --hitstop data         hit-stops as data on the frame, not as repeated frames
+    --points NAME,...      each frame's place of a model `point` (a blade's tip)
+    --areas JOINT,...      hit areas as capsules round those joints' solids; --hull N: polygons
+    --normals              OUT_n.png from the solids, for 2D lights
+    --packed [--colours N] [--skins P,...]   one RGBA texture: palette index, normal, shine
+    --mask JOINT,...       OUT_mask.png: what those joints carry; --weapon: it on its own atlas
+                           (OUT_weapon.png and .json) to draw over the body exported without it
+    --split-fx             effects (trails, sparks) on OUT_fx.png, off the body
+    --palette all | --variant all    a sheet each colourway or version
+
+6. Many sheets: a jobs file, a line each as typed after `doug` (`export ...`, `sprite ...`), run by
+   `doug build JOBS [--jobs N] [--force]`: one process, every core, skipping what has not changed.
+
+    sheet KEY [JSON]       a field written into the sheet as given, for the game's own use
+    require colours N      at most N colours together (an indexed palette); check names pairs to merge
+
+- `-o` names the JSON: `fighter.json` gives fighter.png, fighter.tres, fighter_n.png.
+- A clip the game loops says `loop`; every other plays once and holds its last frame.
+- Change the file, never the sheet: the next export replaces it.

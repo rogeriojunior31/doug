@@ -14,6 +14,7 @@ const CARDS: &[(&str, &str)] = &[
     ("style", include_str!("style.md")),
     ("cast", include_str!("cast.md")),
     ("scene", include_str!("scene.md")),
+    ("game", include_str!("game.md")),
 ];
 
 /// Whole characters `doug new NAME` starts from.
@@ -69,6 +70,8 @@ pub fn about(word: &str) -> Option<&'static str> {
         "bone" | "angle" => "rig",
         "slot" | "variant" | "extends" | "parts" | "place" => "cast",
         "pass" | "style" => "style",
+        "require" | "sheet" => "game",
+        "part" | "use" | "include" | "build" | "point" | "face" => "model",
         "sprite" => "start",
         _ => return None,
     })
@@ -141,6 +144,96 @@ mod tests {
         if let Ok(p) = std::env::var("DOUG_GUARD") {
             let _ = std::fs::write(p, whole);
         }
+    }
+
+    /// Words the program reads that are not for an agent: legacy app lines and internals, each
+    /// with why. Add one here only with its reason.
+    const NOT_ON_A_CARD: &[(&str, &str)] = &[
+        ("f", "a spring's frequency, written f=HZ on the frame card"),
+        ("z", "a spring's damping, written z=DAMPING on the frame card"),
+        ("r", "a spring's or disc's radius, written r=R"),
+        ("use", "pose/reach use=NAME and model `use NAME`, on the frame and model cards"),
+        ("sparks", "the `sparks` pass, on the style card"),
+        ("glints", "the `glints` pass, on the style card"),
+        ("color", "glints/sparks color=, on the style card"),
+        ("--help", "doug help"),
+        ("--version", "doug --version"),
+        ("--out", "the long form of -o"),
+        ("--dir", "doug setup's folder"),
+        ("--json", "a machine report, for tools"),
+        ("--summary", "a short report, for tools"),
+        ("--port", "doug live's port"),
+        ("--no-open", "doug live without a browser"),
+        ("--done", "doug notes --done, in the skill"),
+        ("--odd", "doug lint for odd frames"),
+        ("--strict", "doug lint as fails"),
+    ];
+
+    /// The words a source file's `match` arms take (`"word" =>`, at a block's depth).
+    fn arms(src: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for l in src.lines() {
+            let t = l.trim_start();
+            let depth = l.len() - t.len();
+            if (depth == 8 || depth == 12) && t.starts_with('"') {
+                if let Some((head, _)) = t.split_once(" =>") {
+                    if head.split(" | ").all(|w| w.len() > 2 && w.starts_with('"') && w.ends_with('"')) {
+                        out.extend(head.split(" | ").map(|w| w.trim_matches('"').to_string()));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The settings a source file reads by name (`kv.get("k")`, `known(&["k", ...])`).
+    fn settings(src: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for (open, close) in [("kv.get(\"", "\""), ("known(&[", "]")] {
+            for part in src.split(open).skip(1) {
+                let inner = part.split(close).next().unwrap_or("");
+                let quoted = |w: &&str| open.starts_with("kv") || (w.starts_with('"') && w.ends_with('"'));
+                out.extend(inner.split(',').map(|w| w.trim()).filter(quoted).map(|w| w.trim_matches('"').to_string()).filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase() || c == '-')));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_line_setting_and_option_the_program_reads_is_on_a_card() {
+        let all = card("all").unwrap();
+        let on = |w: &str| {
+            let b = all.as_bytes();
+            all.match_indices(w).any(|(i, _)| {
+                let before = i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'-');
+                let j = i + w.len();
+                let after = j >= b.len() || !(b[j].is_ascii_alphanumeric() || b[j] == b'-');
+                before && after
+            })
+        };
+        let excused = |w: &str| NOT_ON_A_CARD.iter().any(|e| e.0 == w);
+        let mut missing = Vec::new();
+        for src in [include_str!("../model/parse.rs"), include_str!("../sprite/format.rs")] {
+            for w in arms(src) {
+                if !on(&w) && !excused(&w) {
+                    missing.push(format!("line or pass `{}`", w));
+                }
+            }
+            for k in settings(src) {
+                if !all.contains(&format!("{}=", k)) && !excused(&k) {
+                    missing.push(format!("setting `{}=`", k));
+                }
+            }
+        }
+        let usage = crate::cli::USAGE;
+        for f in usage.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).filter(|w| w.starts_with("--") && w.len() > 3) {
+            if !on(f) && !excused(f) {
+                missing.push(format!("option `{}`", f));
+            }
+        }
+        missing.sort();
+        missing.dedup();
+        assert!(missing.is_empty(), "on no card (put each on the card an agent reads for it, or in NOT_ON_A_CARD with why): {:?}", missing);
     }
 
     #[test]

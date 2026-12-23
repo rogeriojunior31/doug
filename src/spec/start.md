@@ -6,7 +6,11 @@
 2. `doug make my.char`: writes `out/my/look.png` (every view and every clip's frames), a GIF a
    clip, `fix.png` (the pixels to fix, marked) and prints what to fix, worst first, and how.
 3. Look at `look.png`. Change the file. Make again, until nothing fails and it looks right.
-4. `doug export my.char --format aseprite -o my.json`: the sheet for a game.
+4. `doug export my.char --format aseprite -o my.json`: the sheet for a game (the `game` card).
+
+On the way: `doug make FILE --clips A,B` draws only those clips, `--set SLOT=VALUE` a slot's value;
+`doug look FILE --clip NAME --frames 4-7` four frames large with what moved, `--view NAME` a
+drawing, `--area X0,Y0,X1,Y1` one part; `doug contact FILE` every clip's timing on one sheet.
 
 A file is lines, top to bottom: size, colours, outline, the body (a `model`, or `rows` of pixels),
 then clips. `# ` starts a comment. A whole one:

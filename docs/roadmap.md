@@ -343,6 +343,10 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,
   guard break, charge hold, a boss's phase change.
 - [ ] File composition: `include`, stance and clip inheritance across files, shared `lint allow`.
+- [x] The cards cover the language: a test fails on any line, setting or option on no card; a `game`
+  card; the skill's task table, `reference/game.md` and two scripts for a cast. Done: 7 lines, 19
+  settings and 21 options had been on no card (the MCP's agents never saw `build`, `breathe=`,
+  `--godot`); all are on one now.
 - [x] A contact sheet of every clip with durations, event and hit-stop frames marked: `doug
   contact`. Done: the light fighter's light, heavy, kick and dazed on one sheet in 0.27 s, the
   hits framed and their stops (40, 90, 40 ms) read off it.

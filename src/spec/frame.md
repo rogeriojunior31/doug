@@ -23,3 +23,6 @@ A pixel to correct in one frame: `over dots #rrggbb X,Y X,Y`, or `set SEL to=C`.
 
     follow SEL to=GROUP|BONE|body [lag=N] [drag=D]     in a clip, outside frames: a cape or tail
                                                        that moves N frames late
+    follow SEL to=PARENT f=HZ z=DAMPING [r=R] [slack=PX]   the same as a spring: f 1.2 to 3 for
+                                                       cloth, z .25 to .4 one overshoot, slack the most it trails
+    pose BONE use=NAME / reach BONE ... use=NAME       draw the bone from its drawing NAME

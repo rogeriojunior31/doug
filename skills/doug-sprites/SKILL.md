@@ -34,6 +34,24 @@ The user wants a picture, not a file format.
 - Neither: run `install.sh` or `install.ps1` from the Doug checkout or download (or `cargo build
   --release` there, and call `target/release/doug`), then `doug setup` for the MCP server.
 
+## Find what you need
+
+Read only what the task needs: the row, then its cards and its file. A line on no card does not
+exist; do not guess one.
+
+| The task | Cards (`doug spec`) | Read | Run |
+|---|---|---|---|
+| A new character, creature or animal | `start`, `model`, `stance` | [model.md](reference/model.md) | steps 2 and 3 below |
+| Animate it | `clip`, `frame` | [model.md](reference/model.md), "Clips of a model" | step 4 |
+| A fighter or enemy for a game, its sheet, Godot | `game`, `clip` | [game.md](reference/game.md), [export.md](reference/export.md) | `doug contact`, `doug export --godot` |
+| A whole cast for a game | `game`, `cast` | [game.md](reference/game.md), "A whole cast" | `scripts/review-cast.sh`, `scripts/export-cast.sh` |
+| Versions: colours, gear, sizes, a crowd | `cast`, `colour` | [templates.md](reference/templates.md) | `doug make --variant all`, `--each`, `--pick` |
+| Gear shared by many bodies; taller or stockier ones | `model` (`part`, `use`, `build`) | [model.md](reference/model.md) | |
+| An effect: fire, blast, magic | `item`, `clip` | | `doug new burst` |
+| Under 30 px, pixels by hand, bones over a drawing | `rows`, `rig` | [rows.md](reference/rows.md), [drawing.md](reference/drawing.md), [motion.md](reference/motion.md) | |
+| Several characters and scenery on one picture | `scene` | step 7 below | `doug scene` |
+| A fault you do not understand | `fix` | [quality.md](reference/quality.md) | `doug look` |
+
 ## 1. Read the cards
 
 ```sh
@@ -43,7 +61,8 @@ doug spec stance
 ```
 
 Read `clip` before animating, `item` for effects, `colour` for ramps, `cast` for versions, `scene` for
-several characters on one picture, and `fix` when a message is unclear. The cards are the language; do not guess a line that is not on one.
+several characters on one picture, `game` for a game's character and its sheet, and `fix` when a
+message is unclear. The cards are the language; do not guess a line that is not on one.
 
 **Done when** you can say which joints and solids your subject needs, and its size in pixels.
 
@@ -137,6 +156,7 @@ doug export fox.char --format aseprite -o fox.json
 
 Writes `fox.png` beside its JSON (a row a clip, frame tags, durations). `--variant all` writes a sheet
 a version, `--normals` a normal map, `--godot` a Godot 4 `SpriteFrames` (`fox.tres`). More: [export.md](reference/export.md).
+For a game, the whole way from clips to the engine, and a whole cast at once: [game.md](reference/game.md).
 
 **Done when** the files exist and you have looked at the sheet.
 
@@ -169,6 +189,7 @@ the same frame.
 ## More
 
 - `doug setup` prints how to connect Claude, Cursor, VS Code, Codex or another app to the MCP server.
+- [reference/game.md](reference/game.md): a character for a game, from timing to Godot; `scripts/` checks and exports a cast.
 - [reference/model.md](reference/model.md): bodies from solids, in order, and what goes wrong.
 - [reference/motion.md](reference/motion.md): timing and clip recipes for drawings made by hand (groups, bones).
 - [reference/quality.md](reference/quality.md): each check and the pixel-art rule behind it.

@@ -10,6 +10,10 @@ For a small character (under about 30 px), where each pixel is a decision.
     view NAME ... end        another drawing
     group NAME SEL           cells the clips move: `group head chars=hs rows=0-6`
     glint X,Y                two bright pixels
+    mark X0,Y0 X1,Y1 C       a seam: a stroke of C over ink, main drawing only
+    flicker C #rrggbb        a flat region's colour on odd frames
+    spark 0|1 X,Y            a spark pixel on even (0) or odd (1) frames; sparks-need C: only while C shows
+    lamp X,Y r=R #rrggbb     a local light (`pass lamp` uses it)
 
 Leave an empty pixel round the drawing for the outline. `doug sprite FILE --grid -o F.txt` writes
 the rows one char a pixel, with rulers, to edit and paste back.

@@ -3,7 +3,7 @@
 (A model has joints already: see `stance`.)
 
     bone NAME SEL pivot=X,Y [parent=BONE] [tip=X,Y] [fill=F] [behind] [steady] [planted]
-         [visible=F] [angles=N] [limit=A0,A1]
+         [visible=F] [angles=N] [limit=A0,A1] [method=cleanedge|rotsprite]
         owns the cells SEL picks and turns about pivot, its children with it. tip: what `reach`
         puts on a point; steady: keeps its angle on screen (a foot); planted: its hem stays on the
         ground, its top goes with the parent (a robe's skirt under a torso that moves);

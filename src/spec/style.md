@@ -10,6 +10,10 @@
         fixed tones, so use it with a model
     pass aa [mix=0.5]                softens the stairs of the outline, after `outline`
     pass despeckle [times=2]         lone tones join their neighbours
+    pass lamp [near=.55] [mix=.42] [mix-odd=.5] [far=.3]    edges facing the `lamp` light up, warmed
+    pass lift-dark [below=.13]       a shaded edge darker than this climbs a step
+    pass glints [color=#f6f8fb]      draws the `glint` points; pass sparks [color=#ffd25a] the sparks
+    pass clean [perfect=1] [orphans=1] [notches=0]   tidies cells a free turn put on the grid
 
 For a model:
 

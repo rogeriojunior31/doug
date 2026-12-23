@@ -10,7 +10,7 @@
     ring X,Y r=R|RX,RY COLOUR [dotted]
     burst X,Y r=R COLOUR [tip=COLOUR] [core=COLOUR]               a hit
     puff X,Y r=R COLOUR [inner=COLOUR]                            dust
-    disc X,Y r=R colours=C,C,...
+    disc X,Y r=R colours=C,C,...  [stops=S,...] [pad=P]: rings; the stops pick each ring's colour
     pillar X0,Y0 X1,Y1 COLOUR [edge=COLOUR]                       a column of light
     pic NAME X,Y        piece NAME X,Y [angle=A]        held BONE X,Y [angle=A]
 

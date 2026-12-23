@@ -10,6 +10,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug export --godot` with an `-o` that does not end in `.json` wrote the sheets and then failed:
   it read the JSON at the path as given, not at `OUT.json` where the export writes it.
 
+### Added (the agent finds what it needs)
+
+- `doug spec game`: a card for a game's character, from weights and hits to `doug contact` and
+  every export option (`--godot`, `--weapon`, `--packed`, `--areas`, jobs files). The `model`,
+  `clip`, `frame`, `cast`, `style`, `rows`, `rig`, `item` and `start` cards gain the lines and
+  options they lacked (`part`, `use`, `include`, `build`, `breathe=`, `frame impact`, `tension=`,
+  spring followers, `--pick`, the lamp, lift-dark, glints, sparks and clean passes, `mark`,
+  `flicker`, `spark`, `method=`, the `look` and `make` options).
+- A test fails when a line, setting or option the program reads is on no card, so the cards (what
+  the MCP serves) cannot fall behind again.
+- The skill: a "Find what you need" table (task, cards, file, command), `reference/game.md` (a
+  character for a game, from timing to Godot, and what goes wrong), and `scripts/review-cast.sh`
+  and `scripts/export-cast.sh` (check and contact-sheet a folder of characters; export them all in
+  one `doug build`), installed by `doug setup` and run by the skill check.
+
 ### Added (a contact sheet)
 
 - `doug contact FILE.char [--clips A,B] [--scale N]`: every clip on one sheet, each frame with its

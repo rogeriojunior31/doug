@@ -4,7 +4,7 @@ mod live;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const USAGE: &str = "doug: pixel-art characters and animations from text files
+pub const USAGE: &str = "doug: pixel-art characters and animations from text files
 
   doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
       everything at once: one picture of all views and frames, a GIF a clip, and what to fix
