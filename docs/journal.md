@@ -113,3 +113,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   smear is laid over after). `render::draw_both` returns both; the bare job is folded into the
   trailed one when both are new. One core: 1410 to 1308 ms, 2838 to 2691, 3457 to 3283 on the
   three fighters; sheets and split effects byte for byte.
+- More waste: with loose joints each frame was its own drawing even when its final pose equalled
+  another's (18 of 340, 21 of 361, 39 of 353 on the three fighters). Jobs are now keyed by the
+  pose itself (its exact numbers, yaw, trail) and the duplicates copied. One core: 1308 to 1252,
+  2691 to 2520, 3283 to 2959 ms; sheets, split effects and `check --motion` byte for byte.

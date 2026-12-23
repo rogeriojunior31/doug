@@ -349,6 +349,21 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             steady.push(names);
         }
     }
+    // Frames that came to the very same pose (a hold, a loose joint at rest) are drawn once.
+    let mut first: HashMap<String, usize> = HashMap::new();
+    let mut copies: Vec<(usize, Job)> = Vec::new();
+    let mut once: Vec<Job> = Vec::new();
+    for j in jobs {
+        let key = format!("{:?} {} {:?} {}", j.pose, j.yaw, j.trail, j.bare.is_some());
+        match first.get(&key) {
+            Some(&u) => copies.push((u, j)),
+            None => {
+                first.insert(key, once.len());
+                once.push(j);
+            }
+        }
+    }
+    let jobs = once;
     let drawn = each(&jobs, |j| {
         let (g, bare, o) = render::draw_both(&m, s.w, s.h, &j.pose, j.yaw, &steps, j.trail.as_ref().map(|t| (&t.0, &t.1[..])));
         (pack(g), bare.map(pack), whose(o))
@@ -362,6 +377,18 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
         let (name, cells) = &mut made[j.place];
         *cells = g;
         own.pics.insert(name.clone().unwrap_or_default(), (j.yaw, o));
+    }
+    for (u, j) in &copies {
+        let src = &jobs[*u];
+        for (from, to) in [(Some(src.place), Some(j.place)), (src.bare, j.bare)] {
+            let (Some(from), Some(to)) = (from, to) else { continue };
+            let cells = made[from].1.clone();
+            let pic = own.pics.get(made[from].0.as_deref().unwrap_or_default()).cloned();
+            made[to].1 = cells;
+            if let Some(p) = pic {
+                own.pics.insert(made[to].0.clone().unwrap_or_default(), p);
+            }
+        }
     }
     // A loop's shading is steadied, when each of its frames has a drawing of its own.
     for names in &steady {

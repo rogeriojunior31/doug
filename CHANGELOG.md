@@ -40,6 +40,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- Frames that come to the very same pose (holds, loose joints at rest) are drawn once and copied:
+  5 to 11% of a fighter's drawings, 4 to 10% off its model drawing, the same pictures.
 - A model frame with a trail is traced once for both its drawings (with the smear, and the bare
   body `--split-fx` and `check --motion` use): 5 to 7% off the fighters' model drawing, the same
   pictures.
