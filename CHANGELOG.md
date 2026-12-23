@@ -16,6 +16,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   sheet, up to 2 GB for a large one) and sums its checksum a block at a time; a model's drawings
   turn into rows without a string per pixel. A fighter's sheet exports in 1.75 s instead of 3 s.
   Every output is byte for byte the same.
+- A model's solids are tried nearest first, only those that reach the row, and a ray stops once it
+  is behind the nearest solid met: the game fighters' sheets export in 1.0 to 2.0 s instead of 3.0 to
+  6.6 s, the same bytes. The PNG checksum takes one step a byte and matches are compared 8 bytes at
+  a time.
+- An export draws its clips on all the cores too, and `DOUG_THREADS=N` caps every pool in Doug
+  (for a build that runs several Doug processes at once).
 
 ### Added (events)
 

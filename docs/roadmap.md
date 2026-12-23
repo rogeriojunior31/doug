@@ -241,16 +241,19 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   `%` per 5552 bytes. Drawings become rows without a string per pixel. `doug sprite` without a
   clip draws no clip. Done when: the game's 218 outputs are byte-identical, `regress.sh` passes,
   the full build is about twice as fast.
-- [ ] A sheet's clips render in parallel (the model's thread pool moved to a shared module);
-  `pieces`/`held` computed once per sprite, not per clip. Done when: a fighter sheet's serial
-  clip time drops below 0.1 s, same bytes.
+- [x] A sheet's clips render in parallel (the model's thread pool moved to `src/par.rs`, capped by
+  `DOUG_THREADS`). Done: a fighter's 35 clips render in 0.1 s, same bytes. Not yet: `pieces` and
+  `held` are still worked out again for each clip.
 - [ ] One model pose per palette set: `--palette all` and a batch posing the geometry once and
   swapping ramps per colourway. Done when: a fighter's two colourways cost about one render.
 - [ ] `doug build MANIFEST`: one process builds a whole fighter (variants, palettes, directions,
   required clips and events) with one thread budget (`DOUG_THREADS`), caching parsed models.
   Done when: a fighter builds in one call, the game's job pool goes, one build fills the CPU.
-- [ ] Faster PNG (table CRC, table bit reversal), and `render::draw` with tighter per-solid
-  bounds and an early ray stop. Done when: same bytes under `DOUG_FULL=1`, timings shown.
+- [x] Faster PNG (table CRC, bit reversal, matches compared 8 bytes at a time), and
+  `render::draw` trying solids nearest first, only those whose ball reaches the row, and
+  stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid
+  written first). Done: the game's three fighters export in 1.0, 1.6 and 2.0 s (were 3.0, 4.7
+  and 6.6 s), same bytes. Not yet: tighter bounds than a ball for long limbs and blades.
 - [ ] A render seam: the per-frame drawing behind one interface working on independent batches,
   so an optional GPU path can join later without a dependency in the default build.
 

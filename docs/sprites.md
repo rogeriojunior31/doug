@@ -931,6 +931,10 @@ Checked by decoding the PNG and comparing every cell with `doug sprite --clip` (
 clips, 305 frames, and `knight_motion.char`'s 3 clips, 29 frames); `regress.sh` guards the
 `knight_motion` export against change (`tests/sprites/sheets/`). Doug does not read Aseprite files.
 
+An export draws a model's poses and then its clips on every core of the machine. A build that runs
+several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
+1); without it each process takes all the cores.
+
 ## `.style` lines
 
 `ink #rrggbb` is the outline colour; `pass NAME key=value ...` lines run in order, and a pass not
