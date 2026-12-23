@@ -40,6 +40,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- `doug export --packed` (and the MCP's `packed`): `OUT_p.png`, the sheet as one RGBA texture a
+  shader lights and recolours (red the palette index 1 to 31, green and blue the normal x right
+  and y down, alpha 255 less the shine of `glow` colours, never 0 on a drawn pixel), laid out as
+  the colour sheet, and `OUT_palette.png` (32 colours, darkest first). New module `adapt::packed`.
 - Frames that come to the very same pose (holds, loose joints at rest) are drawn once and copied:
   5 to 11% of a fighter's drawings, 4 to 10% off its model drawing, the same pictures.
 - A model frame with a trail is traced once for both its drawings (with the smear, and the bare

@@ -46,7 +46,7 @@ module computes.
 | `sprite/format.rs` | Parsers for `.char`, `.style` and `.parts`; pixel text and clip text writers |
 | `sprite/template.rs` | Slots, `${...}`, `extends`, part libraries, `place`, expansion to a plain `.char` |
 | `model/` | Models: joints and stances (`pose.rs`), solids as distance functions (`solid.rs`), drawing one pose at final size and blade smears (`render.rs`), the `model` block's lines (`parse.rs`), vectors and quaternions (`vec.rs`). `mod.rs::turn_clips` makes a `dirs=` clip one a way, `pose.rs::hang` swings loose joints, `render.rs::face` draws faces, `even`, `even_edges` and `settle` clean blades, silhouettes and loops, `Pin`s place `on=` items. `mod.rs::build` runs when a file is read and turns `show` lines and clip `stance`s into the sprite's rows and views (`CLIP#FRAME`), so nothing downstream knows about models |
-| `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`) |
+| `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`), the packed sheet (`packed`: palette index, normal and shine in one RGBA texture, and its palette) |
 
 ## How a frame is made
 

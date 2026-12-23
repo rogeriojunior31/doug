@@ -1,0 +1,112 @@
+// The packed sheet (`doug export --packed`): one RGBA8 texture a shader lights and recolours.
+//
+// - R: the colour's index in the palette, 1 to 31 (0: nothing drawn);
+// - G and B: the surface's normal, x right and y down as the image runs, -1 to 1 as 0 to 255 (z
+//   is what makes it whole);
+// - A: 255 less the shine (255 for no shine, 1 for a `glow` colour): never 0 on a drawn pixel, so
+//   an importer that clears the colour under alpha 0 keeps the index and the normal.
+//
+// The palette is a row of 32 colours, index 0 empty, the rest darkest first; a recolour (another
+// palette of the file) is one more row, the same index for the same place.
+
+use crate::sprite::{lint, Frame, Rgb};
+
+/// The most colours a packed sheet holds (index 0 is nothing).
+pub const MOST: usize = 31;
+
+/// The colours drawn in `frames`, darkest first (Oklab lightness, then the colour): the palette's
+/// row from index 1. Err with how many there are when over `MOST`.
+pub fn palette<'a>(frames: impl Iterator<Item = &'a Frame>) -> Result<Vec<Rgb>, usize> {
+    let mut all: Vec<Rgb> = frames.flat_map(|f| f.px.iter().flatten().copied()).collect();
+    all.sort();
+    all.dedup();
+    if all.len() > MOST {
+        return Err(all.len());
+    }
+    all.sort_by(|a, b| lint::oklab(*a).0.total_cmp(&lint::oklab(*b).0).then(a.cmp(b)));
+    Ok(all)
+}
+
+/// A frame packed: (index, normal x, normal y down) per drawn pixel, from its colours and its
+/// normal map (`light::normal_map`'s colours: x, y up, z); a pixel without a normal faces the
+/// viewer.
+pub fn pack(colour: &Frame, normal: &Frame, pal: &[Rgb]) -> Frame {
+    let px = colour
+        .px
+        .iter()
+        .zip(&normal.px)
+        .map(|(c, n)| {
+            c.map(|c| {
+                let i = pal.iter().position(|p| *p == c).map_or(0, |i| i + 1) as u8;
+                let [x, up, _] = n.unwrap_or([128, 128, 255]);
+                [i, x, 255 - up]
+            })
+        })
+        .collect();
+    Frame { w: colour.w, h: colour.h, px }
+}
+
+/// Where a frame shines: its pixels of a `glow` colour.
+pub fn shine(colour: &Frame, glow: &[Rgb]) -> Frame {
+    Frame { w: colour.w, h: colour.h, px: colour.px.iter().map(|c| c.filter(|c| glow.contains(c)).map(|_| [255; 3])).collect() }
+}
+
+/// The sheet's RGBA bytes with the shine in alpha: 255 where `mask` (laid out the same) is empty, 1
+/// where it shines.
+pub fn with_shine(mut sheet: Vec<u8>, mask: &[u8]) -> Vec<u8> {
+    for (p, m) in sheet.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+        if p[3] > 0 && m[3] > 0 {
+            p[3] = 1;
+        }
+    }
+    sheet
+}
+
+/// The palette texture: 32 columns, a row per palette (`rows`, each the colours for indexes 1 on),
+/// index 0 and the unused ones empty.
+pub fn palette_image(rows: &[Vec<Rgb>]) -> (usize, usize, Vec<u8>) {
+    let mut px = vec![0u8; 32 * 4 * rows.len().max(1)];
+    for (y, row) in rows.iter().enumerate() {
+        for (i, c) in row.iter().take(MOST).enumerate() {
+            let at = (y * 32 + i + 1) * 4;
+            px[at..at + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
+        }
+    }
+    (32, rows.len().max(1), px)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(px: Vec<Option<Rgb>>) -> Frame {
+        Frame { w: px.len(), h: 1, px }
+    }
+
+    #[test]
+    fn a_frame_packs_to_its_index_and_its_normal_y_down() {
+        let (dark, light) = ([20, 20, 30], [230, 220, 200]);
+        let c = frame(vec![None, Some(light), Some(dark)]);
+        let pal = palette([&c].into_iter()).unwrap();
+        assert_eq!(pal, vec![dark, light]);
+        // A normal leaning right and up: y up 200 is y down 55.
+        let n = frame(vec![None, Some([200, 200, 180]), None]);
+        let p = pack(&c, &n, &pal);
+        assert_eq!(p.px, vec![None, Some([2, 200, 55]), Some([1, 128, 127])]);
+        // Glow shines: alpha 1 there, 255 elsewhere, 0 where nothing is drawn.
+        let mask = shine(&c, &[light]);
+        let rgba = |f: &Frame| f.px.iter().flat_map(|p| p.map_or([0; 4], |c| [c[0], c[1], c[2], 255])).collect::<Vec<u8>>();
+        let a: Vec<u8> = with_shine(rgba(&p), &rgba(&mask)).chunks(4).map(|p| p[3]).collect();
+        assert_eq!(a, vec![0, 1, 255]);
+    }
+
+    #[test]
+    fn over_31_colours_does_not_pack_and_the_palette_row_is_32_wide() {
+        let many = frame((0..32u8).map(|i| Some([i, i, i])).collect());
+        assert_eq!(palette([&many].into_iter()), Err(32));
+        let (w, h, px) = palette_image(&[vec![[1, 2, 3]], vec![[4, 5, 6]]]);
+        assert_eq!((w, h), (32, 2));
+        assert_eq!(&px[0..8], &[0, 0, 0, 0, 1, 2, 3, 255]);
+        assert_eq!(&px[32 * 4 + 4..32 * 4 + 8], &[4, 5, 6, 255]);
+    }
+}

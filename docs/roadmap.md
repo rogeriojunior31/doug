@@ -289,8 +289,15 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] Normals from the 3D render: a model's `export --normals` takes the body's normals from its
   solids (the game's 4.1: "normal map from Doug's 3D render, never from the colour"). Done: the
   fighter's helm reads round and its limbs as cylinders. Not yet: `doug sprite --normals` (a still)
-  and the effects keep the estimate. The game also names a "brilho" mask: a shine (specular) or a
-  glow one, to be made when it asks which.
+  and the effects keep the estimate. The game's "brilho" mask is glow (embers, candles, eyes), in
+  the packed sheet below.
+- [x] The packed sheet: `export --packed` writes the game's F5 texture (red the palette index 1 to
+  31, green and blue the normal x right and y down, alpha 255 less the shine) and its 32-wide
+  palette, laid out as the colour sheet. Done: the fighter at `--colours 24 --trim`, 633719 drawn
+  pixels, each one's palette colour and normal equal to the colour and normal sheets'; relit from
+  the left and the right it lights the side that faces the light. Not yet: shine in grey steps
+  (a `glow` colour is full, 254); a skin as a second palette row (`--palette all` writes a sheet
+  each); the weapon in its own atlas.
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

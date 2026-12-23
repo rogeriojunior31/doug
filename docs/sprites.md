@@ -1017,6 +1017,22 @@ colour. Nearness is Oklab with hue and chroma counted three times lightness, so 
 its in-between steps before a blue turns grey. Each colour left is one the drawing had. With
 `require colours N` in the file, `doug check` says whether the drawing fits without it.
 
+`--packed` also writes `OUT_p.png`, the sheet as one RGBA texture a shader lights and recolours,
+laid out as `OUT.png` (the same JSON), and `OUT_palette.png`, its colours:
+
+- red: the colour's index in the palette, 1 to 31 (0 where nothing is drawn);
+- green and blue: the normal (as `--normals` makes it), x to the right and y down as the image
+  runs, -1 to 1 as 0 to 255; the shader makes z;
+- alpha: 255 less the shine: 255, or 1 on a `glow` colour; never 0 on a drawn pixel, so an
+  importer that clears colour under alpha 0 keeps the index and the normal.
+
+The palette is 32 pixels wide, index 0 empty, the colours darkest first. A sheet of more than 31
+colours is refused, so `--packed` goes with `--colours 31` or fewer.
+
+```sh
+doug export knight.char --format aseprite --colours 24 --packed --trim -o knight.json
+```
+
 `--normals` writes `OUT_n.png`, the normal map frame for frame (red right, green up, blue toward
 the viewer, as Godot and Unity read it). A model's body takes its normals from the solids
 themselves, the slope of each one's surface where the pixel's ray met it, so a helm is round and

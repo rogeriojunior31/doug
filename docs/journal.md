@@ -117,3 +117,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   another's (18 of 340, 21 of 361, 39 of 353 on the three fighters). Jobs are now keyed by the
   pose itself (its exact numbers, yaw, trail) and the duplicates copied. One core: 1308 to 1252,
   2691 to 2520, 3283 to 2959 ms; sheets, split effects and `check --motion` byte for byte.
+- Read the game's spec (read only) for what its exporter needs: F5 packs a sprite as one RGBA8
+  texture (R palette index, G and B normal, A 255 less the shine) with a 32-wide palette, and
+  its 0.6 shader is already proven. `export --packed` writes exactly that from the colour and
+  normal sheets, laid out as them (`adapt::packed`). Checked pixel for pixel on the fighter at 24
+  colours, and relit from both sides in a script that reads only the packed sheet and palette.
+  Its "brilho" is glow (embers, eyes): the file's `glow` colours shine at 254.
