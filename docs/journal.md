@@ -155,3 +155,13 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   laid out as the colour one. In Godot the packed, normal and mask frames cover the colour
   frames' pixels exactly over light, heavy and kick; the heavy's hitting frame with its hulls
   drawn from the resource: both blades inside.
+- `--weapon`: the weapon on an atlas of its own (F5). Checked in Godot: the fighter's body
+  exported with `weapon=0`, the weapon sheet and the effects drawn over it, against the whole
+  frames. First 6.5% of the drawn pixels were off: the blade's trail (an effect: with
+  `--split-fx` it goes on the effects sheet, 4.5% left) and the outline the style draws round the
+  blade, which no ray meets, so the mask missed it. Drawn pixels no solid is under that touch the
+  mask now go with the weapon: 0.51% left, the shading the blade puts on the body near it. The
+  weapon atlas is 580x584, the body's 1078x1029.
+- v0.2.0 published: the Apple-chip macOS build waited twice for a GitHub machine ("not acquired
+  by Runner ... due to capacity") and ran on the third try; the Windows archive was checked
+  (sums, `--version`, a golem drawn and exported) before the draft was published.

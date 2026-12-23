@@ -66,7 +66,9 @@ rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's
 weapon's own shape as capsules: `"areas": {"fist.L": [[x0, y0, x1, y1, r], ...]}`.
 `--hull 8` adds each area as one convex polygon, `"hulls": {"fist.L": [[x, y], ...]}`.
 `--mask fist.L,fist.R` writes `OUT_mask.png` beside the sheet, white where each frame shows what
-those joints carry (to light a weapon for a telegraph).
+those joints carry (to light a weapon for a telegraph); `--weapon` adds `OUT_weapon.png` and
+`OUT_weapon.json`, what they carry on an atlas of its own, to draw over the body exported
+without the weapon (`--set weapon=0` where the file has such a slot).
 
 For Godot 4, `--godot` adds `OUT.tres`, a `SpriteFrames` it loads as it is (an animation per clip,
 loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`, and

@@ -53,6 +53,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   same pictures).
 - `doug export --hull N` (MCP `hull`), with `--areas`: each joint's hit area also as one convex
   polygon of at most N corners (`"hulls"`), holding every capsule whole.
+- `doug export --mask JOINT,... --weapon` (MCP `weapon`): what the joints carry on an atlas of its
+  own, `OUT_weapon.png` and `OUT_weapon.json` (and `OUT_weapon_p.png` with `--packed`), trimmed by
+  itself: the frame's colours under the mask and the outline round them, to draw over the body
+  exported without the weapon.
 - `doug export --mask JOINT,...` (MCP `mask`): `OUT_mask.png`, laid out as the sheet, white where
   each frame shows what the joints carry (a weapon as seen, the body over it left out), for a
   shader that lights a weapon to telegraph a blow. `render::mask` traces it as the drawing is.

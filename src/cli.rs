@@ -1132,8 +1132,12 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
             let godot = args.get("godot").and_then(|v| v.as_bool()) == Some(true);
+            let weapon = args.get("weapon").and_then(|v| v.as_bool()) == Some(true);
             let trim = godot || args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), hull: args.get("hull").and_then(|v| v.as_f64()).map_or(0, |n| (n as usize).clamp(3, 32)), godot, ..Export::default() };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), hull: args.get("hull").and_then(|v| v.as_f64()).map_or(0, |n| (n as usize).clamp(3, 32)), godot, weapon, ..Export::default() };
+            if opts.weapon && opts.mask.is_empty() {
+                return Err("weapon cuts what the mask joints carry out as its own sheet: it goes with mask".to_string());
+            }
             if !opts.skins.is_empty() && !opts.packed {
                 return Err("skins adds rows to the packed sheet's palette: it goes with packed".to_string());
             }
@@ -1327,6 +1331,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut stops = false;
     let mut trim = false;
     let mut godot = false;
+    let mut weapon = false;
     let mut points: Vec<String> = Vec::new();
     let mut areas: Vec<String> = Vec::new();
     let mut colours: Option<usize> = None;
@@ -1347,6 +1352,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
             "--godot" => godot = true,
+            "--weapon" => weapon = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--colours" => { colours = Some(val(i)?.parse().ok().filter(|n: &usize| (2..=256).contains(n)).ok_or("--colours is a number of colours, 2 to 256")?); i += 1; }
@@ -1376,7 +1382,10 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,...] [--hull N] [--godot]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--godot]".to_string());
+    }
+    if weapon && mask.is_empty() {
+        return Err("--weapon cuts what the --mask joints carry out as a sheet of its own: it goes with --mask".to_string());
     }
     if godot && format != "aseprite" {
         return Err("--godot goes with --format aseprite".to_string());
@@ -1407,7 +1416,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1431,6 +1440,8 @@ struct Export {
     colours: Option<usize>,
     /// `--godot`: beside each JSON, a Godot `SpriteFrames` `.tres` on its PNG.
     godot: bool,
+    /// `--weapon`: what the `--mask` joints carry, as seen, a trimmed sheet of its own.
+    weapon: bool,
     /// `--packed`: also the packed sheet (index, normal, shine) and its palette.
     packed: bool,
     /// `--skins`: palettes of the file, each one more row of the packed sheet's palette.
@@ -1488,7 +1499,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon)?;
             if o.godot {
                 let sheet = std::fs::read_to_string(&to).map_err(|e| format!("{}: {}", to, e))?;
                 let sheet = crate::adapt::json::parse(&sheet)?;
@@ -1500,6 +1511,16 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                     let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)))?;
                     let path = format!("{}{}.tres", base, end);
                     std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                }
+                // The weapon's sheet is laid out by itself, from its own JSON.
+                if o.weapon {
+                    let at = format!("{}_weapon.json", base);
+                    let sheet = crate::adapt::json::parse(&std::fs::read_to_string(&at).map_err(|e| format!("{}: {}", at, e))?)?;
+                    for (end, _) in [("", true), ("_p", o.packed)].iter().filter(|s| s.1) {
+                        let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}_weapon{}.png", name, end)))?;
+                        let path = format!("{}_weapon{}.tres", base, end);
+                        std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                    }
                 }
             }
             wrote.push(to);
@@ -1513,7 +1534,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool) -> Result<(), String> {
     if !mask.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --mask names a model's joints: this file has no model", file)) };
         if let Some(a) = mask.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1629,13 +1650,38 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 let mut px = vec![None; pic.w * pic.h];
                 if let Some((pose, yaw)) = f.posed.as_ref() {
                     let grid = m.mask(mask, s.w, s.h, pose, *yaw).unwrap_or_default();
+                    // For --weapon, where any solid is: a drawn pixel none is under (the outline the
+                    // style draws round the weapon) goes with the weapon when it touches it.
+                    let all: Vec<String> = m.joints.iter().map(|j| j.name.clone()).collect();
+                    let any = if weapon { m.mask(&all, s.w, s.h, pose, *yaw).unwrap_or_default() } else { Vec::new() };
+                    let mut bare = vec![false; pic.w * pic.h];
                     let (dx, dy) = (c.origin.0 + f.shift.0, c.origin.1 + f.shift.1);
                     for (k, on) in grid.iter().enumerate() {
                         let (x, y) = ((k % s.w) as i32 + dx, (k / s.w) as i32 + dy);
-                        if *on && x >= 0 && y >= 0 && (x as usize) < pic.w && (y as usize) < pic.h {
+                        if x >= 0 && y >= 0 && (x as usize) < pic.w && (y as usize) < pic.h {
                             let at = y as usize * pic.w + x as usize;
-                            if pic.px[at].is_some() {
+                            if *on && pic.px[at].is_some() {
                                 px[at] = Some([255; 3]);
+                            }
+                            bare[at] = weapon && !any[k] && pic.px[at].is_some();
+                        }
+                    }
+                    if weapon {
+                        // Drawn pixels outside the canvas grid have no solid either.
+                        for (at, p) in pic.px.iter().enumerate() {
+                            let (x, y) = ((at % pic.w) as i32 - dx, (at / pic.w) as i32 - dy);
+                            if p.is_some() && (x < 0 || y < 0 || x as usize >= s.w || y as usize >= s.h) {
+                                bare[at] = true;
+                            }
+                        }
+                        let on: Vec<bool> = px.iter().map(|p| p.is_some()).collect();
+                        for at in 0..px.len() {
+                            if bare[at] && !on[at] {
+                                let (x, y) = ((at % pic.w) as i32, (at / pic.w) as i32);
+                                let near = (-1..=1).flat_map(|j| (-1..=1).map(move |i| (x + i, y + j))).any(|(x, y)| x >= 0 && y >= 0 && (x as usize) < pic.w && (y as usize) < pic.h && on[y as usize * pic.w + x as usize]);
+                                if near {
+                                    px[at] = Some([255; 3]);
+                                }
                             }
                         }
                     }
@@ -1790,6 +1836,36 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         let (w, h, px, _) = lay(&masks);
         write(&format!("{}_mask.png", base), crate::io::png_owned(w, h, px))?;
     }
+    // --weapon: the colours under the mask (what the joints carry, as seen) on a sheet of their
+    // own, trimmed and laid out by themselves, with its own JSON: over the body exported without
+    // the weapon it gives the whole frame back, and where the weapon is behind, nothing shows.
+    let under = |sheet: &[crate::adapt::appsheet::Rendered]| -> Vec<crate::adapt::appsheet::Rendered> {
+        sheet
+            .iter()
+            .zip(&masks)
+            .map(|(c, m)| {
+                let mut w = c.clone();
+                w.deep.clear();
+                for ((_, f), (_, g)) in w.frames.iter_mut().zip(&m.frames) {
+                    for (p, q) in f.px.iter_mut().zip(&g.px) {
+                        if q.is_none() {
+                            *p = None;
+                        }
+                    }
+                }
+                w
+            })
+            .collect()
+    };
+    let weapons = weapon.then(|| under(&clips));
+    let wbase = format!("{}_weapon", base);
+    let wimage = format!("{}.png", wbase).rsplit(['/', '\\']).next().unwrap_or("").to_string();
+    let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, weapons.as_deref().unwrap_or(what), &wimage, VERSION, true, hull);
+    if let Some(ws) = &weapons {
+        let (w, h, px, text) = lay_weapon(ws);
+        write(&format!("{}.png", wbase), crate::io::png_owned(w, h, px))?;
+        write(&format!("{}.json", wbase), text.into_bytes())?;
+    }
     // The normal map sheet, frame for frame in the same places (OUT_n.png); the packed sheet
     // (OUT_p.png) and its palette (OUT_palette.png) from the colours and the normals.
     if normals || packed {
@@ -1828,6 +1904,11 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             let (w, h, px, _) = lay(&sheet);
             let (_, _, mask, _) = lay(&shines);
             write(&format!("{}_p.png", base), crate::io::png_owned(w, h, packed::with_shine(px, &mask)))?;
+            if weapons.is_some() {
+                let (w, h, px, _) = lay_weapon(&under(&sheet));
+                let (_, _, mask, _) = lay_weapon(&under(&shines));
+                write(&format!("{}_p.png", wbase), crate::io::png_owned(w, h, packed::with_shine(px, &mask)))?;
+            }
             // A skin's row: on the pixels of each colour, the skin's colour most of them have.
             let mut rows = vec![pal.clone()];
             rows.extend(pairs.iter().map(|p| packed::skin_row(pal, p)));
@@ -2543,6 +2624,34 @@ mod tests {
                 (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
             }
         }
+    }
+
+    #[test]
+    fn a_weapon_sheet_is_what_the_mask_joints_carry_on_an_atlas_of_its_own() {
+        let dir = temp_dir("weapon");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["golem", "-o", &p("g.char")])).unwrap();
+        let ex = |more: &[&str]| cmd_export(&[a(&[&p("g.char"), "--format", "aseprite", "--clips", "slam", "-o", &p("g.json")]), a(more)].concat());
+        assert!(ex(&["--weapon"]).is_err(), "--weapon needs --mask");
+        ex(&["--mask", "fist.L,fist.R", "--weapon", "--godot", "--trim"]).unwrap();
+        let doc = |n: &str| crate::adapt::json::parse(&std::fs::read_to_string(p(n)).unwrap()).unwrap();
+        let (body, arm) = (doc("g.json"), doc("g_weapon.json"));
+        let size = |d: &crate::adapt::json::Json| ["w", "h"].map(|k| d.get("meta").unwrap().get("size").unwrap().get(k).unwrap().as_f64().unwrap());
+        let (b, w) = (size(&body), size(&arm));
+        assert!(w[0] * w[1] < b[0] * b[1] / 2.0, "the fists' atlas is the smaller: {:?} {:?}", w, b);
+        let frames = |d: &crate::adapt::json::Json| d.get("frames").unwrap().as_arr().unwrap().to_vec();
+        let (bf, wf) = (frames(&body), frames(&arm));
+        assert_eq!(bf.len(), wf.len());
+        let boxed = |f: &crate::adapt::json::Json| ["x", "y", "w", "h"].map(|k| f.get("spriteSourceSize").unwrap().get(k).unwrap().as_f64().unwrap());
+        // Each frame's fists lie within the frame's own drawing, in the same cell.
+        for (b, w) in bf.iter().zip(&wf) {
+            let (b, w) = (boxed(b), boxed(w));
+            if w[2] > 1.0 {
+                assert!(w[0] >= b[0] && w[1] >= b[1] && w[0] + w[2] <= b[0] + b[2] && w[1] + w[3] <= b[1] + b[3], "{:?} in {:?}", w, b);
+            }
+        }
+        assert!(std::fs::read_to_string(p("g_weapon.tres")).unwrap().contains("path=\"g_weapon.png\""));
     }
 
     #[test]

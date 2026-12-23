@@ -1019,6 +1019,20 @@ where each frame shows what those joints and the joints under them carry (a weap
 on it), as seen: what the body hides is left out, so a shader that lights the weapon for a
 telegraph never lights the body over it. Name the joint of the weapon alone when it has one.
 
+`--weapon` (with `--mask`) puts what those joints carry on an atlas of its own: `OUT_weapon.png`
+and `OUT_weapon.json`, trimmed and packed by themselves, each frame in the same cell as the
+sheet's. It holds the frame's colours where the mask is, and the outline the style draws round the
+weapon (drawn pixels no solid is under, touching it). Drawn over the body exported without the
+weapon (a slot such as `--set weapon=0`), it gives the frame back; where the weapon passes behind
+the body, nothing of it shows. A blade's trail is an effect: `--split-fx` puts it on `OUT_fx.png`.
+What the weapon darkens on the body near it is in neither. With `--packed` it also writes
+`OUT_weapon_p.png` on this export's palette, and with `--godot` a `.tres` for each.
+
+```sh
+doug export knight.char --format aseprite --mask hand.R,hand.L --weapon --split-fx -o knight.json
+doug export knight.char --format aseprite --set weapon=0 -o knight_body.json
+```
+
 `--colours N` cuts the whole sheet (every clip, effects too) to N colours, an indexed palette:
 the nearest two colours are made one, again and again, the less used taking the more used one's
 colour. Nearness is Oklab with hue and chroma counted three times lightness, so a ramp gives up
