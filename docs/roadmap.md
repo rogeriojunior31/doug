@@ -243,7 +243,7 @@ version: the game's (4.8), pinned in CI too.
   without `--fit-top`; sprites without a model are unchanged. Done: 56,68 plain, with
   `--fit-top` and `--trim`, 112,136 with `--upscale 2`; every clip's soles end 1 to 2 px under it
   (their outline), where they ended 22 px above the old origin.
-- [ ] **Phase 1, the character as a ready scene.** `doug export ... --scene` writes
+- [x] **Phase 1, the character as a ready scene.** `doug export ... --scene` writes
   `BASE.doug.tscn`: a `Node2D` root (`res://addons/doug/doug_character.gd`), an
   `AnimatedSprite2D` (not playing, `centered = false`, offset = -origin), `Hitbox` and `Hurtbox`
   (`Area2D`, one `CollisionPolygon2D` per joint; `--hurt JOINT,...`), `Points` (`Marker2D`s), an
@@ -259,7 +259,11 @@ version: the game's (4.8), pinned in CI too.
   `doug_event(name, clip, frame)`, `play`, `hitstop_ms`), built into the binary.
   `tools/godot/check.sh` (with `GODOT=`) imports a temporary project and compares every clip's
   frame, polygons and points with the JSON. Done when: tests and `regress.sh` pass, `check.sh`
-  prints `godot: ok`, and an export without `--scene` is byte-identical to before.
+  prints `godot: ok`, and an export without `--scene` is byte-identical to before. Done: the
+  duelist (20 clips, 164 frames) and a golem with a hit (2 clips) pass in Godot 4.8; played live,
+  the golem's `doug_event("hit", "slam", 8)` fires on tick 39 (its startup is 38) with
+  `hitstop_ms` 90; every output without `--scene` (normals, packed, effects, mask, weapon) is the
+  same bytes. Found: the duelist's `chest` hurt polygon holds the arm and the sword (phase 4).
 - [ ] **Phase 2, one command from save to Godot.** A `game hit= hurt= points= hull= ticks=` line
   in the `.char` fills every one of those for `--scene` (a flag written on the line wins).
   `-o` creates its folder. `io::write_atomic` writes a unique `.tmp` and renames it, retrying a

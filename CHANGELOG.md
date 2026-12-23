@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the Godot bridge, phase 1)
+
+- `doug export --scene [--hurt JOINT,...]`: a ready Godot scene `OUT.doug.tscn` beside the
+  `.tres`: the sprite, `Hitbox` polygons (`--areas`, on only on `hit` frames), `Hurtbox` polygons
+  (`--hurt`), `Points` and an AnimationPlayer a clip on the physics tick, with a method track for
+  the events. The game instances it, calls `play(clip)` and listens to `doug_event`. Implies
+  `--format aseprite --godot --hitstop data`; the `.tres` files beside it are lean (the duelist's
+  from 705 KB to 32 KB). Without `--scene` every output is byte-identical.
+- `doug godot-init DIR`: writes the scenes' runtime script, `DougCharacter`, into a Godot project.
+- `tools/godot/check.sh`: the scenes checked in Godot headless, frame by frame, against the JSON.
+- `doug build` knows a `--scene` job's files (`.png`, `.tres`, `.doug.tscn`) from `--scene` alone.
+
 ### Changed (the Godot bridge, phase 3)
 
 - `doug export --godot`: a model stands on its feet. The resource's `origin` is the ground between

@@ -19,6 +19,9 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
   doug export FILE.char --format app|aseprite -o OUT.json
+  doug export FILE.char --scene --areas JOINT,... --hurt JOINT,... -o OUT.json
+      a Godot scene OUT.doug.tscn, ready to instance: sprite, hit and hurt polygons, points, events
+  doug godot-init DIR      the runtime script those scenes use, in DIR/addons/doug/
   doug build JOBS [--jobs N]
       every line of JOBS an export or sprite command, run in one process (a game's whole art)
   doug import SHEET.json -o OUT.char
@@ -111,6 +114,7 @@ pub fn run() {
         }
         Some("new") => cmd_new(&args[2..]),
         Some("export") => cmd_export(&args[2..]),
+        Some("godot-init") => cmd_godot_init(&args[2..]),
         Some("import") => cmd_import(&args[2..]),
         Some("diff") => cmd_diff(&args[2..]),
         Some("check") => cmd_check(&args[2..]),
@@ -194,10 +198,16 @@ fn job_print(line: &str, doug: u64, reads: &[String]) -> u64 {
 fn job_outputs(w: &[String]) -> Vec<String> {
     let Some(o) = w.iter().position(|a| a == "-o" || a == "--out").and_then(|i| w.get(i + 1)) else { return Vec::new() };
     let mut out = vec![o.clone()];
-    if w[0] == "export" && o.ends_with(".json") && w.iter().any(|a| a == "aseprite") {
-        out.push(format!("{}.png", o.strip_suffix(".json").unwrap_or(o)));
-        if w.iter().any(|a| a == "--godot") {
-            out.push(format!("{}.tres", o.strip_suffix(".json").unwrap_or(o)));
+    // `--scene` is an Aseprite sheet with its Godot resource and scene, though neither is written.
+    let scene = w.iter().any(|a| a == "--scene");
+    if w[0] == "export" && o.ends_with(".json") && (scene || w.iter().any(|a| a == "aseprite")) {
+        let base = o.strip_suffix(".json").unwrap_or(o);
+        out.push(format!("{}.png", base));
+        if scene || w.iter().any(|a| a == "--godot") {
+            out.push(format!("{}.tres", base));
+        }
+        if scene {
+            out.push(format!("{}.doug.tscn", base));
         }
     }
     out
@@ -1441,6 +1451,8 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut mask: Vec<String> = Vec::new();
     let mut hull = 0;
     let mut ticks = None;
+    let mut scene = false;
+    let mut hurt: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1455,6 +1467,8 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
             "--godot" => godot = true,
+            "--scene" => scene = true,
+            "--hurt" => { hurt = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--weapon" => weapon = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
@@ -1484,8 +1498,23 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
+    // A scene is an Aseprite sheet, its Godot resource and hit-stops as data (the game freezes on
+    // contact), each hit and hurt area one polygon.
+    if scene {
+        if format == "app" {
+            return Err("--scene is a Godot scene on an Aseprite sheet: leave --format app out".to_string());
+        }
+        format = "aseprite".to_string();
+        godot = true;
+        stops = true;
+        if hull == 0 && !(areas.is_empty() && hurt.is_empty()) {
+            hull = 8;
+        }
+    } else if !hurt.is_empty() {
+        return Err("--hurt names the joints a blow can land on, for a scene's Hurtbox: it goes with --scene".to_string());
+    }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--ticks 60] [--godot]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--ticks 60] [--godot] [--scene [--hurt JOINT,...]]".to_string());
     }
     if weapon && mask.is_empty() {
         return Err("--weapon cuts what the --mask joints carry out as a sheet of its own: it goes with --mask".to_string());
@@ -1519,7 +1548,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon, ticks };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon, ticks, scene, hurt };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1555,6 +1584,11 @@ struct Export {
     hull: usize,
     /// `--ticks HZ`: every frame's time on whole ticks of a game running at HZ a second.
     ticks: Option<f64>,
+    /// `--scene`: beside the `.tres`, a ready Godot scene BASE.doug.tscn (the `.tres` files leave
+    /// out what it holds).
+    scene: bool,
+    /// `--hurt`: the joints whose polygons a blow lands on (the scene's Hurtbox); `areas` hit.
+    hurt: Vec<String>,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1604,7 +1638,10 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
+            // The sheet carries the hurt joints' areas too; the scene sorts them.
+            let mut areas = o.areas.clone();
+            areas.extend(o.hurt.iter().filter(|h| !o.areas.contains(h)).cloned());
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
             if o.godot {
                 // The JSON is BASE.json whether or not `-o` named it so.
                 let base = to.strip_suffix(".json").unwrap_or(&to);
@@ -1615,16 +1652,23 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 // The sheet, and each sheet laid out as it, on its own image.
                 let side = [("", true), ("_fx", o.split), ("_mask", !o.mask.is_empty()), ("_n", o.normals), ("_p", o.packed)];
                 for (end, _) in side.iter().filter(|s| s.1) {
-                    let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)))?;
+                    let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)), o.scene)?;
                     let path = format!("{}{}.tres", base, end);
                     std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                }
+                // The ready scene, on the colour sheet's resource beside it.
+                if o.scene {
+                    let opts = crate::adapt::godot::SceneOpts { hit: o.areas.clone(), hurt: o.hurt.clone(), points: o.points.clone() };
+                    let tscn = crate::adapt::godot::scene(&sheet, &format!("{}.tres", name), &opts)?;
+                    let path = format!("{}.doug.tscn", base);
+                    std::fs::write(&path, tscn).map_err(|e| format!("{}: {}", path, e))?;
                 }
                 // The weapon's sheet is laid out by itself, from its own JSON.
                 if o.weapon {
                     let at = format!("{}_weapon.json", base);
                     let sheet = crate::adapt::json::parse(&std::fs::read_to_string(&at).map_err(|e| format!("{}: {}", at, e))?)?;
                     for (end, _) in [("", true), ("_p", o.packed)].iter().filter(|s| s.1) {
-                        let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}_weapon{}.png", name, end)))?;
+                        let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}_weapon{}.png", name, end)), o.scene)?;
                         let path = format!("{}_weapon{}.tres", base, end);
                         std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
                     }
@@ -1638,6 +1682,21 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
         crate::sprite::format::share_drawings(0);
     }
     r.map(|_| wrote)
+}
+
+/// The runtime script of Doug's Godot scenes, built into the program.
+const GODOT_CHARACTER: &str = include_str!("../godot/addons/doug/doug_character.gd");
+
+/// `doug godot-init DIR`: writes DIR/addons/doug/doug_character.gd, the script every scene of
+/// `doug export --scene` runs on (DIR is the Godot project's folder).
+fn cmd_godot_init(args: &[String]) -> Result<(), String> {
+    let [dir] = args else { return Err("usage: doug godot-init DIR   (the Godot project's folder: writes DIR/addons/doug/doug_character.gd)".to_string()) };
+    let to = std::path::Path::new(dir).join("addons").join("doug");
+    std::fs::create_dir_all(&to).map_err(|e| format!("{}: {}", to.display(), e))?;
+    let path = to.join("doug_character.gd");
+    std::fs::write(&path, GODOT_CHARACTER).map_err(|e| format!("{}: {}", path.display(), e))?;
+    println!("wrote {}", path.display());
+    Ok(())
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
@@ -2836,6 +2895,26 @@ mod tests {
             }
         }
         assert!(std::fs::read_to_string(p("g_weapon.tres")).unwrap().contains("path=\"g_weapon.png\""));
+    }
+
+    #[test]
+    fn a_scene_is_written_beside_lean_resources_and_a_build_knows_it() {
+        let dir = temp_dir("scene");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["golem", "-o", &p("g.char")])).unwrap();
+        cmd_export(&a(&[&p("g.char"), "--scene", "--areas", "fist.R", "--hurt", "chest", "--normals", "-o", &p("g.json")])).unwrap();
+        let read = |n: &str| std::fs::read_to_string(p(n)).unwrap();
+        assert!(read("g.doug.tscn").contains("[node name=\"fist_R\" type=\"CollisionPolygon2D\" parent=\"Hitbox\"]"));
+        assert!(read("g.doug.tscn").contains("path=\"g.tres\""), "the scene is on the colour sheet's resource");
+        for t in ["g.tres", "g_n.tres"] {
+            assert!(!read(t).contains("metadata/hulls") && !read(t).contains("metadata/areas"), "{} is lean", t);
+        }
+        assert!(read("g.json").contains("\"hulls\""), "the JSON keeps them all, the hurt joint's too");
+        assert!(cmd_export(&a(&[&p("g.char"), "--hurt", "chest", "--format", "aseprite", "-o", &p("h.json")])).is_err(), "--hurt goes with --scene");
+        assert!(cmd_export(&a(&[&p("g.char"), "--scene", "--format", "app", "-o", &p("h.json")])).is_err());
+        let outs = job_outputs(&a(&["export", "g.char", "--scene", "-o", "art/g.json"]));
+        assert_eq!(outs, a(&["art/g.json", "art/g.png", "art/g.tres", "art/g.doug.tscn"]), "--scene alone names its files");
     }
 
     #[test]

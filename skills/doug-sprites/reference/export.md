@@ -82,6 +82,16 @@ doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R
 doug export hits_golem.char --format aseprite --clips slam --mask fist.L,fist.R -o golem_mask.json
 ```
 
+A ready Godot scene: `--scene` writes `OUT.doug.tscn` (a sprite, `Hitbox` polygons for `--areas`,
+`Hurtbox` ones for `--hurt`, `Points`, an AnimationPlayer a clip; implies `--godot`). The game
+instances it, calls `play(clip)` and listens to `doug_event(name, clip, frame)`; `doug godot-init
+DIR` puts its script in the Godot project once:
+
+```sh
+doug export hits_golem.char --scene --areas fist.L,fist.R --hurt head,chest,hips -o golem_scene.json
+doug godot-init godot_project
+```
+
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
 after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this
 is much faster than one `doug` a sheet (and never run several `doug build` at once). A second run

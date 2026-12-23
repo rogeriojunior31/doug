@@ -17,7 +17,13 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
     --trim                 frames cut to their pixels and packed (the JSON keeps the cell)
     --godot                also OUT.tres, a Godot 4 SpriteFrames (implies --trim): an animation a
                            clip, loops, ms; events, hitstop, frame_data (Vector3i startup,
-                           active, recovery), points, areas, hulls as metadata
+                           active, recovery), points, areas, hulls as metadata; its origin
+                           is the model's foot= (stand it at position.y = the floor)
+    --scene [--hurt JOINT,...]   a ready Godot scene OUT.doug.tscn (implies --godot --hitstop
+                           data, --hull 8): Sprite, Hitbox (--areas), Hurtbox (--hurt) polygons,
+                           Points (--points), an AnimationPlayer a clip; the game instances it,
+                           calls play(clip) and listens to doug_event(name, clip, frame). Once
+                           per project: `doug godot-init DIR` writes its script
     --hitstop data         hit-stops as data on the frame, not as repeated frames
     --ticks 60             every frame's time on whole ticks of a game at 60 a second, the clip's
                            time and its hits where they were: a 22 ms frame is not shown one

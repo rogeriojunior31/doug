@@ -1157,6 +1157,35 @@ Each sheet laid out as the colour one gets its own resource on its own image, th
 `OUT_fx.tres` (`--split-fx`). Godot's importer fills the colour under clear pixels; with nearest
 filtering that changes nothing on screen.
 
+**A ready Godot scene.** `doug export FILE.char --scene [--areas JOINT,...] [--hurt JOINT,...]
+[--points NAME,...] -o OUT.json` also writes `OUT.doug.tscn`, a scene the game instances as it is
+(or inherits): no script of the game puts anything together. `--scene` implies `--format
+aseprite`, `--godot` and `--hitstop data`, and `--hull 8` when there are areas. The scene:
+
+| Node | Type | What it holds |
+|---|---|---|
+| root (the sprite's name) | `Node2D`, script `res://addons/doug/doug_character.gd` | `metadata/hitstop` (`{clip: {frame: ms}}`); 0,0 is where the character stands (`origin`) |
+| `Sprite` | `AnimatedSprite2D` on `OUT.tres` | not playing, `centered = false`, `offset = -origin`; the player sets its animation and frame |
+| `Hitbox` | `Area2D` | a `CollisionPolygon2D` a `--areas` joint, on only on frames with a `hit...` event |
+| `Hurtbox` | `Area2D` | a `CollisionPolygon2D` a `--hurt` joint, on on every frame it has 3 corners or more |
+| `Points` | `Node2D` | a `Marker2D` a `--points` name, moved each frame |
+| `AnimationPlayer` | `AnimationPlayer` | an animation a clip (`loop_mode` 1 for a clip with `loop`), discrete tracks for the sprite, each polygon, its `disabled` and each point, and a method track calling `_doug_event(name, frame)` on each event; stepped on the physics tick |
+
+Positions are pixels less the origin, times the frames' durations in seconds. Godot keeps `.`, `:`,
+`@`, `/`, `"` and `%` out of node names, so each becomes `_` (`hand.R` is `Hitbox/hand_R`). With
+`--scene` the `.tres` files beside it (the side sheets too) leave out `points`, `areas` and `hulls`
+(the scene holds them; the duelist's resource goes from 705 KB to 32 KB); the JSON keeps them.
+The scene is on the colour sheet: a game that draws the packed sheet with its shader sets that on
+the inherited scene. Mirror a character with `scale.x = -1` on the root, never `flip_h`: the
+sprite, the polygons and the points turn together. The hit-stop is data: the scene never freezes
+by itself, the game holds both fighters when a blow lands.
+
+`doug godot-init DIR` writes `DIR/addons/doug/doug_character.gd` (once per project, again after
+updating Doug): `class_name DougCharacter`, `signal doug_event(name, clip, frame)`, `play(clip)`
+and `hitstop_ms(clip, frame)`. `tools/godot/check.sh` (`GODOT=` names the program) exports two
+characters into a temporary project, imports it headless and compares every clip's frame,
+polygons, their on and off, and points with the JSON.
+
 **Frame data.** A blow's startup, active and recovery, as a fighting game counts them at 60 frames a
 second: the frames before its first frame with an event whose name starts with `hit`, from there
 to the end of the last such frame (at least 1 each), and the rest. `doug check --motion` prints
