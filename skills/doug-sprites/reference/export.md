@@ -68,8 +68,12 @@ weapon's own shape as capsules: `"areas": {"fist.L": [[x0, y0, x1, y1, r], ...]}
 `--mask fist.L,fist.R` writes `OUT_mask.png` beside the sheet, white where each frame shows what
 those joints carry (to light a weapon for a telegraph).
 
+For Godot 4, `--godot` adds `OUT.tres`, a `SpriteFrames` it loads as it is (an animation per clip,
+loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`):
+
 ```sh
 doug new golem -o hits_golem.char
+doug export hits_golem.char --format aseprite --godot -o golem.json
 doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R --hull 8 -o golem_hits.json
 doug export hits_golem.char --format aseprite --clips slam --mask fist.L,fist.R -o golem_mask.json
 ```

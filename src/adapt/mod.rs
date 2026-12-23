@@ -8,5 +8,6 @@
 
 pub mod appsheet;
 pub mod aseprite;
+pub mod godot;
 pub mod json;
 pub mod packed;

@@ -133,7 +133,7 @@ doug export fox.char --format aseprite -o fox.json
 ```
 
 Writes `fox.png` beside its JSON (a row a clip, frame tags, durations). `--variant all` writes a sheet
-a version, `--normals` a normal map. More: [export.md](reference/export.md).
+a version, `--normals` a normal map, `--godot` a Godot 4 `SpriteFrames` (`fox.tres`). More: [export.md](reference/export.md).
 
 **Done when** the files exist and you have looked at the sheet.
 

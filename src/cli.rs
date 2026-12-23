@@ -193,6 +193,9 @@ fn job_outputs(w: &[String]) -> Vec<String> {
     let mut out = vec![o.clone()];
     if w[0] == "export" && o.ends_with(".json") && w.iter().any(|a| a == "aseprite") {
         out.push(format!("{}.png", o.strip_suffix(".json").unwrap_or(o)));
+        if w.iter().any(|a| a == "--godot") {
+            out.push(format!("{}.tres", o.strip_suffix(".json").unwrap_or(o)));
+        }
     }
     out
 }
@@ -1128,8 +1131,9 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some("data") => true,
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
-            let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), hull: args.get("hull").and_then(|v| v.as_f64()).map_or(0, |n| (n as usize).clamp(3, 32)), ..Export::default() };
+            let godot = args.get("godot").and_then(|v| v.as_bool()) == Some(true);
+            let trim = godot || args.get("trim").and_then(|v| v.as_bool()) == Some(true);
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), hull: args.get("hull").and_then(|v| v.as_f64()).map_or(0, |n| (n as usize).clamp(3, 32)), godot, ..Export::default() };
             if !opts.skins.is_empty() && !opts.packed {
                 return Err("skins adds rows to the packed sheet's palette: it goes with packed".to_string());
             }
@@ -1322,6 +1326,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut up2 = false;
     let mut stops = false;
     let mut trim = false;
+    let mut godot = false;
     let mut points: Vec<String> = Vec::new();
     let mut areas: Vec<String> = Vec::new();
     let mut colours: Option<usize> = None;
@@ -1341,6 +1346,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--mask" => { mask = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
+            "--godot" => godot = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--colours" => { colours = Some(val(i)?.parse().ok().filter(|n: &usize| (2..=256).contains(n)).ok_or("--colours is a number of colours, 2 to 256")?); i += 1; }
@@ -1370,8 +1376,13 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,...] [--hull N]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,...] [--hull N] [--godot]".to_string());
     }
+    if godot && format != "aseprite" {
+        return Err("--godot goes with --format aseprite".to_string());
+    }
+    // A Godot SpriteFrames is made on the trimmed sheet: each picture once, on its own piece.
+    trim |= godot;
     if hull > 0 && areas.is_empty() {
         return Err("--hull makes each hit area one polygon: it goes with --areas".to_string());
     }
@@ -1396,7 +1407,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1418,6 +1429,8 @@ struct Export {
     areas: Vec<String>,
     /// `--colours N`: the sheet cut to N colours, the nearest made one.
     colours: Option<usize>,
+    /// `--godot`: beside each JSON, a Godot `SpriteFrames` `.tres` on its PNG.
+    godot: bool,
     /// `--packed`: also the packed sheet (index, normal, shine) and its palette.
     packed: bool,
     /// `--skins`: palettes of the file, each one more row of the packed sheet's palette.
@@ -1476,6 +1489,12 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 skins.push((k.clone(), frames));
             }
             export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull)?;
+            if o.godot {
+                let sheet = std::fs::read_to_string(&to).map_err(|e| format!("{}: {}", to, e))?;
+                let tres = crate::adapt::godot::sprite_frames(&crate::adapt::json::parse(&sheet)?)?;
+                let path = format!("{}.tres", to.strip_suffix(".json").unwrap_or(&to));
+                std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+            }
             wrote.push(to);
         }
         Ok::<(), String>(())

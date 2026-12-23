@@ -309,9 +309,12 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   the plume shares the helm's white, and the export names that index). Found: weighing the skins
   in the colour cut (two colours as far as in their farthest skin) put the wrong hue on a third of
   the pixels it had (22802 against 67631) but the wrong lightness on 30% of the body: kept out.
-- [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
-  durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
-  game's frames, durations, loops and events match its own packer's.
+- [x] `doug export --godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
+  durations, loop flags, events and an origin. Done: Godot 4.8 loads the fighter's (27 clips) and
+  the torch's, and against the game's own `build_frames.gd` run on the untrimmed sheet every one
+  of the 321 frames is the same picture (premultiplied), with the same durations, loops and event
+  frames. Found: the origin is the drawing's bottom middle, not the foot (Doug has no ground line);
+  a foot origin needs one.
 - [x] Hit-stop as data: `doug export --hitstop data` leaves the hold out and writes `hitstop`
   on the hitting frame. Done (Doug side): a heavy's sheet is 854 ms with `"hitstop": 90` on its
   hitting frame, instead of 944 ms with the hold drawn; the default output is unchanged.

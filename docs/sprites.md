@@ -1051,6 +1051,20 @@ doug export knight.char --format aseprite --colours 24 --packed --trim -o knight
 doug export knight.char --format aseprite --colours 31 --packed --skins dusk -o knight.json
 ```
 
+`--godot` writes `OUT.tres` beside the JSON: a Godot 4 `SpriteFrames` resource Godot loads as it
+is, on the PNG beside it (the sheet is trimmed, as with `--trim`). Each frame is an `AtlasTexture`
+whose margin keeps where its piece sits in the cell, so a frame stands where it was drawn; each
+clip is an animation with its loop (a clip without `loop` plays once) and its durations in
+milliseconds (speed 1000). Its metadata holds what the JSON adds: `events` (`{clip: {event:
+[frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`) and `origin`, the middle of
+the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). Points and
+hit areas stay in the JSON. Godot's importer fills the colour under clear pixels; with nearest
+filtering that changes nothing on screen.
+
+```sh
+doug export knight.char --format aseprite --godot --hitstop data -o sprites/knight.json
+```
+
 `--normals` writes `OUT_n.png`, the normal map frame for frame (red right, green up, blue toward
 the viewer, as Godot and Unity read it). A model's body takes its normals from the solids
 themselves, the slope of each one's surface where the pixel's ray met it, so a helm is round and

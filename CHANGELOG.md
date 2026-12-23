@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (Godot)
+
+- `doug export --format aseprite --godot` (MCP `godot`): `OUT.tres` beside the JSON, a Godot 4
+  `SpriteFrames` on the trimmed PNG that Godot loads as it is: an `AtlasTexture` a picture whose
+  margin keeps its place in the cell, an animation per clip with its loop and its durations in
+  milliseconds, and metadata `events`, `hitstop` and `origin`. New module `adapt::godot`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed (speed)

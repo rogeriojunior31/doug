@@ -143,3 +143,10 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   colours) comes out in four steps, its pale core at 254 and its dark rim at 152; looked at
   beside the colour sheet, the core is white and the flame's edge grey. A file with one glow
   colour packs as before.
+- `--godot`: a `SpriteFrames` `.tres` from the trimmed sheet's JSON (`adapt::godot`). Checked in a
+  scratch Godot 4.8 project: the fighter's 27 clips and the torch load with no error, and a script
+  built the same sheet with the game's `build_frames.gd` (on the untrimmed sheet, as the game runs
+  it) and compared frame by frame: 321 frames, the same pictures, durations, loops and events. The
+  first comparison found every frame different: Godot's importer fills the colour under clear
+  pixels, so pictures are compared premultiplied. Rendered six frames of the heavy from the
+  `.tres` and looked at them: they stand where they were drawn.
