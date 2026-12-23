@@ -622,7 +622,9 @@ frame 70 tween=3 ease=out                     # 3 frames of 70 ms up to the rais
 `anticipation` and `hold` 167 ms, `contact` and `squash` 67 ms, `recovery` 100 ms, `stretch` 33 ms
 (the strike timing of the references: a short wind-up, a fast active part, a longer recovery).
 `frame anticipation 300` names the kind and overrides the time. `ease=spline tension=T` eases
-through the keys on a Catmull-Rom curve.
+through the keys on a Catmull-Rom curve. On a model's stances every joint flows through the key
+before and the one after (its turn as a quaternion spline), so a long tween bends into an arc
+instead of a straight line; planted feet still hold, and with `overlap=` the lag applies too.
 
 **Hit-stop.** `hitstop=MS` on a frame holds it that much longer at contact; `shake=PX` (with
 `hitstop=`) jolts the whole picture by that many pixels during the hold.

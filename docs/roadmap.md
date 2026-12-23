@@ -302,9 +302,10 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   behind its parent, `Pose::blend_down`). Done: the game fighter's heavy at 25 shows the blades
   dragging behind the body on the rise and the recovery, the keys unchanged, `torn` 0. Not yet:
   a `check --motion` "lockstep" metric, and per-joint lag (a heavier blade lagging more).
-- [ ] Flowing keys: `ease=spline` (and a `flow` default) blends model joints through the keys
-  before and after (quaternion spline). Metric "stops". Done when: a walk without
-  `ease=linear` reads as arcs.
+- [x] Flowing keys: `ease=spline` blends model joints through the keys before and after
+  (quaternion spline, `Pose::flow`). Done: the game fighter's heavy rise and recovery bend into
+  arcs, `torn` 0. Found: a walk of 8 keys with `tween=2` changes under a pixel (keys too close,
+  feet pinned), so arcs pay on long tweens. Not yet: a `flow` default and the "stops" metric.
 - [ ] Overshoot and settle: `ease=back`, `settle=MS` (two frames past the target and back),
   default on contact and recovery. Done when: a heavy swing ends with a 1-2 px overshoot and
   no new pops.

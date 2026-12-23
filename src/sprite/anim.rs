@@ -1023,7 +1023,12 @@ pub fn tween_on(a: &ClipFrame, b: &ClipFrame, e: f64, rig: &[Bone], around: Opti
         return f;
     }
     if let (Some(p), Some(q)) = (&a.stance, &b.stance) {
-        f.stance = Some(q.after(p, e));
+        let mut s = q.after(p, e);
+        // A spline flows the model's joints through the keys before and after too.
+        if let Some(r) = around {
+            s.around = Some((r.before.stance.as_ref().map_or(p.to, |x| x.to), r.after.stance.as_ref().map_or(q.to, |x| x.to), r.tension));
+        }
+        f.stance = Some(s);
     }
     // A drawn pose asked by name belongs to the key.
     f.force.clear();

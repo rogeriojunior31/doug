@@ -1151,7 +1151,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
             };
             let trail = kv.get("trail").map_or(Ok(Vec::new()), |v| v.split(',').map(|j| m.joint(j)).collect::<Result<_, _>>())?;
             c.home.get_or_insert(yaw);
-            f.stance = Some(crate::model::Posed { from: i, to: i, e: 1.0, yaw, trail });
+            f.stance = Some(crate::model::Posed { from: i, to: i, e: 1.0, yaw, trail, around: None });
         }
         "move" => {
             let (dx, dy) = xy(kv.get("by").ok_or("move: by=DX,DY is required")?)?;

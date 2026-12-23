@@ -10,7 +10,7 @@
         (hips, then chest, arm, hand, blade); keys stay exact. 15 to 25 for weight
     frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [event=NAME,...] [from=previous]
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
-        MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold
+        MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold, spline (flows through the keys around it: a long rise or recovery bends into an arc)
     frame anticipation|contact|squash|stretch|recovery|hold     named times, in place of MS
 
 For a model, a frame's pose is `stance NAME [yaw=DEG] [trail=JOINT,...]`; the yaw carries on from

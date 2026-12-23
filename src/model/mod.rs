@@ -77,6 +77,9 @@ pub struct Posed {
     pub e: f64,
     pub yaw: f64,
     pub trail: Vec<usize>,
+    /// With `ease=spline`: the stances of the keys before `from` and after `to`, and the tension,
+    /// so the joints flow through the keys instead of stopping on each.
+    pub around: Option<(usize, usize, f64)>,
 }
 
 /// An item placed on the model: which list of the frame and which item, the joint that carries it
@@ -151,7 +154,7 @@ fn turn_clips(s: &mut Sprite) -> Result<(), String> {
 impl Posed {
     /// Part way from `a` to this one (both keys).
     pub fn after(&self, a: &Posed, e: f64) -> Posed {
-        Posed { from: a.to, e, yaw: a.yaw + (self.yaw - a.yaw) * e, ..self.clone() }
+        Posed { from: a.to, e, yaw: a.yaw + (self.yaw - a.yaw) * e, around: None, ..self.clone() }
     }
 }
 
@@ -221,7 +224,10 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     }
     let rest = Pose::of(&m.joints, &Stance { face: m.first_faces(), ..Stance::default() });
     let poses: Vec<Pose> = m.stances.iter().map(|t| Pose::of(&m.joints, t)).collect();
-    let at = |p: &Posed, lag: f64| poses[p.from].blend_down(&poses[p.to], p.e, &m.joints, lag);
+    let at = |p: &Posed, lag: f64| match p.around {
+        Some((b, a, tension)) => poses[p.from].flow(&poses[p.to], &poses[b], &poses[a], p.e, &m.joints, lag, tension),
+        None => poses[p.from].blend_down(&poses[p.to], p.e, &m.joints, lag),
+    };
     // Every picture, then the chars they need, so a file's regions come out in one order.
     let mut made: Vec<(Option<String>, Vec<u32>)> = Vec::new();
     if m.solids.len() >= u16::MAX as usize || m.mats.len() >= 1 << 23 || steps.iter().any(|&n| n > 256) {
@@ -280,7 +286,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             let before = before.and_then(|b| posed[b].as_ref()).filter(|_| !p.trail.is_empty());
             let mut draw = |trail: Option<&Pose>, tag: &str| {
                 // A clip whose joints overlap has poses of its own.
-                let key = format!("{:?}{} {}", (p.from, p.to, p.e, p.yaw), if c.overlap > 0.0 { format!(" overlap {}", c.overlap) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
+                let key = format!("{:?}{:?}{} {}", (p.from, p.to, p.e, p.yaw), p.around, if c.overlap > 0.0 { format!(" overlap {}", c.overlap) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
                 known
                     .entry(key)
                     .or_insert_with(|| {

@@ -29,6 +29,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `clip NAME overlap=N`: a model's joints move one after another down each chain, N% of a move
   apart (hips, chest, arm, hand, blade), every key pose still exact. A sword swing drags behind
   the body instead of moving with it as one block.
+- `ease=spline` reaches a model's joints: each flows through the stances before and after (turns
+  as a quaternion spline), so a long tween bends into an arc; it was a straight blend.
 
 ### Added (hit-stop as data)
 

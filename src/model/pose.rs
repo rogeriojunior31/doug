@@ -168,6 +168,59 @@ impl Pose {
         self.blend_down(to, e, js, 0.0)
     }
 
+    /// Part way (`e`) from this pose to `to` on a cardinal spline through `before` (the key before
+    /// this one) and `after` (the key after `to`): a joint keeps moving through a key instead of
+    /// stopping on it. Turns are splined as quaternions, kept on one side and made whole again;
+    /// moves and sizes as points. `lag` as in `blend_down`; planted points keep a straight blend.
+    pub fn flow(&self, to: &Pose, before: &Pose, after: &Pose, e: f64, js: &[Joint], lag: f64, tension: f64) -> Pose {
+        if e >= 1.0 {
+            return to.clone();
+        }
+        let mut p = self.blend_down(to, e, js, lag);
+        let lags = Pose::lags(js, e, lag);
+        let sp = |a: V3, b: V3, c: V3, d: V3, t: f64| [0, 1, 2].map(|k| crate::sprite::anim::spline(a[k], b[k], c[k], d[k], t, tension));
+        for j in 0..p.own.len() {
+            let t = lags[j];
+            let (q0, q1, q2, q3) = (before.own[j].0, self.own[j].0, to.own[j].0, after.own[j].0);
+            // Each on the side of the one before it, so the spline does not go the long way round.
+            let near = |q: Quat, r: Quat| if q.w * r.w + dot(q.v, r.v) < 0.0 { Quat { w: -q.w, v: mul(q.v, -1.0) } } else { q };
+            let q0 = near(q0, q1);
+            let q2 = near(q2, q1);
+            let q3 = near(q3, q2);
+            let w = crate::sprite::anim::spline(q0.w, q1.w, q2.w, q3.w, t, tension);
+            let v = sp(q0.v, q1.v, q2.v, q3.v, t);
+            let n = (w * w + dot(v, v)).sqrt();
+            if n > 1e-9 {
+                p.own[j].0 = Quat { w: w / n, v: mul(v, 1.0 / n) };
+            }
+            p.own[j].1 = sp(before.own[j].1, self.own[j].1, to.own[j].1, after.own[j].1, t);
+            p.own[j].2 = sp(before.own[j].2, self.own[j].2, to.own[j].2, after.own[j].2, t);
+        }
+        // Planted points hold as the straight blend put them.
+        let pins = p.pins.clone();
+        for (j, at) in &pins {
+            reach(js, &mut p.own, *j, *at, None);
+        }
+        p
+    }
+
+    /// How far along each joint is at `e` with `lag` (see `blend_down`).
+    fn lags(js: &[Joint], e: f64, lag: f64) -> Vec<f64> {
+        let mut depth = vec![0i32; js.len()];
+        for (j, joint) in js.iter().enumerate() {
+            depth[j] = joint.parent.map_or(0, |p| depth[p] + 1);
+        }
+        (0..js.len())
+            .map(|j| {
+                if lag <= 0.0 {
+                    return e;
+                }
+                let d = 1.0 - (1.0 - lag).powi(depth[j]);
+                ((e - d) / (1.0 - d)).clamp(0.0, 1.0)
+            })
+            .collect()
+    }
+
     /// `blend`, each joint `lag` of the way behind its parent down the chain (0: all together):
     /// a joint `d` links from the root starts when `1 - (1 - lag)^d` of the move is done, and makes
     /// up the rest by the end, so every one is on the key at `e` = 1. Planted points keep `e`.
@@ -175,19 +228,9 @@ impl Pose {
         if e >= 1.0 {
             return to.clone();
         }
-        let mut depth = vec![0i32; js.len()];
-        for (j, joint) in js.iter().enumerate() {
-            depth[j] = joint.parent.map_or(0, |p| depth[p] + 1);
-        }
-        let at = |j: usize| {
-            if lag <= 0.0 {
-                return e;
-            }
-            let d = 1.0 - (1.0 - lag).powi(depth[j]);
-            ((e - d) / (1.0 - d)).clamp(0.0, 1.0)
-        };
+        let at = Pose::lags(js, e, lag);
         let mut own: Vec<Own> = self.own.iter().zip(&to.own).enumerate().map(|(j, (a, b))| {
-            let e = at(j);
+            let e = at[j];
             (a.0.slerp(b.0, e), lerp(a.1, b.1, e), lerp(a.2, b.2, e))
         }).collect();
         let mut pins = Vec::new();
@@ -300,6 +343,20 @@ mod tests {
         // On the key, every joint is there.
         let k = a.blend_down(&b, 1.0, &js, 0.25);
         assert!((0..3).all(|j| own(&k, j) == own(&b, j)));
+    }
+
+    #[test]
+    fn a_flow_through_keys_keeps_going_where_a_blend_stops() {
+        let js = leg();
+        let turn = |deg: f64| Pose::of(&js, &Stance { turn: vec![(0, [0.0, 0.0, deg])], ..Stance::default() });
+        let (p0, p1, p2, p3) = (turn(0.0), turn(20.0), turn(40.0), turn(60.0));
+        let ang = |p: &Pose| 2.0 * p.own[0].0.w.clamp(-1.0, 1.0).acos().to_degrees();
+        // On the keys it is the keys.
+        assert!((ang(&p1.flow(&p2, &p0, &p3, 0.0, &js, 0.0, 0.0)) - 20.0).abs() < 1e-6);
+        assert!((ang(&p1.flow(&p2, &p0, &p3, 1.0, &js, 0.0, 0.0)) - 40.0).abs() < 1e-6);
+        // On an even run it moves evenly: just past the key it has gone about a tenth of the way.
+        let a = ang(&p1.flow(&p2, &p0, &p3, 0.1, &js, 0.0, 0.0));
+        assert!((a - 22.0).abs() < 0.5, "{}", a);
     }
 
     #[test]
