@@ -14,13 +14,23 @@ use super::appsheet::Rendered;
 use super::json::{self, Json};
 
 /// The sheet's pixels (RGBA, `w * h`) and its JSON; `image` is the PNG's file name for `meta.image`.
+#[cfg(test)]
 pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
-    export_as(name, w, h, clips, image, version, false)
+    export_from(name, w, h, clips, clips, image, version, false)
 }
 
 /// As `export`, each frame cut to its pixels and each repeated picture kept once, packed.
+#[cfg(test)]
 pub fn export_trimmed(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
-    export_as(name, w, h, clips, image, version, true)
+    export_from(name, w, h, clips, clips, image, version, true)
+}
+
+/// The sheet of `clips` (its pixels, RGBA `w * h`, and its JSON; `image` is the PNG's file name for
+/// `meta.image`), laid as `like` is: the same clips, frames and canvases, so a sheet that lies over
+/// another frame for frame (normals, effects) is laid from that one (`like` is `clips` for a sheet
+/// of its own). `trim`: each frame cut to its pixels and each repeated picture kept once, packed.
+pub fn export_like(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
+    export_from(name, w, h, clips, like, image, version, trim)
 }
 
 /// A frame's piece of a trimmed sheet: where it is on the sheet, its size, and where it sits in
@@ -80,7 +90,7 @@ fn pack(cells: &[(usize, usize, &crate::sprite::Frame)]) -> ((usize, usize), Vec
     ((sw.max(1), sh.max(1)), pieces, draws)
 }
 
-fn export_as(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
+fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
     // The cell: every canvas, placed by its origin.
     let (mut x0, mut y0, mut x1, mut y1) = (0i32, 0i32, w as i32, h as i32);
     for c in clips {
@@ -96,7 +106,7 @@ fn export_as(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, ve
     let (mut sw, mut sh) = (cw * cols, ch * clips.len().max(1));
     // Trimmed: every frame's piece, packed.
     let packed = trim.then(|| {
-        let cells: Vec<(usize, usize, &crate::sprite::Frame)> = clips.iter().flat_map(|c| c.frames.iter().map(move |(_, f)| ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize, f))).collect();
+        let cells: Vec<(usize, usize, &crate::sprite::Frame)> = like.iter().flat_map(|c| c.frames.iter().map(move |(_, f)| ((-c.origin.0 - x0) as usize, (-c.origin.1 - y0) as usize, f))).collect();
         pack(&cells)
     });
     if let Some(((w, h), _, _)) = &packed {
@@ -235,6 +245,25 @@ mod tests {
     }
 
     #[test]
+    fn a_sheet_laid_like_another_keeps_its_places_frame_for_frame() {
+        let (r, g) = (Some([255, 0, 0]), Some([0, 255, 0]));
+        let clip = |a, b| Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, Frame { w: 2, h: 1, px: vec![a, None] }), (50.0, Frame { w: 2, h: 1, px: vec![b, None] })], events: vec![], hitstop: vec![], points: vec![], areas: vec![], deep: vec![] };
+        // Two pictures in colour, one in the normals: laid as the colours, each normal frame has
+        // its own piece where its colour frame is.
+        let (colour, normal) = (clip(r, g), clip(Some([128, 128, 255]), Some([128, 128, 255])));
+        let (w1, h1, _, j1) = export_trimmed("a", 2, 1, std::slice::from_ref(&colour), "a.png", "1");
+        let (w2, h2, px, _) = export_like("a", 2, 1, std::slice::from_ref(&normal), std::slice::from_ref(&colour), "a.png", "1", true);
+        assert_eq!((w1, h1), (w2, h2));
+        let v = json::parse(&j1).unwrap();
+        let fr = v.get("frames").unwrap().as_arr().unwrap();
+        for f in fr {
+            let at = f.get("frame").unwrap();
+            let (x, y) = (at.get("x").unwrap().as_f64().unwrap() as usize, at.get("y").unwrap().as_f64().unwrap() as usize);
+            assert_eq!(&px[(y * w2 + x) * 4..(y * w2 + x) * 4 + 4], &[128, 128, 255, 255]);
+        }
+    }
+
+    #[test]
     fn a_trimmed_sheet_keeps_each_picture_once_and_says_where_it_sits() {
         let (r, g) = (Some([255, 0, 0]), Some([0, 255, 0]));
         // 4x3 canvases: a red pixel at 1,1; the same again (a hold); green 2x1 at 2,2; nothing.
@@ -268,7 +297,7 @@ mod tests {
         let f = Frame { w: 3, h: 1, px: vec![None, r, None] };
         let a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone())], events: vec![], hitstop: vec![], points: vec![], areas: vec![vec![("hand".into(), vec![[0.0, 0.5, 2.04, 0.5, 0.75]])]], deep: Vec::new() };
         // Trimmed, on the whole cell still (as `spriteSourceSize` and points are).
-        let (_, _, _, j) = export_as("dot", 3, 1, &[a], "dot.png", "1.0", true);
+        let (_, _, _, j) = export_trimmed("dot", 3, 1, &[a], "dot.png", "1.0");
         let j = json::parse(&j).unwrap();
         let fr = j.get("frames").and_then(|f| f.as_arr()).unwrap();
         let caps = fr[0].get("areas").and_then(|a| a.get("hand")).and_then(|c| c.as_arr()).expect("areas");

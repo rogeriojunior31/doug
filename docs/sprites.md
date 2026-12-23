@@ -990,7 +990,9 @@ sheet, `spriteSourceSize` is where the piece sits in the cell and `sourceSize` i
 Aseprite writes a trimmed sheet: a reader draws the piece at the cell's corner plus
 `spriteSourceSize.x, .y`. A fighter's 340 frames go from 6000x3640 to 1326x1302 (the PNG three
 times faster to write and less than half the bytes), each frame the same pixels. `--normals` comes
-out in the same layout; `--split-fx` does not go with it yet.
+out in the same layout, and so does `--split-fx`'s effects sheet: with either, the pieces are cut
+round the body and its effects together, so `OUT_fx.png` and `OUT_n.png` lie over `OUT.png` piece
+for piece and one JSON serves all three.
 
 `--points NAME,...` (a model's file) gives each frame the places of the model's named points
 (`point` lines) or joints: `"points": {"edge.L": [158, 96.7], "foot.L": [115.4, 125.4]}` (a point

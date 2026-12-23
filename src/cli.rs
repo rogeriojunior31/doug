@@ -1367,9 +1367,6 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if trim && format != "aseprite" {
         return Err("--trim goes with --format aseprite".to_string());
     }
-    if trim && split {
-        return Err("--trim does not go with --split-fx yet (the effects would need pieces of their own)".to_string());
-    }
     if !points.is_empty() && format != "aseprite" {
         return Err("--points goes with --format aseprite".to_string());
     }
@@ -1614,21 +1611,38 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let png = format!("{}.png", base);
     let image = png.rsplit(['/', '\\']).next().unwrap_or(&png).to_string();
     let t = std::time::Instant::now();
-    let sheet = if trim { crate::adapt::aseprite::export_trimmed } else { crate::adapt::aseprite::export };
-    let (w, h, px, text) = sheet(&s.name, sw, sh, &clips, &image, VERSION);
+    if split && fit_top.is_some() {
+        for c in fx.iter_mut() {
+            for (_, f) in c.frames.iter_mut() {
+                crate::adapt::appsheet::fit_loose(f, c.origin.1 + fit_top.unwrap_or(0));
+            }
+        }
+    }
+    // Trimmed, the sheets that lie over this one (effects, normals) are laid as it is, from the
+    // body and its effects together, so no effect pixel falls outside its frame's piece.
+    let like: Option<Vec<crate::adapt::appsheet::Rendered>> = (trim && (split || normals)).then(|| {
+        let mut all = clips.clone();
+        if split {
+            for (c, e) in all.iter_mut().zip(&fx) {
+                for ((_, f), (_, g)) in c.frames.iter_mut().zip(&e.frames) {
+                    for (p, q) in f.px.iter_mut().zip(&g.px) {
+                        if q.is_some() {
+                            *p = *q;
+                        }
+                    }
+                }
+            }
+        }
+        all
+    });
+    let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, like.as_deref().unwrap_or(what), &image, VERSION, trim);
+    let (w, h, px, text) = lay(&clips);
     crate::par::lap("sheet laid out", t);
     let t = std::time::Instant::now();
     write(&png, crate::io::png_owned(w, h, px))?;
     crate::par::lap("png written", t);
     if split {
-        if fit_top.is_some() {
-            for c in fx.iter_mut() {
-                for (_, f) in c.frames.iter_mut() {
-                    crate::adapt::appsheet::fit_loose(f, c.origin.1 + fit_top.unwrap_or(0));
-                }
-            }
-        }
-        let (w, h, px, _) = crate::adapt::aseprite::export(&s.name, sw, sh, &fx, &image, VERSION);
+        let (w, h, px, _) = lay(&fx);
         write(&format!("{}_fx.png", base), crate::io::png_owned(w, h, px))?;
     }
     // The normal map sheet, frame for frame in the same places (OUT_n.png).
@@ -1650,7 +1664,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 *f = n;
             }
         }
-        let (w, h, px, _) = sheet(&s.name, sw, sh, &clips, &image, VERSION);
+        let (w, h, px, _) = lay(&clips);
         write(&format!("{}_n.png", base), crate::io::png_owned(w, h, px))?;
     }
     write(&format!("{}.json", base), text.into_bytes())

@@ -40,6 +40,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- `--trim` goes with `--split-fx`: the pieces are cut round the body and its effects together, so
+  the effects and normal sheets lie over the body's piece for piece. Fixed on the way: a trimmed
+  normal sheet was packed from the normals, so two frames alike in shape but not colour (a flash)
+  could share a piece there and not in the colours.
 - A `point` on a blade is where the blade is drawn: a straight blade's small turn to even its
   steps is followed, so `--points` gives the drawn tip (it was up to 0.7 px off).
 - Faster PNG writing: past 1 MiB of pixels the picture is deflated in pieces on every core, each

@@ -103,3 +103,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   is left there changes where rays stop, so bytes; not done blind.
 - Fixed: a `point` on a blade now follows `even` (the blade's turn for even steps); the light's
   tips marked on three frames land on the drawn tips, and a tip point equals its area's end.
+- `--trim --split-fx`: sheets that lie over the body (effects, normals) are laid by
+  `aseprite::export_like` from one layout, the body and its effects together. Found doing it: the
+  trimmed normal sheet was packed from the normals themselves, and frames alike in shape but not in
+  colour have equal normals, so its pieces could differ from the colours'. Checked by rebuilding
+  the light and heavy (34 frames, 2521 effect pixels) from the trimmed sheets: every pixel equals
+  the untrimmed sheets'.

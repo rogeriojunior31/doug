@@ -127,6 +127,7 @@ pub fn decode(s: &AppSheet, f: &SheetFrame) -> Result<HashMap<(i32, i32), Rgb>, 
 }
 
 /// A clip rendered for export: its frames on its canvas, the drawing's top-left at `origin`.
+#[derive(Clone)]
 pub struct Rendered {
     pub name: String,
     pub looped: bool,
