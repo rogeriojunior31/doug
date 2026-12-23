@@ -264,7 +264,7 @@ ground between the feet. `examples/artist/alchemist.char` and
 | Line | Meaning |
 |---|---|
 | `model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K]` | Opens the block. `scale` draws the figure K times as big round `foot` (the canvas stays); `foot` is where 0,0,0 sits on the drawing (default the middle, 2 above the bottom); `pitch` how far the view looks down (default 0); `light` points toward the light and stays with the view (default from the upper left) |
-| `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `loose` (0 to 5, 1 a braid) lets it swing by itself in clips, below; `mirror` on a `NAME.L` or `.R` joint makes its twin |
+| `joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [spring=F,Z] [steady] [mirror]` | A joint at rest; its parent is above it. `axis` is what `aim` points (default up); `steady` keeps its own direction whatever its parents do (feet); `loose` (0 to 5, 1 a braid) lets it swing by itself in clips, below; `mirror` on a `NAME.L` or `.R` joint makes its twin |
 | `solid JOINT RAMP\|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]` | A solid carried by a joint, placed as at rest. `when` keeps it, with its cuts, only while VALUE (a slot, `${hat}`) is one of those listed. `folds` ripples its surface; `strands` parts it into N locks round a ball's crown or along a limb (hair, a pleated cape); `smear` is a blade's trail ramp (default its own) |
 | `cut SHAPE ...` | Cuts a shape out of the solid above (and its twin) |
 | `face NAME JOINT X,Y,Z front=ROWS [quarter=ROWS] [side=ROWS] CHAR=RAMP:STEP\|#rrggbb ...` | A face drawn by hand over the joint's solids, below |
@@ -293,6 +293,13 @@ face of a joint is worn until a stance says `face NAME`.
 the frames' own times; a loop swings into itself. Its `axis` is the way it hangs (a braid:
 `axis=0,-1,-.25 loose=1`). Chain two for a whip. Stances and `show` draw it at rest. Stances may still
 `turn` it: the swing is added. `skills/doug-sprites/starter/duelist.char` has faces and loose hair.
+
+`spring=F,Z` (with `loose=`) sets the joint's own spring: F swings a second (0.5 to 12, default
+2.4) and Z the damping ratio (0.05 rings on, 1 settles without swinging past, default .35). Any
+joint can be loose, a hand too: `joint hand.L ... loose=.5 spring=3,.4` makes the blade it holds
+lag on the wind-up and overshoot on contact. Give each hand its own (write the `.R` joint instead
+of `mirror`) and two blades stop moving in parallel. At 60 ms frames a spring above about 5 has
+swung past and back within a frame: keep held blades at 3 to 5.
 
 **What the drawing cleans up.** A straight blade (`curve` 0.3 or less) turns up to a few degrees to a
 slope whose steps are even; a silhouette that steps 1, 4, 1 gets a pixel so the steps change

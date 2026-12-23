@@ -310,9 +310,11 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   after its hit-stop). Done: the game fighter's heavy with `settle=80` overshoots 2 px past the
   contact, pops unchanged (9), `torn` 0. Not yet: the default on contact and recovery (it would
   change every clip's bytes; it belongs with the weight presets).
-- [ ] Springs on any joint: `spring=f,z,r` (frequency, damping, response) on `joint` lines,
-  generalising the fixed `loose` spring; blades lag on the wind-up and overshoot on contact;
-  chains of springs for tails. Done when: two blades stop moving in parallel, `torn` stays 0.
+- [x] Springs on any joint: `spring=F,Z` on `joint` lines (with `loose=`), the fixed spring now
+  the default. Done: the game fighter's hands at `loose=.5 spring=3,.4` and `loose=.4
+  spring=5,.5` part the two blades on the rise, the contact and the recovery, `torn` 0, pops 9.
+  Found: past about 5 swings a second a 60 ms frame hides the lag. Not yet: the response term
+  (`r`, anticipation) and a spring that keeps a blade's direction instead of a point's.
 - [ ] Life on holds: `breathe=2.2s amp=1` on a model; a "dead hold" fault for a frame over
   100 ms (not hit-stop) that changes 0 px. Done when: idles breathe over about 2 s.
 - [ ] Weight presets: `weight=light|medium|heavy` on a clip and `style=brute|nimble` on a

@@ -213,12 +213,20 @@ impl Model {
         }
         match words[0] {
             "joint" => {
-                // joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]
-                l.known(&["axis", "loose"])?;
+                // joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [spring=F,Z] [steady] [mirror]
+                l.known(&["axis", "loose", "spring"])?;
                 let loose = l.num("loose", 0.0)?;
                 if !(0.0..=5.0).contains(&loose) {
                     return Err("loose is from 0 to 5".to_string());
                 }
+                let spring = match l.kv.get("spring") {
+                    None => super::pose::SPRING,
+                    Some(_) if loose == 0.0 => return Err("spring= goes with loose= (how far the joint swings)".to_string()),
+                    Some(v) => match v.split(',').map(num).collect::<Result<Vec<f64>, _>>().as_deref() {
+                        Ok([f, z]) if (0.5..=12.0).contains(f) && (0.05..=2.0).contains(z) => (*f, *z),
+                        _ => return Err("spring is F,Z: swings a second (0.5 to 12) and damping (0.05 rings on, 1 no swing past, to 2)".to_string()),
+                    },
+                };
                 let (mut names, mut at, mut steady) = (Vec::new(), None, false);
                 for w in &l.bare {
                     match *w {
@@ -244,7 +252,7 @@ impl Model {
                         return Err(format!("joint '{}' is there twice", n));
                     }
                     let parent = p.map(|p| self.joint(&p)).transpose()?;
-                    self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], loose, steady });
+                    self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], loose, spring, steady });
                 }
             }
             "solid" => {

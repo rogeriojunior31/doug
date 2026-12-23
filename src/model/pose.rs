@@ -16,6 +16,9 @@ pub struct Joint {
     pub axis: V3,
     /// Hangs loose: how strongly it lags behind the body's moves in a clip (0: not at all).
     pub loose: f64,
+    /// Its spring when loose (`spring=F,Z`): swings a second, and the damping ratio (0 rings on,
+    /// 1 settles without swinging past). A cape 2.4,.35; a held blade stiffer, 4 to 6.
+    pub spring: (f64, f64),
     /// Keeps its own direction whatever its parents do (a planted foot).
     pub steady: bool,
 }
@@ -250,6 +253,9 @@ impl Pose {
     }
 }
 
+/// A loose joint's spring unless it says: 2.4 swings a second, damping ratio .35.
+pub const SPRING: (f64, f64) = (2.4, 0.35);
+
 /// Lets the loose joints of a clip's poses lag: each hangs on a damped spring whose end stays behind
 /// when the body moves it, swings past and settles. True when there are any.
 pub fn hang(js: &[Joint], posed: &mut [Option<Pose>], ms: &[f64], looped: bool) -> bool {
@@ -272,11 +278,12 @@ pub fn hang(js: &[Joint], posed: &mut [Option<Pose>], ms: &[f64], looped: bool) 
                     let moved = sub(add(at, mul(dir, REACH)), add(a, mul(d, REACH)));
                     x = sub(x, mul(moved, 0.55));
                 }
-                // 2.4 swings a second, dying out in about two.
-                let (w, n) = (2.4 * std::f64::consts::TAU, 8);
+                // The joint's spring: by default 2.4 swings a second, dying out in about two.
+                let (w, n) = (js[j].spring.0 * std::f64::consts::TAU, 8);
+                let damp = 2.0 * js[j].spring.1;
                 let dt = ms[i] / 1000.0 / n as f64;
                 for _ in 0..n {
-                    v = add(v, mul(add(mul(x, -w * w), mul(v, -0.7 * w)), dt));
+                    v = add(v, mul(add(mul(x, -w * w), mul(v, -damp * w)), dt));
                     x = add(x, mul(v, dt));
                 }
                 if round == 2 {
@@ -300,7 +307,7 @@ mod tests {
     use super::*;
 
     fn leg() -> Vec<Joint> {
-        let j = |name: &str, parent, at| Joint { name: name.into(), parent, at, axis: [0.0, 1.0, 0.0], loose: 0.0, steady: false };
+        let j = |name: &str, parent, at| Joint { name: name.into(), parent, at, axis: [0.0, 1.0, 0.0], loose: 0.0, spring: SPRING, steady: false };
         vec![j("hips", None, [0.0, 20.0, 0.0]), j("thigh", Some(0), [3.0, 19.0, 0.0]), j("shin", Some(1), [3.0, 11.0, 1.0]), Joint { steady: true, ..j("foot", Some(2), [3.0, 3.0, 0.0]) }]
     }
 
@@ -380,9 +387,13 @@ mod tests {
 
     /// A body that steps to its left at frame 2 with a tail hanging from it: the tail's lean, a frame.
     fn swung(loose: f64, looped: bool, moves: bool) -> Vec<f64> {
+        swung_on(loose, SPRING, looped, moves)
+    }
+
+    fn swung_on(loose: f64, spring: (f64, f64), looped: bool, moves: bool) -> Vec<f64> {
         let mut js = leg();
         js.truncate(2);
-        (js[1].axis, js[1].loose) = ([0.0, -1.0, 0.0], loose);
+        (js[1].axis, js[1].loose, js[1].spring) = ([0.0, -1.0, 0.0], loose, spring);
         let at = |x: f64| Pose::of(&js, &Stance { shift: vec![(0, [x, 0.0, 0.0])], ..Stance::default() });
         let mut posed: Vec<Option<Pose>> = (0..12).map(|i| Some(at(if moves && i >= 2 { 6.0 } else { 0.0 }))).collect();
         hang(&js, &mut posed, &[60.0; 12], looped);
@@ -397,5 +408,16 @@ mod tests {
         assert!(x[11].abs() < 0.1, "{:?}", x);
         assert!(swung(1.0, true, false).iter().all(|v| v.abs() < 1e-9));
         assert!(swung(0.0, false, true).iter().all(|v| v.abs() < 1e-9));
+    }
+
+    #[test]
+    fn a_stiffer_spring_comes_back_sooner_and_a_damped_one_does_not_swing_past() {
+        let soft = swung(1.0, false, true);
+        let stiff = swung_on(1.0, (6.0, 0.35), false, true);
+        // The stiff one is home two frames after the move; the soft one still swings.
+        assert!(stiff[2] != 0.0 && stiff[4..].iter().all(|v| v.abs() < 1e-9), "{:?}", stiff);
+        assert!(soft[5].abs() > 0.05, "{:?}", soft);
+        let damped = swung_on(1.0, (3.0, 1.2), false, true);
+        assert!(damped.iter().all(|v| *v <= 1e-9), "{:?}", damped);
     }
 }

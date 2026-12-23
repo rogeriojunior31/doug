@@ -4,9 +4,11 @@ X is to the character's left, Y up, Z the way it faces; pixels; 0,0,0 is the gro
 feet. Everything is written as it stands at rest, arms down; stances pose it.
 
     model [foot=X,Y] [pitch=DEG] [light=X,Y,Z] [scale=K] ... end    foot: where 0,0,0 is on the drawing
-    joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [steady] [mirror]
+    joint NAME [PARENT] X,Y,Z [axis=X,Y,Z] [loose=K] [spring=F,Z] [steady] [mirror]
         parents first; axis: what `aim` points (a held blade); steady: a foot that stays flat;
         loose: hangs along axis and swings by itself in clips (braid, tail, cape: loose=1);
+        spring: a loose joint's swings a second and damping (default 2.4,.35); a hand holding a
+        blade loose=.4 spring=3,.4 lags and overshoots, each hand its own so blades part;
         mirror: NAME.L also makes NAME.R
     solid JOINT RAMP|#rrggbb SHAPE ... [folds=N] [strands=N] [smear=RAMP] [when=VALUE:A,B] [mirror]
         strands: locks of hair round a ball's crown or along a limb; also a pleated cape
