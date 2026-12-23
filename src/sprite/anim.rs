@@ -262,6 +262,9 @@ pub struct ClipFrame {
     pub hitstop: f64,
     /// The hit-stop frame's shake: the body moved this many pixels across.
     pub shake: i32,
+    /// This frame is a hit-stop's hold, made by `finish` after the frame that asked for it (an
+    /// export with `--hitstop data` leaves it out and gives its time to that frame as data).
+    pub held: bool,
     /// What happens in the game during it (`event=hit`): names an export carries, nothing is drawn.
     pub events: Vec<String>,
     /// Earlier frames drawn behind it as fading copies.
@@ -1277,6 +1280,7 @@ pub fn finish(clip: &mut Clip, rig: &[Bone]) {
         if stop > 0.0 {
             held.ms = stop;
             held.hitstop = 0.0;
+            held.held = true;
             held.shift.0 += held.shake;
             held.afterimage = None;
             for op in held.ops.iter_mut() {

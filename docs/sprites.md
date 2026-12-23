@@ -931,6 +931,12 @@ Checked by decoding the PNG and comparing every cell with `doug sprite --clip` (
 clips, 305 frames, and `knight_motion.char`'s 3 clips, 29 frames); `regress.sh` guards the
 `knight_motion` export against change (`tests/sprites/sheets/`). Doug does not read Aseprite files.
 
+`--hitstop data` gives a game the hit-stop as data instead of drawn: the held copy a `hitstop=MS`
+frame makes is left out of the sheet, and the frame that asked for it carries `"hitstop": MS`
+(beside its own `duration`, which is unchanged). The game freezes for that time only when the blow
+lands, so a swing that misses plays in its own time. The hold's `shake=` is then the game's to do.
+Without it (`--hitstop frames`, the default) the hold is a frame of the sheet, as before.
+
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
 1); without it each process takes all the cores.

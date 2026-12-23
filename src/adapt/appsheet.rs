@@ -134,6 +134,31 @@ pub struct Rendered {
     pub frames: Vec<(f64, Frame)>,
     /// Each frame's events (`frame MS event=NAME`); empty when the clip has none.
     pub events: Vec<Vec<String>>,
+    /// Each frame's hit-stop in ms, as data (`--hitstop data`); empty when it is drawn as frames.
+    pub hitstop: Vec<f64>,
+}
+
+impl Rendered {
+    /// Hit-stop as data: each hold (`held`, one a frame) leaves the clip, and its time goes to the
+    /// frame before it, the one that hits.
+    pub fn holds_as_data(&mut self, held: &[bool]) {
+        let mut frames = Vec::new();
+        let mut events = Vec::new();
+        let mut stops: Vec<f64> = Vec::new();
+        for (k, f) in std::mem::take(&mut self.frames).into_iter().enumerate() {
+            match stops.last_mut() {
+                Some(s) if held.get(k).copied().unwrap_or(false) => *s += f.0,
+                _ => {
+                    events.push(self.events.get(k).cloned().unwrap_or_default());
+                    frames.push(f);
+                    stops.push(0.0);
+                }
+            }
+        }
+        self.frames = frames;
+        self.events = if events.iter().any(|e| !e.is_empty()) { events } else { Vec::new() };
+        self.hitstop = stops;
+    }
 }
 
 /// Brings loose ink down: pieces of ink (8-connected) not joined to the lowest one (the body on
@@ -508,6 +533,7 @@ mod tests {
             origin: c.origin,
             frames: crate::sprite::anim::render_clip(&s, &c.name).unwrap(),
             events: Vec::new(),
+            hitstop: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));
         let a = read(SHEET).unwrap();

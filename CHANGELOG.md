@@ -24,6 +24,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   (for a build that runs several Doug processes at once).
 - `doug export --palette all` draws a model once for all its colourways.
 
+### Added (hit-stop as data)
+
+- `doug export --format aseprite --hitstop data`: a `hitstop=MS` frame's hold is left out of the
+  sheet and the hitting frame carries `"hitstop": MS`, so a game freezes only when the blow lands.
+  Without it the hold is drawn, as before.
+
 ### Added (builds)
 
 - `doug build JOBS [--jobs N]`: every line an export or sprite command, all run in one process

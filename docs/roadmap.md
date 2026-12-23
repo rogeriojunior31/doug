@@ -266,10 +266,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.
-- [ ] Hit-stop as data: today a `hitstop=` frame is baked in as a duplicated frame
-  (`anim.rs`), so a swing pauses even when it misses, and the game freezes again on contact.
-  Export `hitstop` per frame (behind an option) instead. Done when: a missed heavy plays in its
-  base time.
+- [x] Hit-stop as data: `doug export --hitstop data` leaves the hold out and writes `hitstop`
+  on the hitting frame. Done (Doug side): a heavy's sheet is 854 ms with `"hitstop": 90` on its
+  hitting frame, instead of 944 ms with the hold drawn; the default output is unchanged.
+- [ ] The game asks for `--hitstop data` and freezes from `hitstop` only on contact (its own
+  freeze in `impact.gd` then replaces the drawn hold).
 - [ ] Per-frame named points (`export points hand.R tip feet`) in the Aseprite and Godot exports,
   for blade hitboxes and body hurtboxes. Done when: a game can take reach from the art.
 - [ ] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on.

@@ -56,6 +56,10 @@ pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, v
             if let Some(e) = c.events.get(k).filter(|e| !e.is_empty()) {
                 cell.push(("events".into(), Json::Arr(e.iter().map(|n| Json::Str(n.clone())).collect())));
             }
+            // Not Aseprite's either: how long the game freezes on this frame when its blow lands.
+            if let Some(&ms) = c.hitstop.get(k).filter(|ms| **ms > 0.0) {
+                cell.push(("hitstop".into(), Json::Num(ms.round())));
+            }
             frames.push(Json::Obj(cell));
             n += 1;
         }
@@ -99,8 +103,8 @@ mod tests {
     fn clips_are_rows_of_aligned_cells() {
         let r = Some([255, 0, 0]);
         // Clip a: a 2x1 canvas with the drawing at its origin; clip b: 3x1 with the drawing one right.
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]] };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![] };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]], hitstop: vec![] };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![], hitstop: vec![] };
         let (w, h, px, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         // The cell spans x -1..2: 3 wide; two columns, two rows.
         assert_eq!((w, h), (6, 2));
@@ -118,5 +122,22 @@ mod tests {
         let tags = v.get("meta").unwrap().get("frameTags").unwrap().as_arr().unwrap();
         assert_eq!(tags[1].get("from").unwrap().as_f64(), Some(2.0));
         assert_eq!(tags[1].get("repeat").unwrap().as_str(), Some("1"));
+    }
+
+    #[test]
+    fn a_hold_becomes_the_hitting_frames_hitstop() {
+        let r = Some([255, 0, 0]);
+        let f = |x: usize| Frame { w: 2, h: 1, px: if x == 0 { vec![r, None] } else { vec![None, r] } };
+        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f(0)), (60.0, f(1)), (120.0, f(1)), (70.0, f(0))], events: vec![vec![], vec!["hit".into()], vec!["hit".into()], vec![]], hitstop: vec![] };
+        a.holds_as_data(&[false, false, true, false]);
+        let (_, _, _, j) = export("dot", 2, 1, &[a], "dot.png", "1.0");
+        let v = json::parse(&j).unwrap();
+        let fr = v.get("frames").unwrap().as_arr().unwrap();
+        // The hold is gone; its 120 ms are the hitting frame's hit-stop, its time as it was.
+        assert_eq!(fr.len(), 3);
+        assert_eq!(fr[1].get("duration").unwrap().as_f64(), Some(60.0));
+        assert_eq!(fr[1].get("hitstop").unwrap().as_f64(), Some(120.0));
+        assert!(fr[0].get("hitstop").is_none() && fr[2].get("hitstop").is_none());
+        assert_eq!(fr[1].get("events").unwrap().as_arr().unwrap().len(), 1);
     }
 }

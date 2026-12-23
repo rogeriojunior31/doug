@@ -1165,6 +1165,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut normals = false;
     let mut split = false;
     let mut up2 = false;
+    let mut stops = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1179,6 +1180,14 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
                 up2 = true;
                 i += 1;
             }
+            "--hitstop" => {
+                stops = match val(i)?.as_str() {
+                    "data" => true,
+                    "frames" => false,
+                    _ => return Err("--hitstop takes data (a time on the hitting frame) or frames (the hold drawn, the default)".to_string()),
+                };
+                i += 1;
+            }
             "--format" => { format = val(i)?; i += 1; }
             "--clips" => { only = Some(val(i)?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect()); i += 1; }
             "--normals" => normals = true,
@@ -1190,9 +1199,12 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames]".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2 };
+    if stops && format != "aseprite" {
+        return Err("--hitstop data goes with --format aseprite".to_string());
+    }
+    let opts = Export { format, only, fit_top, normals, split, up2, stops };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1204,6 +1216,8 @@ struct Export {
     normals: bool,
     split: bool,
     up2: bool,
+    /// `--hitstop data`: holds left out, their time on the hitting frame.
+    stops: bool,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1233,14 +1247,14 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
             Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
             None => out.to_string(),
         };
-        export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2)?;
+        export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops)?;
         wrote.push(to);
     }
     Ok(wrote)
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool) -> Result<(), String> {
     let s = s.clone();
     let names: Vec<String> = s.clip_names(only.as_deref());
     if names.is_empty() {
@@ -1271,10 +1285,19 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new() });
             frames = bare;
         }
-        Ok((crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect() }, effects))
+        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new() };
+        if stops {
+            let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
+            clip.holds_as_data(&held);
+            if let Some(e) = effects.as_mut() {
+                e.holds_as_data(&held);
+                e.hitstop.clear();
+            }
+        }
+        Ok((clip, effects))
     };
     for r in crate::par::each(&names, one) {
         let (clip, effects) = r?;
