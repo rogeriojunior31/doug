@@ -169,9 +169,10 @@ wolf, `examples/beasts` a boar (legs .7, body 1.3 thick) and a stag (legs 1.7, n
 thigh, shin, foot, as `doug new duelist` has them), after a stance of its own named `ready`
 (`stance ready from=guard`), gives the stances of being hit and knocked down: reel-hit,
 reel-jolt, reel-daze1, reel-daze2, fall-tip, fall-flat, rise-sit, rise-kneel, die-knees and
-die-heap, each from `ready`, so the hands keep their grip. `include doug:biped-clips yaw=70`
-after the model gives hurt, recoil, dazed (a loop), fall (`event=land`, on its back), getup and
-die (on its face), with the motion faults of a blow and a fall allowed with their reasons. A clip
+die-heap, reel-open, air-hit, air-turn and run-a to run-d, each from `ready`, so the hands keep
+their grip. `include doug:biped-clips yaw=70` after the model gives run (a loop), hurt, recoil,
+guardbreak (the arms flung up, held 160 ms), dazed (a loop), juggle (hit in the air, landing on
+its back), fall (`event=land`, on its back), getup and die (on its face), with the motion faults of a blow and a fall allowed with their reasons. A clip
 of the body's own written after it replaces one.
 
 After the file's name, `include FILE KEY=VALUE` fills the file's `${KEY}`; a `param KEY DEFAULT`

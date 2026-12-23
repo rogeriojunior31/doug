@@ -3,6 +3,7 @@
 # and .R, as `doug new duelist` has them), after a stance of its own named `ready` that every one
 # here starts from (`stance ready from=guard`): the hands keep their grip. Moves are in `h`, the
 # hips' height, so one stance fits a small body and a tall one. Clips: doug:biped-clips.
+# Run, guard break and a hit in the air as well.
 stance reel-hit from=ready
 move hips 0,-.04h,-.08h
 turn hips -6,0,0
@@ -71,3 +72,55 @@ reach foot.L foot.L+0,0,-.05h on=hips
 reach foot.R foot.R+0,0,-.05h on=hips
 reach hand.L hand.L+.12h,.2h,0 on=chest
 reach hand.R hand.R+-.12h,.2h,0 on=chest
+stance reel-open from=ready
+move hips 0,-.06h,-.12h
+turn hips -10,0,0
+turn chest -26,-10,0
+turn head -16,0,0
+reach hand.L hand.L+.14h,.55h,.02h
+reach hand.R hand.R+-.14h,.5h,-.06h
+aim hand.L .2,1,-.45
+aim hand.R -.2,1,-.6
+reach foot.L foot.L+0,0,.08h
+reach foot.R foot.R+0,0,-.18h
+stance air-hit from=ready
+move hips 0,.3h,-.2h
+turn hips -46,0,0
+turn chest -22,0,0
+turn head -14,0,0
+reach foot.L foot.L+0,.05h,.12h on=hips
+reach foot.R foot.R+0,.12h,.05h on=hips
+reach hand.L hand.L+.2h,.35h,0 on=chest
+reach hand.R hand.R+-.2h,.3h,0 on=chest
+stance air-turn from=air-hit
+move hips 0,.22h,-.35h
+turn hips -78,0,0
+turn chest -10,0,0
+stance run-a from=ready
+move hips 0,-.07h,0
+turn hips 8,0,0
+turn chest 14,-6,0
+turn head -10,0,0
+reach foot.L foot.L+0,0,.36h
+reach foot.R foot.R+0,.1h,-.32h
+stance run-b from=ready
+move hips 0,.01h,0
+turn hips 8,0,0
+turn chest 14,-2,0
+turn head -10,0,0
+reach foot.L foot.L+0,.05h,-.05h
+reach foot.R foot.R+0,.32h,.05h
+stance run-c from=ready
+move hips 0,-.07h,0
+turn hips 8,0,0
+turn chest 14,6,0
+turn head -10,0,0
+reach foot.L foot.L+0,.1h,-.32h
+reach foot.R foot.R+0,0,.36h
+stance run-d from=ready
+move hips 0,.01h,0
+turn hips 8,0,0
+turn chest 14,2,0
+turn head -10,0,0
+reach foot.L foot.L+0,.32h,.05h
+reach foot.R foot.R+0,.05h,-.05h

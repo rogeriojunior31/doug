@@ -292,7 +292,7 @@ mod tests {
         text.insert_str(at, "\n  stance ready from=guard\n  include doug:biped");
         let with = |more: &str| crate::sprite::format::parse(&format!("{}\ninclude doug:biped-clips{}\n", text, more), &none);
         let s = with("").expect("reads doug:biped and its clips");
-        for c in ["hurt", "recoil", "dazed", "fall", "getup", "die"] {
+        for c in ["run", "hurt", "recoil", "guardbreak", "dazed", "juggle", "fall", "getup", "die"] {
             assert!(s.clips.iter().any(|k| k.name == c || k.name.starts_with(&format!("{}-", c))), "{} is there", c);
         }
         let side = with(" yaw=0").expect("a yaw");

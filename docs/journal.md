@@ -240,3 +240,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   each on its back and get each up. The first names clashed with the bodies' own stances
   (`struck`, `jolt`): the library's now carry what they do (`reel-`, `fall-`, `rise-`, `die-`).
   From the front (yaw 0) a fall backward does not read; at 70 it does.
+- Run, guard break and a hit in the air in doug:biped. The guard break first spread the arms to
+  the sides, which a side view hardly shows, then, carried by a chest leaning back, put the sword
+  behind the head: the hands now go up from their rest and `aim` the weapons up. The big guard's
+  run popped (stride .42h, one drawing a step): .36h and a drawing between each two keys.

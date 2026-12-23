@@ -7,7 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (shared reactions for people)
 
-- `doug:biped` and `doug:biped-clips`: hurt, recoil, dazed, fall, getup and die for any body with
+- `doug:biped` and `doug:biped-clips`: run, hurt, recoil, guardbreak, dazed, juggle, fall, getup
+  and die for any body with
   the usual joints, from its own `ready` stance; tried on the duelist and a skeleton guard twice
   its size.
 - `include FILE KEY=VALUE` fills the file's `${KEY}`, with `param KEY DEFAULT` lines in it

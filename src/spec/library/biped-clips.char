@@ -1,9 +1,11 @@
-# doug:biped-clips: hurt, recoil, dazed, fall, getup and die for a doug:biped body, at the yaw
+# doug:biped-clips: run, hurt, recoil, guardbreak, dazed, juggle, fall, getup and die for a doug:biped body, at the yaw
 # the include gives (`include doug:biped-clips yaw=70`). A clip written below it with the same name
 # replaces one.
 param yaw 70
 lint allow motion hurt because the blow throws the body back in one drawing
 lint allow motion recoil because the blow throws the body back in one drawing
+lint allow motion guardbreak because the blow flings the arms open in one drawing
+lint allow motion juggle because the body is thrown into the air
 lint allow motion fall because the body is knocked off its feet
 lint allow motion getup because it rises from the ground
 lint allow motion die because it falls to the ground
@@ -62,4 +64,35 @@ frame 45 tween=3 ease=in event=land
   stance die-heap
 frame 300
   stance die-heap
+end
+
+clip run loop
+frame 45 tween=2
+  stance run-a yaw=${yaw}
+frame 45 tween=2
+  stance run-b
+frame 45 tween=2
+  stance run-c
+frame 45 tween=2
+  stance run-d
+end
+
+clip guardbreak
+frame 40
+  stance reel-open yaw=${yaw}
+frame 160
+  stance reel-open
+frame 60 tween=6 ease=in-out
+  stance ready
+end
+
+clip juggle
+frame 40
+  stance air-hit yaw=${yaw}
+frame 60 tween=3 ease=out
+  stance air-turn
+frame 40 tween=3 ease=in event=land
+  stance fall-flat
+frame 300
+  stance fall-flat
 end

@@ -28,7 +28,8 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
                                         stances (`doug spec quadruped`; clips: doug:quadruped-clips);
                                         `include doug:biped` after `stance ready from=guard`: a
                                         person's hit, fall and get-up stances (doug:biped-clips:
-                                        hurt, recoil, dazed, fall, getup, die). `KEY=VALUE` after
+                                        run, hurt, recoil, guardbreak, dazed, juggle, fall,
+                                        getup, die). `KEY=VALUE` after
                                         the name fills the file's `${KEY}` (`yaw=70`)
     build JOINT [long=K] [wide=K] [thick=K] [mirror]   reshape when the block ends (0.25 to 4):
         long: the bone that ends at JOINT K times as long (the thigh is `build shin.L long=`);
