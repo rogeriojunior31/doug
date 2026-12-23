@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (a contact sheet)
+
+- `doug contact FILE.char [--clips A,B] [--scale N]`: every clip on one sheet, each frame with its
+  time, events framed yellow, the hitting frame framed red with its hit-stop.
+
 ## [0.2.1] - 2026-12-23
 
 ### Added (parts for models)

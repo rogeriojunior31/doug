@@ -102,6 +102,9 @@ timing of each kind: [model.md](reference/model.md), "Clips of a model".
 For a game that shows every side, `dirs=4` or `dirs=8` on the `clip` line makes a clip a way from the
 one you wrote (`doug spec clip`); look at `out/NAME/CLIP-ways.png`.
 
+To check every clip's timing at once, `doug contact fox.char` writes `out/fox/contact.png`: each
+frame with its ms, events framed yellow, the hitting frame framed red with its hit-stop.
+
 Then go through each clip up close, 4 frames at a time, until it names no next frames:
 
 ```sh

@@ -162,6 +162,89 @@ pub fn board(strips: &[Strip], max_w: usize, max_h: usize, top: usize) -> Frame 
     out
 }
 
+/// A frame of a contact sheet: its picture, how long it shows, its events and its hit-stop.
+pub struct Shot<'a> {
+    pub frame: &'a Frame,
+    pub ms: f64,
+    pub events: Vec<String>,
+    pub stop: f64,
+}
+
+const EVENT: Rgb = [0xff, 0xd8, 0x4a];
+const STOP: Rgb = [0xff, 0x4a, 0x4a];
+
+/// Every clip on one sheet (`doug contact`): a row of frames a clip, all cut to the clip's one box
+/// so what moves shows, each under its number and time in ms, over its events (yellow) and its
+/// hit-stop (red, framed); the clip's title says its frames, its length and whether it loops.
+pub fn contact(clips: &[(String, bool, Vec<Shot>)], max_w: usize, scale: usize) -> Frame {
+    let scale = scale.max(1);
+    struct Spot {
+        x: usize,
+        y: usize,
+    }
+    // Each clip's frames on one box, a cell a frame; its words above and below.
+    let boxes: Vec<(i32, i32, usize, usize)> = clips.iter().map(|c| cut(&c.2.iter().map(|s| s.frame).collect::<Vec<_>>())).collect();
+    let words = |s: &Shot| (format!("{}", s.ms.round()), s.events.join(","), if s.stop > 0.0 { format!("stop {}", s.stop.round()) } else { String::new() });
+    let mut spots: Vec<Spot> = Vec::new();
+    let mut titles = Vec::new();
+    let (mut y, mut w) = (GAP, 0);
+    for (c, b) in clips.iter().zip(&boxes) {
+        titles.push(y);
+        y += LINE;
+        let (mut x, mut tall) = (GAP, 0);
+        for (k, s) in c.2.iter().enumerate() {
+            let (a, e, t) = words(s);
+            let cw = (b.2 * scale).max(wide(&format!("{} {}", k, a))).max(wide(&e)).max(wide(&t));
+            if x > GAP && x + cw + GAP > max_w {
+                y += tall + GAP;
+                (x, tall) = (GAP, 0);
+            }
+            spots.push(Spot { x, y });
+            x += cw + GAP;
+            w = w.max(x);
+            tall = tall.max(LINE + b.3 * scale + 2 * LINE);
+        }
+        y += tall + GAP;
+    }
+    let (w, h) = (w.max(GAP + clips.iter().map(|c| wide(&c.0) + wide("  000 frames 0000 ms loop")).max().unwrap_or(0)) + GAP, y);
+    let mut out = Frame { w, h, px: vec![Some(GROUND); w * h] };
+    let mut at = spots.iter();
+    for ((c, b), ty) in clips.iter().zip(&boxes).zip(titles) {
+        let total: f64 = c.2.iter().map(|s| s.ms + s.stop).sum();
+        write(&mut out, GAP, ty, &format!("{}  {} frames {} ms{}", c.0, c.2.len(), total.round(), if c.1 { " loop" } else { "" }), TITLE);
+        for (k, s) in c.2.iter().enumerate() {
+            let Some(p) = at.next() else { break };
+            let (a, e, t) = words(s);
+            write(&mut out, p.x, p.y, &format!("{} {}", k, a), TEXT);
+            let top = p.y + LINE;
+            for py in 0..b.3 {
+                for px in 0..b.2 {
+                    let (fx, fy) = (b.0 + px as i32, b.1 + py as i32);
+                    if fx < 0 || fy < 0 || fx as usize >= s.frame.w || fy as usize >= s.frame.h {
+                        continue;
+                    }
+                    if let Some(col) = s.frame.px[fy as usize * s.frame.w + fx as usize] {
+                        fill(&mut out, p.x + px * scale, top + py * scale, scale, scale, col);
+                    }
+                }
+            }
+            // A frame round a hitting frame (red) or one with an event (yellow).
+            let edge = if s.stop > 0.0 { Some(STOP) } else if !s.events.is_empty() { Some(EVENT) } else { None };
+            if let Some(col) = edge {
+                let (bw, bh) = (b.2 * scale, b.3 * scale);
+                fill(&mut out, p.x, top, bw, 1, col);
+                fill(&mut out, p.x, top + bh - 1, bw, 1, col);
+                fill(&mut out, p.x, top, 1, bh, col);
+                fill(&mut out, p.x + bw - 1, top, 1, bh, col);
+            }
+            let below = top + b.3 * scale + 3;
+            write(&mut out, p.x, below, &e, EVENT);
+            write(&mut out, p.x, below + LINE, &t, STOP);
+        }
+    }
+    out
+}
+
 /// One large picture: where the drawing's corner is on it, and the part of it to show (left, top,
 /// right, bottom, on the picture), outlined.
 pub struct Close<'a> {
@@ -239,6 +322,17 @@ pub fn close(pics: &[Close], side: usize, top: usize) -> Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_contact_sheet_frames_hits_and_events_and_titles_each_clip() {
+        let f = Frame { w: 2, h: 2, px: vec![Some([9, 9, 9]); 4] };
+        let shot = |ms: f64, ev: &[&str], stop: f64| Shot { frame: &f, ms, events: ev.iter().map(|e| e.to_string()).collect(), stop };
+        let sheet = contact(&[("light".into(), false, vec![shot(30.0, &[], 0.0), shot(40.0, &["hit1"], 90.0), shot(50.0, &["step"], 0.0)])], 2000, 4);
+        let has = |c: Rgb| sheet.px.iter().any(|p| *p == Some(c));
+        assert!(has(STOP) && has(EVENT) && has(TITLE) && has([9, 9, 9]));
+        let one = contact(&[("idle".into(), true, vec![shot(100.0, &[], 0.0)])], 2000, 4);
+        assert!(!one.px.iter().any(|p| *p == Some(STOP) || *p == Some(EVENT)), "nothing to mark, nothing marked");
+    }
 
     #[test]
     fn a_board_fits_its_limits_and_keeps_the_pixels() {

@@ -343,7 +343,9 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,
   guard break, charge hold, a boss's phase change.
 - [ ] File composition: `include`, stance and clip inheritance across files, shared `lint allow`.
-- [ ] A contact sheet of every clip with durations, event and hit-stop frames marked.
+- [x] A contact sheet of every clip with durations, event and hit-stop frames marked: `doug
+  contact`. Done: the light fighter's light, heavy, kick and dazed on one sheet in 0.27 s, the
+  hits framed and their stops (40, 90, 40 ms) read off it.
 
 ### Phase 2b: fluid motion (body, cloth and weapons)
 

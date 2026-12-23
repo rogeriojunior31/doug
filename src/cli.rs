@@ -28,6 +28,8 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug watch FILE.char [--clip NAME] [-o OUT.png|OUT.gif] [--scale N] [--view NAME] [--bones]
   doug look FILE.char [--clip NAME [--frames 4-7]] [--view NAME] [--area X0,Y0,X1,Y1] [-o OUT.png]
       a few frames large, with rulers and what moved since the frame before, to find what is wrong
+  doug contact FILE.char [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [-o OUT.png]
+      every clip on one sheet: each frame with its time, its events and its hit-stop marked
   doug live [DIR|FILE] [--port N] [--no-open]
       a page in your browser that shows the characters as they change, from the first sketch to the
       clips: play, step, compare versions, and paint a note on it for your agent
@@ -116,6 +118,7 @@ pub fn run() {
         Some("watch") => cmd_watch(&args[2..]),
         Some("scene") => cmd_scene(&args[2..]),
         Some("look") => cmd_look(&args[2..]),
+        Some("contact") => cmd_contact(&args[2..]),
         Some("live") => live::cmd_live(&args[2..]),
         Some("notes") => live::cmd_notes(&args[2..]),
         Some("setup") => cmd_setup(&args[2..]),
@@ -875,6 +878,65 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
     if all.iter().any(|a| a.1.worst == Grade::Fail) { Err(String::new()) } else { Ok(()) }
 }
 
+/// `doug contact FILE.char [--clips A,B] [--scale N] [--set SLOT=VALUE] [-o OUT.png]`: every clip
+/// on one sheet (`board::contact`), its hit-stop holds folded into the hitting frame, in
+/// `out/NAME/contact.png`.
+fn cmd_contact(args: &[String]) -> Result<(), String> {
+    const USE: &str = "usage: doug contact FILE.char [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--variant NAME] [-o OUT.png]";
+    let (mut file, mut out, mut only, mut scale, mut sets) = (None, None, None, 2usize, Vec::new());
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{} needs a value", a));
+        match a.as_str() {
+            "-o" | "--out" => out = Some(val()?.clone()),
+            "--clips" => only = Some(val()?.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect::<Vec<_>>()),
+            "--scale" => scale = val()?.parse().ok().filter(|n: &usize| (1..=8).contains(n)).ok_or("--scale is 1 to 8")?,
+            "--set" => sets.push(slot_value(val()?)?),
+            _ if file.is_none() && !a.starts_with('-') => file = Some(a),
+            _ => return Err(format!("contact: unknown argument '{}'", a)),
+        }
+    }
+    let file = file.ok_or(USE)?;
+    let (sheet, clips, frames) = contact_sheet(file, &Pick::asked(&sets), only.as_deref(), scale)?;
+    let out = out.unwrap_or_else(|| shown(&std::path::Path::new("out").join(stem(file)), "contact.png"));
+    if let Some(d) = std::path::Path::new(&out).parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {}", d.display(), e))?;
+    }
+    std::fs::write(&out, crate::io::frame_png(&sheet, 1)).map_err(|e| format!("{}: {}", out, e))?;
+    println!("{}: {} clips, {} frames", out, clips, frames);
+    Ok(())
+}
+
+/// Every clip of a file on one sheet, with how many clips and frames it shows.
+fn contact_sheet(file: &str, pick: &Pick, only: Option<&[String]>, scale: usize) -> Result<(crate::sprite::Frame, usize, usize), String> {
+    let (text, load) = file_and_loader(file)?;
+    let s = parse_pick_only(&text, &load, pick, only).map_err(|e| format!("{}: {}", file, e))?;
+    let names = s.clip_names(only);
+    if names.is_empty() {
+        return Err(format!("{}: no clips", file));
+    }
+    let drawn = crate::par::each(&names, |n| crate::sprite::anim::render_clip(&s, n)).into_iter().collect::<Result<Vec<_>, _>>()?;
+    let mut clips = Vec::new();
+    for (n, frames) in names.iter().zip(&drawn) {
+        let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+        let mut shots: Vec<crate::board::Shot> = Vec::new();
+        for (k, (ms, f)) in frames.iter().enumerate() {
+            let cf = c.frames.get(k);
+            // A hit-stop's held frames are the hitting frame's stop.
+            if cf.is_some_and(|f| f.held) {
+                if let Some(last) = shots.last_mut() {
+                    last.stop += ms;
+                    continue;
+                }
+            }
+            shots.push(crate::board::Shot { frame: f, ms: *ms, events: cf.map_or(Vec::new(), |f| f.events.clone()), stop: 0.0 });
+        }
+        clips.push((n.clone(), c.looped, shots));
+    }
+    let n = clips.iter().map(|c| c.2.len()).sum();
+    Ok((crate::board::contact(&clips, 2400, scale), clips.len(), n))
+}
+
 /// `doug look FILE.char [--clip NAME] [--frames A-B] [--view NAME] [--area X0,Y0,X1,Y1] [-o OUT.png]
 /// [--set SLOT=VALUE]`: a few pictures, large (`look::look`), in `out/NAME/look-CLIP-A-B.png`.
 fn cmd_look(args: &[String]) -> Result<(), String> {
@@ -1135,6 +1197,11 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
             };
             let (pic, text) = crate::look::look(&read_explained(&char_file(need("file")?)?, &pick())?, &ask)?;
             Ok(vec![Text(text), Png(crate::io::frame_png(&pic, 1))])
+        }
+        "doug_contact" => {
+            let only: Option<Vec<String>> = args.get("clips").and_then(|v| v.as_arr()).map(|a| a.iter().filter_map(|c| c.as_str().map(|c| c.to_string())).collect());
+            let (pic, clips, frames) = contact_sheet(&char_file(need("file")?)?, &pick(), only.as_deref(), 2)?;
+            Ok(vec![Text(format!("{} clips, {} frames: each frame with its ms, events framed yellow, the hitting frame framed red with its hit-stop", clips, frames)), Png(crate::io::frame_png(&pic, 1))])
         }
         "doug_live" => live::open_page(args.get("open").and_then(|v| v.as_bool()) != Some(false)).map(|t| vec![Text(t)]),
         "doug_notes" => {

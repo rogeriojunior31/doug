@@ -142,6 +142,15 @@ size and colours, written once (`doug make guard.char --each helm=sallet,kettle 
 --each palette=dusk,frost --pick 6 --seed 3`). In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
 only for some values.
 
+### Every clip on one sheet
+
+`doug contact FILE.char [--clips A,B] [--scale N] [-o OUT.png]` writes `out/NAME/contact.png`: a
+row of frames a clip, each cut to the clip's one box so what moves shows, under its number and
+time in ms. A frame with an event is framed yellow with its events under it; the hitting frame is
+framed red with `stop MS`, its hit-stop folded in. Each clip's title says its frames, its length
+(hit-stop included) and `loop`. One look checks a whole fighter's timing: where the hit lands,
+how long it holds, which clip is too slow.
+
 ### A close look
 
 `doug look FILE.char --clip NAME --frames 4-7` writes up to 4 frames on one large picture, with rulers

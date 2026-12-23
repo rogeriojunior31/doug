@@ -192,3 +192,6 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   thigh and shin bones) at 1.2 and `head` at 1.12 it is 89 px, the knee pads, skirt and helm
   all where they belong and the boots on the ground; stocky 75 px. In the guard pose the legs
   gain less: its reaches put the feet on fixed points, so longer legs bend more.
+- Doug 0.2.1 released (godot-export merged into main). `doug contact`: the light fighter's four
+  clips on one sheet in 0.27 s; the hit frames and stops read at a glance (light 396 ms, heavy
+  944 ms with a 90 ms stop).
