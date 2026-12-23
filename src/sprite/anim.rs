@@ -2071,6 +2071,16 @@ mod tests {
     }
 
     #[test]
+    fn require_lines_say_what_a_game_needs_and_what_is_missing() {
+        let base = "sprite b 1x1\nregion a #ff0000\nrows\na\nend\nclip light\nframe 10\nframe 10 event=hit\nend\nclip heavy\nframe 10\nend\n";
+        let read = |more: &str| crate::sprite::format::parse(&format!("{}{}", base, more), &|_| Err("none".into()));
+        assert!(read("require clips light,heavy\nrequire event hit in light\n").unwrap().unmet().is_empty());
+        let s = read("require clips light,block\nrequire event hit in light,heavy\n").unwrap();
+        assert_eq!(s.unmet(), vec!["require: no clip 'block'".to_string(), "require: clip 'heavy' has no frame with event=hit".to_string()]);
+        assert!(read("require hit\n").is_err());
+    }
+
+    #[test]
     fn an_event_lasts_every_frame_its_line_makes() {
         let s = crate::sprite::format::parse("sprite b 1x1\nregion a #ff0000\nrows\na\nend\nclip c\nframe 10\nframe 10 tween=2 event=hit,step\nframe 10 hitstop=5 event=hit\nframe 10\nend\n", &|_| Err("none".into())).unwrap();
         let got: Vec<String> = s.clips[0].frames.iter().map(|f| f.events.join("+")).collect();

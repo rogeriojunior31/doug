@@ -1514,8 +1514,16 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     }
     let s = read_sprite(&file)?;
     let names: Vec<String> = s.clip_names(only.as_deref());
+    // What the file's `require` lines ask for comes first, and fails either way.
+    let unmet = s.unmet();
+    for u in &unmet {
+        println!("{}", u);
+    }
+    if !s.requires.is_empty() && unmet.is_empty() {
+        println!("{}: every required clip and event is there", file);
+    }
     if motion {
-        let mut bad = 0;
+        let mut bad = unmet.len();
         for n in &names {
             let r = crate::sprite::motion::check(&s, n)?;
             for f in &r.faults {
@@ -1541,7 +1549,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
         }
-        println!("{}: {} clips checked for motion; {} faults", file, names.len(), bad);
+        println!("{}: {} clips checked for motion; {} faults{}", file, names.len(), bad - unmet.len(), if unmet.is_empty() { String::new() } else { format!(", {} required things missing", unmet.len()) });
         return if bad > 0 { Err(String::new()) } else { Ok(()) };
     }
     let watched: Vec<String> = s.bones.iter().filter(|b| b.visible.is_some()).map(|b| b.name.clone()).collect();
@@ -1555,7 +1563,7 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     } else {
         println!("{}: {} clips checked for {}; {} frames hide them", file, names.len(), watched.join(", "), bad);
     }
-    if bad > 0 {
+    if bad + unmet.len() > 0 {
         return Err(String::new());
     }
     Ok(())

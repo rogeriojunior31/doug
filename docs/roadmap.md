@@ -252,7 +252,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   byte the same) take 25.8 s, against 43 s in 4 processes and 114-172 s before this phase.
 - [x] The game's build script writes a JOBS file of what changed and calls `doug build` once
   (falling back to one process a sheet with an older Doug). Same bytes on its stage jobs.
-- [ ] Required clips and events (`require` lines) checked by Doug, not by the game's script.
+- [x] Required clips and events (`require` lines) checked by Doug, not by the game's script
+  (the game's art files still to take them up).
 - [x] A trimmed, packed atlas: `export --trim` (`spriteSourceSize`, each distinct picture once,
   shelves). Done: the game fighter's 340 frames, 6000x3640 to 1326x1302, rebuilt frame by frame
   from the packed sheet pixel for pixel (colours and normals); the PNG 254 to 90 ms. Not yet:
@@ -281,7 +282,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   blade tips, a foot and the head marked on the sheet, every mark on its place through the swing
   and the smear. Not yet: the Godot export (no Godot export yet), hurtbox shapes (boxes per
   solid), points of grid sprites (bones).
-- [ ] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on.
+- [x] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on (with
+  or without `--motion`), each missing clip or event named.
 - [ ] Detached parts (`piece ARM spin=8`) with their resting pose, for severed limbs and thrown
   weapons.
 - [ ] Move and reaction templates with timing targets (`contact=80ms`, lead-in from the guard)

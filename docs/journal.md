@@ -42,3 +42,5 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   and splines exactly. Checked by marking the points on the heavy's frames: blade tips at the
   tips, the foot on the foot, through the smear frame. Unit tests: a point turns with its joint;
   points land in cell pixels, leave with a hold, are absent where none were asked.
+- `require clips A,B` / `require event NAME in A,B`: `doug check` names what is missing and fails
+  (checked on a copy of the skill's imp asking for a `block` clip and a `hit` event).

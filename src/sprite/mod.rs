@@ -104,6 +104,9 @@ pub struct Sprite {
     /// Lint rules waived on purpose, with the reason (`lint allow RULE TARGET because ...`): (rule,
     /// target, reason).
     pub lint_allow: Vec<(String, String, String)>,
+    /// What a game needs of the file (`require clips A,B` and `require event NAME in A,B`): the
+    /// clips, and the event each must have; `doug check` fails when one is missing.
+    pub requires: Vec<(Vec<String>, Option<String>)>,
     /// Which solid of the model each pixel of its drawings comes from.
     pub owners: Option<std::sync::Arc<crate::model::Owners>>,
     /// Angle sheets of the bones with `angles=N`, by bone index (built when the file is read).
@@ -144,6 +147,21 @@ pub struct Frame {
 }
 
 impl Sprite {
+    /// What the file's `require` lines ask that it lacks, a line each.
+    pub fn unmet(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (clips, event) in &self.requires {
+            for n in clips {
+                match (self.clips.iter().find(|c| &c.name == n), event) {
+                    (None, _) => out.push(format!("require: no clip '{}'", n)),
+                    (Some(c), Some(e)) if !c.frames.iter().any(|f| f.events.contains(e)) => out.push(format!("require: clip '{}' has no frame with event={}", n, e)),
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+
     /// The clips asked for (all when None); a clip's name with `dirs=` stands for its every way.
     pub fn clip_names(&self, only: Option<&[String]>) -> Vec<String> {
         let Some(only) = only else { return self.clips.iter().map(|c| c.name.clone()).collect() };

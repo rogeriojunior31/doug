@@ -44,6 +44,10 @@ the cell); check that the game's importer does before switching.
 doug export imp.char --format aseprite --trim -o imp_trim.json
 ```
 
+A game's needs can live in the file: `require clips idle,walk,light,heavy` and
+`require event hit in light,heavy`; `doug check FILE.char` then fails, naming what is missing, before
+an export ships a sheet without them.
+
 For hitboxes, a model's file names points (`point edge.R hand.R 0,8,30`, the blade's far end as at
 rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's JSON
 (`"points": {"edge.R": [x, y]}`, in the cell's pixels), following the swing exactly.

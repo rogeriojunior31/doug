@@ -236,6 +236,8 @@ files the agent names, with the rights of whoever starts it.
 | `lint allow motion CLIP because REASON` | The clip breaks the motion checks on purpose (a roll turns the whole body, so its head jumps): `doug check --motion` prints its faults and the reason, and passes it; `doug lint` leaves out its `pop` |
 | `lint allow effect CLIP because REASON` | The clip is an effect (fire, smoke), with no body: the outline, tone and motion checks leave it out |
 | `lint allow tile DRAWING because REASON` | The drawing (`main` or a view) is a tile, or a layer of a stage, that fills its canvas: the outline, silhouette, edge and tone-count checks leave it out |
+| `require clips A,B,...` | The game needs these clips: `doug check` prints each one missing and fails |
+| `require event NAME in A,B,...` | Each of these clips has a frame with `event=NAME`: `doug check` prints each one without it and fails |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a
