@@ -1057,8 +1057,13 @@ whose margin keeps where its piece sits in the cell, so a frame stands where it 
 clip is an animation with its loop (a clip without `loop` plays once) and its durations in
 milliseconds (speed 1000). Its metadata holds what the JSON adds: `events` (`{clip: {event:
 [frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`) and `origin`, the middle of
-the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). Points and
-hit areas stay in the JSON. Godot's importer fills the colour under clear pixels; with nearest
+the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). With
+`--points`, `--areas` and `--hull` it also holds `points` (`{clip: [{name: Vector2}, ...]}`, a
+dictionary a frame), `areas` (`{clip: [{joint: [PackedFloat32Array(x0, y0, x1, y1, r), ...]}]}`)
+and `hulls` (`{clip: [{joint: PackedVector2Array}]}`), in the cell's pixels as the frames are.
+Each sheet laid out as the colour one gets its own resource on its own image, the same frames:
+`OUT_p.tres` (`--packed`), `OUT_n.tres` (`--normals`), `OUT_mask.tres` (`--mask`) and
+`OUT_fx.tres` (`--split-fx`). Godot's importer fills the colour under clear pixels; with nearest
 filtering that changes nothing on screen.
 
 ```sh

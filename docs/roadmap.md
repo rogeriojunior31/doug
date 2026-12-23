@@ -314,7 +314,10 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   the torch's, and against the game's own `build_frames.gd` run on the untrimmed sheet every one
   of the 321 frames is the same picture (premultiplied), with the same durations, loops and event
   frames. Found: the origin is the drawing's bottom middle, not the foot (Doug has no ground line);
-  a foot origin needs one.
+  a foot origin needs one. Points, areas and hulls go in its metadata, and the packed, normal,
+  mask and effects sheets get a resource each: in Godot their frames cover the colour sheet's
+  pixel for pixel (93117 drawn pixels of three clips), and the heavy's hulls read from the
+  resource sit over both blades.
 - [x] Hit-stop as data: `doug export --hitstop data` leaves the hold out and writes `hitstop`
   on the hitting frame. Done (Doug side): a heavy's sheet is 854 ms with `"hitstop": 90` on its
   hitting frame, instead of 944 ms with the hold drawn; the default output is unchanged.

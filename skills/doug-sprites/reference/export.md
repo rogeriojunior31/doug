@@ -69,7 +69,8 @@ weapon's own shape as capsules: `"areas": {"fist.L": [[x0, y0, x1, y1, r], ...]}
 those joints carry (to light a weapon for a telegraph).
 
 For Godot 4, `--godot` adds `OUT.tres`, a `SpriteFrames` it loads as it is (an animation per clip,
-loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`):
+loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`, and
+`points`, `areas`, `hulls` when asked), and one each for `_p`, `_n`, `_mask` and `_fx` beside it:
 
 ```sh
 doug new golem -o hits_golem.char

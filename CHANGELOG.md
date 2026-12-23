@@ -10,7 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `doug export --format aseprite --godot` (MCP `godot`): `OUT.tres` beside the JSON, a Godot 4
   `SpriteFrames` on the trimmed PNG that Godot loads as it is: an `AtlasTexture` a picture whose
   margin keeps its place in the cell, an animation per clip with its loop and its durations in
-  milliseconds, and metadata `events`, `hitstop` and `origin`. New module `adapt::godot`.
+  milliseconds, and metadata `events`, `hitstop` and `origin` (and `points`, `areas` and `hulls`
+  with those options). Each sheet laid out as it (`_p`, `_n`, `_mask`, `_fx`) gets its own `.tres`
+  on its own image. New module `adapt::godot`.
 
 ## [0.2.0] - 2026-12-23
 

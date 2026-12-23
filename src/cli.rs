@@ -1491,9 +1491,16 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
             export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull)?;
             if o.godot {
                 let sheet = std::fs::read_to_string(&to).map_err(|e| format!("{}: {}", to, e))?;
-                let tres = crate::adapt::godot::sprite_frames(&crate::adapt::json::parse(&sheet)?)?;
-                let path = format!("{}.tres", to.strip_suffix(".json").unwrap_or(&to));
-                std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                let sheet = crate::adapt::json::parse(&sheet)?;
+                let base = to.strip_suffix(".json").unwrap_or(&to);
+                let name = std::path::Path::new(base).file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+                // The sheet, and each sheet laid out as it, on its own image.
+                let side = [("", true), ("_fx", o.split), ("_mask", !o.mask.is_empty()), ("_n", o.normals), ("_p", o.packed)];
+                for (end, _) in side.iter().filter(|s| s.1) {
+                    let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)))?;
+                    let path = format!("{}{}.tres", base, end);
+                    std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                }
             }
             wrote.push(to);
         }

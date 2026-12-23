@@ -150,3 +150,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   first comparison found every frame different: Godot's importer fills the colour under clear
   pixels, so pictures are compared premultiplied. Rendered six frames of the heavy from the
   `.tres` and looked at them: they stand where they were drawn.
+- `--godot`, the rest of what the game reads: points, areas and hulls as metadata (a dictionary a
+  frame, `Vector2`, `PackedFloat32Array` and `PackedVector2Array`), and a `.tres` for each sheet
+  laid out as the colour one. In Godot the packed, normal and mask frames cover the colour
+  frames' pixels exactly over light, heavy and kick; the heavy's hitting frame with its hulls
+  drawn from the resource: both blades inside.

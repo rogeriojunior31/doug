@@ -1,19 +1,25 @@
 // A Godot 4 `SpriteFrames` resource (`doug export --godot`): the trimmed sheet's frames as
 // `AtlasTexture`s on its PNG (each piece's place in the cell kept as the margin, so every frame
 // stands where it was drawn), one animation per clip with its loop and its durations in
-// milliseconds (speed 1000), and as metadata what happens on the frames (`events`, `hitstop`) and
-// where the drawing stands in the cell (`origin`). Read from the Aseprite JSON the sheet comes with.
+// milliseconds (speed 1000), and as metadata what happens on the frames (`events`, `hitstop`),
+// where the drawing stands in the cell (`origin`) and, when the JSON has them, each frame's named
+// points, hit areas and their polygons (`points`, `areas`, `hulls`), in the cell's pixels. Read
+// from the Aseprite JSON the sheet comes with; a sheet laid out as that one (normals, packed, a
+// mask, effects) takes the same resource on its own image.
 
 use super::json::{self, Json};
 use std::collections::HashMap;
 use std::fmt::Write;
 
-/// The `.tres` text for `sheet` (an Aseprite JSON of Doug's, trimmed or not); the PNG is named as
-/// its `meta.image`, beside the resource.
-pub fn sprite_frames(sheet: &Json) -> Result<String, String> {
+/// The `.tres` text for `sheet` (an Aseprite JSON of Doug's, trimmed or not) on `image`, a PNG
+/// beside the resource laid out as the sheet (`None`: its own, `meta.image`).
+pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String> {
     let bad = |what: &str| format!("--godot: the sheet has no {}", what);
     let meta = sheet.get("meta").ok_or_else(|| bad("meta"))?;
-    let image = meta.get("image").and_then(|v| v.as_str()).ok_or_else(|| bad("meta.image"))?;
+    let image = match image {
+        Some(i) => i,
+        None => meta.get("image").and_then(|v| v.as_str()).ok_or_else(|| bad("meta.image"))?,
+    };
     let frames = sheet.get("frames").and_then(|v| v.as_arr()).ok_or_else(|| bad("frames"))?;
     let tags = meta.get("frameTags").and_then(|v| v.as_arr()).ok_or_else(|| bad("frameTags"))?;
     let num = |v: &Json, k: &str| v.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
@@ -37,6 +43,8 @@ pub fn sprite_frames(sheet: &Json) -> Result<String, String> {
     }
     let mut anims = Vec::new();
     let (mut events, mut stops) = (Vec::new(), Vec::new());
+    // Per clip, per frame: its points, areas and hulls, each a dictionary by name.
+    let mut shapes: [(&str, Vec<String>, bool); 3] = [("points", Vec::new(), false), ("areas", Vec::new(), false), ("hulls", Vec::new(), false)];
     for t in tags {
         let name = t.get("name").and_then(|v| v.as_str()).ok_or_else(|| bad("tag name"))?;
         let (from, to) = (num(t, "from") as usize, num(t, "to") as usize);
@@ -57,6 +65,21 @@ pub fn sprite_frames(sheet: &Json) -> Result<String, String> {
             if let Some(ms) = f.get("hitstop").and_then(|v| v.as_f64()) {
                 hold.push(format!("{}: {}", k, n(ms)));
             }
+            for (key, out, any) in shapes.iter_mut() {
+                let by = f.get(key).and_then(|v| v.as_obj()).unwrap_or(&[]);
+                *any |= !by.is_empty();
+                let one = by.iter().map(|(name, v)| format!("{}: {}", quoted(name), shape(key, v))).collect::<Vec<_>>().join(", ");
+                if k == 0 {
+                    out.push(format!("{}: [", quoted(name)));
+                }
+                let last = out.last_mut().expect("the clip's entry");
+                let _ = write!(last, "{}{{{}}}", if k == 0 { "" } else { ", " }, one);
+            }
+        }
+        for (_, out, _) in shapes.iter_mut() {
+            if let Some(last) = out.last_mut().filter(|l| l.starts_with(&format!("{}: [", quoted(name)))) {
+                last.push(']');
+            }
         }
         anims.push(format!("{{\n\"frames\": [{}],\n\"loop\": {},\n\"name\": &{},\n\"speed\": 1000.0\n}}", list.join(", "), looped, quoted(name)));
         let on: Vec<String> = on.iter().map(|(e, at)| format!("{}: [{}]", quoted(e), at.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "))).collect();
@@ -75,7 +98,24 @@ pub fn sprite_frames(sheet: &Json) -> Result<String, String> {
     let _ = writeln!(out, "metadata/events = {{{}}}", events.join(", "));
     let _ = writeln!(out, "metadata/hitstop = {{{}}}", stops.join(", "));
     let _ = writeln!(out, "metadata/origin = Vector2({}, {})", n(bx + bw / 2.0), n(by + bh));
+    for (key, list, any) in &shapes {
+        if *any {
+            let _ = writeln!(out, "metadata/{} = {{{}}}", key, list.join(", "));
+        }
+    }
     Ok(out)
+}
+
+/// A frame's point (`Vector2`), a joint's capsules (`[x0, y0, x1, y1, r]` each, as
+/// `PackedFloat32Array`s) or its polygon (`PackedVector2Array`), as Godot writes them.
+fn shape(key: &str, v: &Json) -> String {
+    let nums = |v: &Json| v.as_arr().unwrap_or(&[]).iter().map(|x| n(x.as_f64().unwrap_or(0.0))).collect::<Vec<_>>();
+    let items = v.as_arr().unwrap_or(&[]);
+    match key {
+        "points" => format!("Vector2({})", nums(v).join(", ")),
+        "areas" => format!("[{}]", items.iter().map(|c| format!("PackedFloat32Array({})", nums(c).join(", "))).collect::<Vec<_>>().join(", ")),
+        _ => format!("PackedVector2Array({})", items.iter().map(|p| nums(p).join(", ")).collect::<Vec<_>>().join(", ")),
+    }
 }
 
 /// A number as Godot writes it: whole numbers with `.0`.
@@ -105,7 +145,7 @@ mod tests {
             "slices": [{"name": "drawing", "keys": [{"frame": 0, "bounds": {"x": 1, "y": 0, "w": 8, "h": 12}}]}]}}"#,
         )
         .unwrap();
-        let t = sprite_frames(&sheet).unwrap();
+        let t = sprite_frames(&sheet, None).unwrap();
         assert!(t.starts_with("[gd_resource type=\"SpriteFrames\" format=3]"));
         assert!(t.contains("path=\"a b.png\""));
         assert_eq!(t.matches("type=\"AtlasTexture\"").count(), 2, "a held picture is one piece:\n{}", t);
@@ -115,5 +155,23 @@ mod tests {
         assert!(t.contains("metadata/events = {\"light\": {\"hit1\": [1], \"step\": [1]}, \"idle\": {\"step\": [0]}}"), "{}", t);
         assert!(t.contains("metadata/hitstop = {\"light\": {1: 90.0}}"));
         assert!(t.contains("metadata/origin = Vector2(5.0, 12.0)"));
+        assert!(!t.contains("metadata/points"), "no points asked, none written");
+        assert!(sprite_frames(&sheet, Some("a b_n.png")).unwrap().contains("path=\"a b_n.png\""), "a sheet laid out as it takes its frames");
+    }
+
+    #[test]
+    fn points_areas_and_hulls_go_per_clip_per_frame() {
+        let sheet = json::parse(
+            r#"{"frames": [
+            {"frame": {"x": 0, "y": 0, "w": 4, "h": 5}, "spriteSourceSize": {"x": 0, "y": 0, "w": 4, "h": 5}, "sourceSize": {"w": 4, "h": 5}, "duration": 30,
+             "points": {"tip": [1.5, 2]}, "areas": {"hand": [[0, 1, 3, 1, 0.5]]}, "hulls": {"hand": [[0, 0], [3, 0], [3, 2]]}},
+            {"frame": {"x": 0, "y": 0, "w": 4, "h": 5}, "spriteSourceSize": {"x": 0, "y": 0, "w": 4, "h": 5}, "sourceSize": {"w": 4, "h": 5}, "duration": 30}],
+            "meta": {"image": "a.png", "frameTags": [{"name": "hit", "from": 0, "to": 1}, {"name": "rest", "from": 1, "to": 1}]}}"#,
+        )
+        .unwrap();
+        let t = sprite_frames(&sheet, None).unwrap();
+        assert!(t.contains("metadata/points = {\"hit\": [{\"tip\": Vector2(1.5, 2.0)}, {}], \"rest\": [{}]}"), "{}", t);
+        assert!(t.contains("metadata/areas = {\"hit\": [{\"hand\": [PackedFloat32Array(0.0, 1.0, 3.0, 1.0, 0.5)]}, {}], \"rest\": [{}]}"), "{}", t);
+        assert!(t.contains("metadata/hulls = {\"hit\": [{\"hand\": PackedVector2Array(0.0, 0.0, 3.0, 0.0, 3.0, 2.0)}, {}], \"rest\": [{}]}"), "{}", t);
     }
 }
