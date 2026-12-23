@@ -1121,7 +1121,7 @@ fn clip_line(s: &Sprite, c: &mut Clip, line: &str) -> Result<(), String> {
                 i += 1;
                 num(w)?
             }
-            None => kind.map(|k| k.ms()).ok_or("frame MS: missing duration (or a kind: anticipation, hold, contact, impact, recovery, squash, stretch)")?,
+            None => kind.map(|k| k.ms(c.weight)).ok_or("frame MS: missing duration (or a kind: anticipation, hold, contact, impact, recovery, squash, stretch)")?,
         };
         let (bare, kv) = split_words(&words[i..]);
         if let Some(b) = bare.first() {

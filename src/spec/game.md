@@ -7,14 +7,17 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
    the recovery. Idle and guard: `breathe=chest`.
 2. `require clips idle,walk,light,hurt` and `require event hit in light,heavy` at the top: `doug
    check` fails while the game would miss one.
-3. `doug check FILE --motion`: each clip's frames, length, dead hold, and what moves wrong.
+3. `doug check FILE --motion`: each clip's frames, length, dead hold, and what moves wrong; a
+   blow's `startup, active, recovery` frames at 60 a second (active: from the first frame with an
+   event `hit...` to the end of the last; hit-stop left out), the numbers a fighting game tunes.
 4. `doug contact FILE`: `out/NAME/contact.png`, every clip in a row, each frame's ms, events framed
    yellow, the hitting frame red with its hit-stop. Look at it: is the hit where the game needs it?
 5. The sheet: `doug export FILE --format aseprite -o OUT.json` and what the game reads:
 
     --trim                 frames cut to their pixels and packed (the JSON keeps the cell)
     --godot                also OUT.tres, a Godot 4 SpriteFrames (implies --trim): an animation a
-                           clip, loops, ms; events, hitstop, points, areas, hulls as metadata
+                           clip, loops, ms; events, hitstop, frame_data (Vector3i startup,
+                           active, recovery), points, areas, hulls as metadata
     --hitstop data         hit-stops as data on the frame, not as repeated frames
     --points NAME,...      each frame's place of a model `point` (a blade's tip)
     --areas JOINT,...      hit areas as capsules round those joints' solids; --hull N: polygons

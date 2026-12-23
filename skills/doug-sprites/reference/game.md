@@ -21,7 +21,8 @@ require event hit in light,heavy
 
 Each attack: `weight=light|medium|heavy` on the `clip` line; the wind-up `frame anticipation`; the
 blow `frame impact event=hit` (its hit-stop and shake come from the weight); the recovery `tween=4`
-or more. The idle and the guard: `breathe=chest` on the clip line, so a held pose is never dead.
+or more. `frame anticipation` and `frame recovery` without a time take theirs from the weight
+too (light 100 and 67 ms, heavy 250 and 150). The idle and the guard: `breathe=chest` on the clip line, so a held pose is never dead.
 
 ## 3. Check, then look at the timing
 
@@ -31,7 +32,9 @@ doug check knight.char --motion
 doug contact knight.char
 ```
 
-`check --motion` gives each clip a line: what jumps or slides, and its `dead` hold in ms. A long
+`check --motion` gives each clip a line: what jumps or slides, and its `dead` hold in ms; for a
+blow, `startup 6, active 6, recovery 9 frames at 60 a second` (a light blow: 4 to 8 frames of
+startup; a heavy one 15 to 25; recovery longer than startup leaves it open to punish). A long
 dead hold in an idle is a fault; in a blow's wind-up it can be meant. Then open
 `out/knight/contact.png`: a row a clip, each frame's ms under it, the hitting frame framed red with
 its `stop`. Ask of each attack: does the hit land early enough? Is the wind-up readable? Does the
@@ -47,7 +50,9 @@ doug export knight.char --format aseprite --godot --hitstop data -o knight.json
 
 `knight.png`, `knight.json` and `knight.tres`. In Godot, the `.tres` is a SpriteFrames for an
 AnimatedSprite2D: an animation a clip, its loop and frame times set; `get_meta("events")`,
-`"hitstop"`, `"points"`, `"areas"` and `"hulls"` give each clip's data by frame. `--hitstop data`
+`"hitstop"`, `"points"`, `"areas"` and `"hulls"` give each clip's data by frame, and
+`get_meta("frame_data")[clip]` its `Vector3i(startup, active, recovery)` at 60 a second, as the
+sheet plays (with `--hitstop data`, the freeze left out). `--hitstop data`
 leaves the freeze to the game, so a miss plays in its own time.
 
 Add what the game reads: `--points tip` for a blade's tip, `--areas hand.R --hull 8` for hit

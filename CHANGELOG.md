@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (frame data, and times from the weight)
+
+- A blow's frame data, startup, active and recovery at 60 a second (active: the frames with an event
+  `hit...`, hit-stop left out): in `doug check --motion`, in `doug contact`'s titles and in the
+  Godot `.tres` (`metadata/frame_data`, a `Vector3i` a clip). The light fighter's 10 blows give the
+  very numbers the game's own move-migration script works out from the sheet.
+- `frame anticipation`, `hold` and `recovery` without a time take it from the clip's weight:
+  anticipation and hold 100/167/250 ms, recovery 67/100/150 (light/medium/heavy); a clip with no
+  weight keeps the times it had.
+
 ### Added (reaches from the body)
 
 - `reach JOINT FROM+X,Y,Z` (or `FROM` alone): a hand or foot put on a point written from a joint's

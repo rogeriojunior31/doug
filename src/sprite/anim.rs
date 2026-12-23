@@ -139,13 +139,19 @@ impl Kind {
         })
     }
 
-    /// Its default time in ms.
-    pub fn ms(self) -> f64 {
-        match self {
-            Kind::Anticipation | Kind::Hold => 167.0,
-            Kind::Contact | Kind::Impact | Kind::Squash => 67.0,
-            Kind::Recovery => 100.0,
-            Kind::Stretch => 33.0,
+    /// Its default time in ms, for a clip of this weight (none: medium): a light blow gathers
+    /// and recovers fast, a heavy one slow; the hit itself is as quick for all.
+    pub fn ms(self, weight: Option<Weight>) -> f64 {
+        let w = weight.unwrap_or(Weight::Medium);
+        match (self, w) {
+            (Kind::Anticipation | Kind::Hold, Weight::Light) => 100.0,
+            (Kind::Anticipation | Kind::Hold, Weight::Medium) => 167.0,
+            (Kind::Anticipation | Kind::Hold, Weight::Heavy) => 250.0,
+            (Kind::Recovery, Weight::Light) => 67.0,
+            (Kind::Recovery, Weight::Medium) => 100.0,
+            (Kind::Recovery, Weight::Heavy) => 150.0,
+            (Kind::Contact | Kind::Impact | Kind::Squash, _) => 67.0,
+            (Kind::Stretch, _) => 33.0,
         }
     }
 
@@ -1160,6 +1166,30 @@ pub enum Weight {
     Heavy,
 }
 
+/// A blow's frame data, as a fighting game counts it at 60 frames a second: the frames before
+/// it hits (startup, at least 1), while it can hit (active: the first frame with an event named
+/// `hit...` to the end of the last, at least 1) and after (recovery). `ms` and `hit` are the
+/// frames' times and whether each hits, hit-stop holds left out (the game freezes on contact).
+/// None when no frame hits.
+pub fn frame_data(ms: &[f64], hit: &[bool]) -> Option<(u32, u32, u32)> {
+    let first = hit.iter().position(|h| *h)?;
+    let last = hit.iter().rposition(|h| *h)?;
+    let edge = |i: usize| ms[..i.min(ms.len())].iter().sum::<f64>();
+    let f = |t: f64| (t * 60.0 / 1000.0).round() as i64;
+    let startup = f(edge(first)).max(1);
+    let active = (f(edge(last + 1)) - startup).max(1);
+    let recovery = (f(edge(ms.len())) - startup - active).max(0);
+    Some((startup as u32, active as u32, recovery as u32))
+}
+
+/// A clip's frame data (`frame_data`), its hit-stop holds left out.
+pub fn clip_frame_data(c: &Clip) -> Option<(u32, u32, u32)> {
+    let kept: Vec<&ClipFrame> = c.frames.iter().filter(|f| !f.held).collect();
+    let ms: Vec<f64> = kept.iter().map(|f| f.ms).collect();
+    let hit: Vec<bool> = kept.iter().map(|f| f.events.iter().any(|e| e.starts_with("hit"))).collect();
+    frame_data(&ms, &hit)
+}
+
 impl Weight {
     pub fn named(s: &str) -> Option<Weight> {
         match s {
@@ -1957,6 +1987,17 @@ mod tests {
     }
 
     #[test]
+    fn frame_data_counts_a_blow_at_60_a_second_and_weight_sets_the_named_times() {
+        // 100 ms of wind-up (6 frames), a 50 ms hit (3), 200 ms back (12).
+        assert_eq!(frame_data(&[50.0, 50.0, 50.0, 100.0, 100.0], &[false, false, true, false, false]), Some((6, 3, 12)));
+        assert_eq!(frame_data(&[10.0, 10.0], &[true, false]), Some((1, 1, 0)), "at least a frame before and one hitting");
+        assert_eq!(frame_data(&[50.0], &[false]), None);
+        assert_eq!((Kind::Anticipation.ms(Some(Weight::Light)), Kind::Anticipation.ms(None), Kind::Anticipation.ms(Some(Weight::Heavy))), (100.0, 167.0, 250.0));
+        assert_eq!((Kind::Recovery.ms(Some(Weight::Light)), Kind::Recovery.ms(Some(Weight::Heavy))), (67.0, 150.0));
+        assert_eq!(Kind::Impact.ms(Some(Weight::Heavy)), 67.0, "the hit is as quick for all");
+    }
+
+    #[test]
     fn a_planted_part_keeps_its_foot_and_follows_with_its_top() {
         // Three columns, ten rows; row 6 is a trim unlike the rest.
         let cells: Vec<rotate::Cell> = (0..10).flat_map(|y| (4..7).map(move |x| (x, y, if y == 6 { 't' } else { 'a' }))).collect();
@@ -2187,8 +2228,8 @@ mod tests {
 
     #[test]
     fn kinds_give_time_and_spacing_and_a_hitstop_freezes() {
-        let k = |kind: Kind, hit: f64| ClipFrame { ms: kind.ms(), kind: Some(kind), hitstop: hit, shake: 1, ops: vec![turn(90.0)], ..ClipFrame::default() };
-        assert_eq!(Kind::Contact.ms(), 67.0);
+        let k = |kind: Kind, hit: f64| ClipFrame { ms: kind.ms(None), kind: Some(kind), hitstop: hit, shake: 1, ops: vec![turn(90.0)], ..ClipFrame::default() };
+        assert_eq!(Kind::Contact.ms(None), 67.0);
         assert_eq!(k(Kind::Contact, 0.0).spacing(), Ease::In);
         assert_eq!(k(Kind::Anticipation, 0.0).spacing(), Ease::Out);
         let cape = Sel { chars: Some("c".into()), ..Sel::default() };

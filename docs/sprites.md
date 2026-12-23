@@ -676,7 +676,9 @@ frame 70 tween=3 ease=out                     # 3 frames of 70 ms up to the rais
 `impact` is a contact that lands: unless the frame says its own, it takes the hit-stop and shake
 of the clip's `weight=` (light 50 ms and none, medium 70 ms and 1 px, heavy 100 ms and 2 px;
 medium when the clip has no weight), and so the weight's settle after it.
-`frame anticipation 300` names the kind and overrides the time. `ease=spline tension=T` eases
+A named kind without a time takes it from the clip's `weight=` (none is medium): `anticipation`
+and `hold` 100, 167 or 250 ms, `recovery` 67, 100 or 150; `contact`, `impact` and `squash` 67 and
+`stretch` 33 for every weight. `frame anticipation 300` names the kind and overrides the time. `ease=spline tension=T` eases
 through the keys on a Catmull-Rom curve. On a model's stances every joint flows through the key
 before and the one after (its turn as a quaternion spline), so a long tween bends into an arc
 instead of a straight line; planted feet still hold, and with `overlap=` the lag applies too.
@@ -1097,7 +1099,8 @@ is, on the PNG beside it (the sheet is trimmed, as with `--trim`). Each frame is
 whose margin keeps where its piece sits in the cell, so a frame stands where it was drawn; each
 clip is an animation with its loop (a clip without `loop` plays once) and its durations in
 milliseconds (speed 1000). Its metadata holds what the JSON adds: `events` (`{clip: {event:
-[frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`) and `origin`, the middle of
+[frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`), `frame_data` (`{clip:
+Vector3i(startup, active, recovery)}` for a clip with a `hit...` event: below) and `origin`, the middle of
 the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). With
 `--points`, `--areas` and `--hull` it also holds `points` (`{clip: [{name: Vector2}, ...]}`, a
 dictionary a frame), `areas` (`{clip: [{joint: [PackedFloat32Array(x0, y0, x1, y1, r), ...]}]}`)
@@ -1106,6 +1109,14 @@ Each sheet laid out as the colour one gets its own resource on its own image, th
 `OUT_p.tres` (`--packed`), `OUT_n.tres` (`--normals`), `OUT_mask.tres` (`--mask`) and
 `OUT_fx.tres` (`--split-fx`). Godot's importer fills the colour under clear pixels; with nearest
 filtering that changes nothing on screen.
+
+**Frame data.** A blow's startup, active and recovery, as a fighting game counts them at 60 frames a
+second: the frames before its first frame with an event whose name starts with `hit`, from there
+to the end of the last such frame (at least 1 each), and the rest. `doug check --motion` prints
+them for each clip that hits (hit-stop holds left out), `doug contact` puts them in the clip's
+title, and the `.tres` carries them as the sheet plays (`--hitstop data` leaves the freeze out).
+A light blow has 4 to 8 frames of startup, a heavy one 15 to 25; a recovery longer than its
+startup leaves the fighter open.
 
 ```sh
 doug export knight.char --format aseprite --godot --hitstop data -o sprites/knight.json

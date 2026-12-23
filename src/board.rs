@@ -176,7 +176,7 @@ const STOP: Rgb = [0xff, 0x4a, 0x4a];
 /// Every clip on one sheet (`doug contact`): a row of frames a clip, all cut to the clip's one box
 /// so what moves shows, each under its number and time in ms, over its events (yellow) and its
 /// hit-stop (red, framed); the clip's title says its frames, its length and whether it loops.
-pub fn contact(clips: &[(String, bool, Vec<Shot>)], max_w: usize, scale: usize) -> Frame {
+pub fn contact(clips: &[(String, bool, Vec<Shot>, Option<(u32, u32, u32)>)], max_w: usize, scale: usize) -> Frame {
     let scale = scale.max(1);
     struct Spot {
         x: usize,
@@ -206,12 +206,13 @@ pub fn contact(clips: &[(String, bool, Vec<Shot>)], max_w: usize, scale: usize) 
         }
         y += tall + GAP;
     }
-    let (w, h) = (w.max(GAP + clips.iter().map(|c| wide(&c.0) + wide("  000 frames 0000 ms loop")).max().unwrap_or(0)) + GAP, y);
+    let (w, h) = (w.max(GAP + clips.iter().map(|c| wide(&c.0) + wide("  000 frames 0000 ms loop  startup 00 active 00 recovery 000")).max().unwrap_or(0)) + GAP, y);
     let mut out = Frame { w, h, px: vec![Some(GROUND); w * h] };
     let mut at = spots.iter();
     for ((c, b), ty) in clips.iter().zip(&boxes).zip(titles) {
         let total: f64 = c.2.iter().map(|s| s.ms + s.stop).sum();
-        write(&mut out, GAP, ty, &format!("{}  {} frames {} ms{}", c.0, c.2.len(), total.round(), if c.1 { " loop" } else { "" }), TITLE);
+        let data = c.3.map_or(String::new(), |(a, b, r)| format!("  startup {} active {} recovery {}", a, b, r));
+        write(&mut out, GAP, ty, &format!("{}  {} frames {} ms{}{}", c.0, c.2.len(), total.round(), if c.1 { " loop" } else { "" }, data), TITLE);
         for (k, s) in c.2.iter().enumerate() {
             let Some(p) = at.next() else { break };
             let (a, e, t) = words(s);
@@ -327,10 +328,10 @@ mod tests {
     fn a_contact_sheet_frames_hits_and_events_and_titles_each_clip() {
         let f = Frame { w: 2, h: 2, px: vec![Some([9, 9, 9]); 4] };
         let shot = |ms: f64, ev: &[&str], stop: f64| Shot { frame: &f, ms, events: ev.iter().map(|e| e.to_string()).collect(), stop };
-        let sheet = contact(&[("light".into(), false, vec![shot(30.0, &[], 0.0), shot(40.0, &["hit1"], 90.0), shot(50.0, &["step"], 0.0)])], 2000, 4);
+        let sheet = contact(&[("light".into(), false, vec![shot(30.0, &[], 0.0), shot(40.0, &["hit1"], 90.0), shot(50.0, &["step"], 0.0)], Some((2, 2, 3)))], 2000, 4);
         let has = |c: Rgb| sheet.px.iter().any(|p| *p == Some(c));
         assert!(has(STOP) && has(EVENT) && has(TITLE) && has([9, 9, 9]));
-        let one = contact(&[("idle".into(), true, vec![shot(100.0, &[], 0.0)])], 2000, 4);
+        let one = contact(&[("idle".into(), true, vec![shot(100.0, &[], 0.0)], None)], 2000, 4);
         assert!(!one.px.iter().any(|p| *p == Some(STOP) || *p == Some(EVENT)), "nothing to mark, nothing marked");
     }
 

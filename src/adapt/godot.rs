@@ -42,7 +42,7 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
         piece.push(id);
     }
     let mut anims = Vec::new();
-    let (mut events, mut stops) = (Vec::new(), Vec::new());
+    let (mut events, mut stops, mut data) = (Vec::new(), Vec::new(), Vec::new());
     // Per clip, per frame: its points, areas and hulls, each a dictionary by name.
     let mut shapes: [(&str, Vec<String>, bool); 3] = [("points", Vec::new(), false), ("areas", Vec::new(), false), ("hulls", Vec::new(), false)];
     for t in tags {
@@ -53,9 +53,12 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
         let mut list = Vec::new();
         let mut on: Vec<(String, Vec<usize>)> = Vec::new();
         let mut hold = Vec::new();
+        let (mut times, mut hits) = (Vec::new(), Vec::new());
         for (k, i) in (from..=to.min(frames.len().saturating_sub(1))).enumerate() {
             let f = &frames[i];
             list.push(format!("{{\n\"duration\": {},\n\"texture\": SubResource(\"p{}\")\n}}", n(num(f, "duration")), piece[i]));
+            times.push(num(f, "duration"));
+            hits.push(f.get("events").and_then(|v| v.as_arr()).unwrap_or(&[]).iter().any(|e| e.as_str().is_some_and(|e| e.starts_with("hit"))));
             for e in f.get("events").and_then(|v| v.as_arr()).unwrap_or(&[]).iter().filter_map(|e| e.as_str()) {
                 match on.iter_mut().find(|(n, _)| n == e) {
                     Some((_, at)) => at.push(k),
@@ -87,6 +90,10 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
         if !hold.is_empty() {
             stops.push(format!("{}: {{{}}}", quoted(name), hold.join(", ")));
         }
+        // A blow's startup, active and recovery frames at 60 a second, as the sheet plays.
+        if let Some((a, b, c)) = crate::sprite::anim::frame_data(&times, &hits) {
+            data.push(format!("{}: Vector3i({}, {}, {})", quoted(name), a, b, c));
+        }
     }
     // Where the drawing stands in the cell: the middle of its box's bottom.
     let bounds = meta.get("slices").and_then(|v| v.as_arr()).and_then(|s| s.first()).and_then(|s| s.get("keys")).and_then(|k| k.as_arr()).and_then(|k| k.first()).and_then(|k| k.get("bounds"));
@@ -97,6 +104,9 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
     let _ = write!(out, "[resource]\nanimations = [{}]\n", anims.join(", "));
     let _ = writeln!(out, "metadata/events = {{{}}}", events.join(", "));
     let _ = writeln!(out, "metadata/hitstop = {{{}}}", stops.join(", "));
+    if !data.is_empty() {
+        let _ = writeln!(out, "metadata/frame_data = {{{}}}", data.join(", "));
+    }
     let _ = writeln!(out, "metadata/origin = Vector2({}, {})", n(bx + bw / 2.0), n(by + bh));
     for (key, list, any) in &shapes {
         if *any {
@@ -154,6 +164,7 @@ mod tests {
         assert!(t.contains("\"loop\": false,\n\"name\": &\"light\"") && t.contains("\"loop\": true,\n\"name\": &\"idle\""));
         assert!(t.contains("metadata/events = {\"light\": {\"hit1\": [1], \"step\": [1]}, \"idle\": {\"step\": [0]}}"), "{}", t);
         assert!(t.contains("metadata/hitstop = {\"light\": {1: 90.0}}"));
+        assert!(t.contains("metadata/frame_data = {\"light\": Vector3i("), "{}", t);
         assert!(t.contains("metadata/origin = Vector2(5.0, 12.0)"));
         assert!(!t.contains("metadata/points"), "no points asked, none written");
         assert!(sprite_frames(&sheet, Some("a b_n.png")).unwrap().contains("path=\"a b_n.png\""), "a sheet laid out as it takes its frames");

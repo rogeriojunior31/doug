@@ -18,6 +18,8 @@
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
         MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold, spline (flows through the keys around it: a long rise or recovery bends into an arc), back (past the pose and onto it). settle=MS: after the key (and its hit-stop), a frame past it and the key again
     frame anticipation|contact|squash|stretch|recovery|hold|impact     named times, in place of MS
+        by the clip's weight (light/medium or none/heavy): anticipation and hold 100/167/250,
+        recovery 67/100/150; contact, impact and squash 67, stretch 33 for all
         impact: the hit landing, 67 ms, with the weight's hit-stop (50/70/100) and shake
         (0/1/2 px), unless the line says its own
     tension: how tight ease=spline bends through the keys (0 a Catmull-Rom curve, 1 straight)

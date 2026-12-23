@@ -931,7 +931,7 @@ fn contact_sheet(file: &str, pick: &Pick, only: Option<&[String]>, scale: usize)
             }
             shots.push(crate::board::Shot { frame: f, ms: *ms, events: cf.map_or(Vec::new(), |f| f.events.clone()), stop: 0.0 });
         }
-        clips.push((n.clone(), c.looped, shots));
+        clips.push((n.clone(), c.looped, shots, crate::sprite::anim::clip_frame_data(c)));
     }
     let n = clips.iter().map(|c| c.2.len()).sum();
     Ok((crate::board::contact(&clips, 2400, scale), clips.len(), n))
@@ -2183,6 +2183,10 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
                 r.dead,
                 if r.faults.is_empty() || allowed.is_some() { "ok" } else { "FAIL" }
             );
+            // A blow's frame data, as the game counts it (60 a second, hit-stop left out).
+            if let Some((a, b, c)) = s.clips.iter().find(|c| &c.name == n).and_then(crate::sprite::anim::clip_frame_data) {
+                println!("{}: startup {}, active {}, recovery {} frames at 60 a second", n, a, b, c);
+            }
         }
         println!("{}: {} clips checked for motion; {} faults{}", file, names.len(), bad - unmet.len(), if unmet.is_empty() { String::new() } else { format!(", {} required things missing", unmet.len()) });
         return if bad > 0 { Err(String::new()) } else { Ok(()) };

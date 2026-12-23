@@ -398,9 +398,12 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   (light 50 ms, medium 70 ms and 1 px, heavy 100 ms and 2 px). Done: the light fighter's heavy
   with `weight=heavy` and `frame impact` in place of `hitstop=90 shake=1` exports
   `"hitstop": 100` on its hitting frame and the heavy settle after it.
-- [ ] Weight presets, next: anticipation and follow-through times from the weight
-  (sword 100/50/50/50/100/50 ms and so on), `style=brute|nimble` on a model, spring stiffness.
-  Done when: a game's own clip retiming script is no longer needed.
+- [x] Times from the weight and frame data: `frame anticipation|hold|recovery` take 100/167/250 and
+  67/100/150 ms by weight; `check --motion`, `contact` and the `.tres` give each blow's startup,
+  active and recovery at 60 a second. Done: the light fighter's 10 blows match, frame for frame,
+  what the game's `migrate_moves.gd` `_timing` works out (6/6/9 for its light, 21/7/23 its heavy).
+  Left for the game: its `pace` (a move played faster than drawn) and `throw`/`take` windows.
+- [ ] Weight presets, next: `style=brute|nimble` on a model, spring stiffness from the weight.
 - [x] Stepping feet: `clip ... steps` lifts a planted foot that two stances put 1 to 24 units
   apart, in an arc, instead of letting it drag (measured with `--points`: the heavy's recovery
   dragged a foot 16 px and 1 px into the ground; now it steps, 3 px up).

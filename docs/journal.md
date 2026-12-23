@@ -217,3 +217,8 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   renders the same pixels. On the tall build the difference is in the hands, not the legs as I
   had noted: a fixed point holds the hand where it was, so the taller fighter's sword dropped; from
   the chest it keeps the guard's raised sword. The roadmap note is corrected.
+- Frame data. The game's `tools/migrate_moves.gd` works out each move's startup, active and
+  recovery at 60 Hz from the sheet's durations and hit events. Doug now gives the same numbers
+  (`check --motion`, `contact`, `metadata/frame_data` in the `.tres`): a Python copy of the game's
+  rule and Doug agree on all 10 of the light fighter's blows. And named frames take their time
+  from the clip's weight; no fighter of the game uses them yet, so nothing it has changes.
