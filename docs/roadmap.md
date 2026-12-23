@@ -281,8 +281,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] A silhouette view: `doug sprite --silhouette` fills the figure black (the game's phase 0
   silhouette test). Done: today's four fighters side by side read apart.
 - [x] A colour budget: `require colours N` fails `doug check` over N colours, naming the nearest
-  pairs (the game's 3.1: an indexed palette of 16 to 24). Not yet: merging them for the author
-  (a `--colours N` export that remaps to N).
+  pairs (the game's 3.1: an indexed palette of 16 to 24); `export --colours N` merges them. Done:
+  the fighter from 40 to 24 reads the same, at 16 its skirt is still blue (hue weighed 3 times).
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

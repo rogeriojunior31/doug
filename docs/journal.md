@@ -81,3 +81,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - `require colours N` for the game's "indexed palette of 16 to 24 colours". The fighter today:
   40 colours; the nearest pairs are two whites 0.007 apart and greys repeated across the steel
   and plate ramps, which is where merging starts.
+- `export --colours N`: greedy merge of the nearest pair, the less used taking the more used one's
+  colour. In plain Oklab the fighter at 16 lost its blue skirt to grey (the blue is used less);
+  with hue and chroma weighed 3 times lightness it keeps a short blue ramp. 32 and 24 read as the
+  original side by side.

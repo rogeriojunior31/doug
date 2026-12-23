@@ -886,6 +886,38 @@ pub fn colours_used(frames: &[&Frame], most: usize) -> (Vec<Rgb>, Vec<(Rgb, Rgb,
     (all, pairs)
 }
 
+/// A palette cut to `most` colours: the nearest two (in Oklab, hue and chroma counted three times
+/// lightness, so a ramp gives up its steps before a blue turns grey) made one, again and again, the
+/// one fewer pixels use taking the other's colour. Returns what each colour becomes (only those
+/// that change). `counts`: each colour and how many pixels use it.
+pub fn reduce(counts: &[(Rgb, usize)], most: usize) -> HashMap<Rgb, Rgb> {
+    // Each group: its colour (the most used of it), its pixels and the colours in it.
+    let mut groups: Vec<(Rgb, usize, Vec<Rgb>)> = counts.iter().map(|(c, n)| (*c, *n, vec![*c])).collect();
+    groups.sort();
+    while groups.len() > most.max(1) {
+        let lab: Vec<(f64, f64, f64)> = groups.iter().map(|g| oklab(g.0)).collect();
+        let mut best = (0, 1, f64::MAX);
+        for i in 0..groups.len() {
+            for j in i + 1..groups.len() {
+                let (p, q) = (lab[i], lab[j]);
+                let d = (p.0 - q.0).powi(2) + 9.0 * ((p.1 - q.1).powi(2) + (p.2 - q.2).powi(2));
+                if d < best.2 {
+                    best = (i, j, d);
+                }
+            }
+        }
+        let (i, j, _) = best;
+        let gone = groups.remove(j);
+        let keep = &mut groups[i];
+        if gone.1 > keep.1 {
+            keep.0 = gone.0;
+        }
+        keep.1 += gone.1;
+        keep.2.extend(gone.2);
+    }
+    groups.into_iter().flat_map(|(to, _, from)| from.into_iter().filter(move |c| *c != to).map(move |c| (c, to))).collect()
+}
+
 /// Oklab (L, a, b) of an sRGB colour (Björn Ottosson's matrices).
 pub fn oklab(c: Rgb) -> (f64, f64, f64) {
     let lin = |v: u8| {

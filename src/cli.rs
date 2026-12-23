@@ -1129,7 +1129,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
             let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), ..Export::default() };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), ..Export::default() };
             let wrote = export_all(&file, &out, &pick(), &opts)?;
             Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
         }
@@ -1321,6 +1321,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut trim = false;
     let mut points: Vec<String> = Vec::new();
     let mut areas: Vec<String> = Vec::new();
+    let mut colours: Option<usize> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1331,6 +1332,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--trim" => trim = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
+            "--colours" => { colours = Some(val(i)?.parse().ok().filter(|n: &usize| (2..=256).contains(n)).ok_or("--colours is a number of colours, 2 to 256")?); i += 1; }
             "--upscale" => {
                 if val(i)? != "2" {
                     return Err("--upscale takes 2 (MMPX)".to_string());
@@ -1357,7 +1359,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N]".to_string());
     }
     if stops && format != "aseprite" {
         return Err("--hitstop data goes with --format aseprite".to_string());
@@ -1374,7 +1376,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1394,6 +1396,8 @@ struct Export {
     points: Vec<String>,
     /// `--areas`: the joints whose hit areas (what they carry, as capsules) each frame carries.
     areas: Vec<String>,
+    /// `--colours N`: the sheet cut to N colours, the nearest made one.
+    colours: Option<usize>,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1427,7 +1431,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
                 None => out.to_string(),
             };
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours)?;
             wrote.push(to);
         }
         Ok::<(), String>(())
@@ -1439,7 +1443,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String]) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>) -> Result<(), String> {
     if !areas.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --areas names a model's joints: this file has no model", file)) };
         if let Some(a) = areas.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1519,6 +1523,27 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         fx.extend(effects);
     }
     crate::par::lap("clips rendered", t);
+    // `--colours N`: one palette for the whole sheet (every clip, the effects too), the nearest
+    // colours made one until N are left.
+    if let Some(most) = colours {
+        let mut count: std::collections::HashMap<[u8; 3], usize> = std::collections::HashMap::new();
+        for c in clips.iter().chain(fx.iter()) {
+            for p in c.frames.iter().flat_map(|(_, f)| f.px.iter().flatten()) {
+                *count.entry(*p).or_default() += 1;
+            }
+        }
+        let counts: Vec<([u8; 3], usize)> = count.into_iter().collect();
+        let to = crate::sprite::lint::reduce(&counts, most);
+        for c in clips.iter_mut().chain(fx.iter_mut()) {
+            for (_, f) in c.frames.iter_mut() {
+                for p in f.px.iter_mut().flatten() {
+                    if let Some(q) = to.get(p) {
+                        *p = *q;
+                    }
+                }
+            }
+        }
+    }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" && up2 {
         return Err("--upscale goes with --format aseprite".to_string());
@@ -2307,6 +2332,19 @@ mod tests {
         assert_eq!(used.len(), 3);
         assert_eq!((near[0].0, near[0].1), ([254, 0, 0], [255, 0, 0]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_palette_is_cut_to_n_keeping_hues_apart() {
+        // Two blues and two greys a step apart, the greys more used: cut to 2, each ramp keeps one
+        // of its own (the more used), not one blue gone grey.
+        let counts = [([40, 70, 140], 5), ([50, 82, 150], 3), ([120, 120, 124], 9), ([132, 132, 136], 7)];
+        let to = crate::sprite::lint::reduce(&counts, 2);
+        assert_eq!(to.get(&[50, 82, 150]), Some(&[40, 70, 140]));
+        assert_eq!(to.get(&[132, 132, 136]), Some(&[120, 120, 124]));
+        assert_eq!(to.len(), 2);
+        assert!(crate::sprite::lint::reduce(&counts, 4).is_empty());
+        assert!(cmd_export(&["a.char".into(), "--format".into(), "aseprite".into(), "-o".into(), "a.json".into(), "--colours".into(), "1".into()]).is_err());
     }
 
     #[test]

@@ -46,7 +46,7 @@ doug export imp.char --format aseprite --trim -o imp_trim.json
 
 A game's needs can live in the file: `require clips idle,walk,light,heavy` and
 `require event hit in light,heavy` (and `require colours 24` for an indexed palette, which names
-the nearest pairs to merge); `doug check FILE.char` then fails, naming what is missing, before
+the nearest pairs to merge; `export --colours 24` makes them one); `doug check FILE.char` then fails, naming what is missing, before
 an export ships a sheet without them.
 
 For hitboxes, a model's file names points (`point edge.R hand.R 0,8,30`, the blade's far end as at

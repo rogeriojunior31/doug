@@ -195,7 +195,7 @@ made when it is not there, for an app with no project folder.
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
 | `doug_read` | A file's text, or the `.char` and `.scene` files in the folder |
-| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it, `points` names points each frame carries, `areas` joints whose hit areas it carries (see Aseprite) |
+| `doug_export` | An Aseprite-style sheet; `hitstop` `data` gives the hit-stop as data, `trim` packs it, `points` names points each frame carries, `areas` joints whose hit areas it carries, `colours` cuts it to that many colours (see Aseprite) |
 | `doug_build` | A jobs file run as `doug build` does: each line an export or sprite command; `at_once` lines at a time; lines unchanged since the last build are skipped unless `force` |
 
 It also has ready requests (`draw`, `animate`, `scene`), which Claude Code shows as
@@ -1007,6 +1007,12 @@ a blade is a capsule a segment, its radius its widest there; any other solid (a 
 drum) the circle round it. They are the weapon's own shape as drawn in that frame's pose, whether
 the body hides it or not, never its smear; they follow the frame as points do. A game takes the
 capsules as they are (a capsule shape each) or a box round them.
+
+`--colours N` cuts the whole sheet (every clip, effects too) to N colours, an indexed palette:
+the nearest two colours are made one, again and again, the less used taking the more used one's
+colour. Nearness is Oklab with hue and chroma counted three times lightness, so a ramp gives up
+its in-between steps before a blue turns grey. Each colour left is one the drawing had. With
+`require colours N` in the file, `doug check` says whether the drawing fits without it.
 
 An export draws a model's poses and then its clips on every core of the machine. A build that runs
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
