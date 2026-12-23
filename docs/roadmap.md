@@ -298,10 +298,10 @@ unit, so they slide. Technique numbers: a sword attack is about 100/50/50/50/100
 hit-stop grows with the blow, 40-110 ms for light hits and 120-200 ms for heavy ones; joints break
 in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a GIF looked at.
 
-- [ ] Overlap down the chain: `overlap=MS` on a clip (or a `lead` chain on the model) gives each
-  joint its own ease, delayed by its depth. A `check --motion` metric "lockstep". Done when: the
-  hips turn a frame before the hand and the hand before the blade in a heavy swing, lockstep
-  under 50%.
+- [x] Overlap down the chain: `overlap=N` on a clip (a percent of the move each joint waits
+  behind its parent, `Pose::blend_down`). Done: the game fighter's heavy at 25 shows the blades
+  dragging behind the body on the rise and the recovery, the keys unchanged, `torn` 0. Not yet:
+  a `check --motion` "lockstep" metric, and per-joint lag (a heavier blade lagging more).
 - [ ] Flowing keys: `ease=spline` (and a `flow` default) blends model joints through the keys
   before and after (quaternion spline). Metric "stops". Done when: a walk without
   `ease=linear` reads as arcs.

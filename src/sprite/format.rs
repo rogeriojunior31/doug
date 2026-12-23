@@ -695,9 +695,16 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let (bare, kv) = split_words(&words[2..]);
                 let mut c = Clip { name: arg(1)?.to_string(), ..Clip::default() };
                 for k in kv.keys() {
-                    if !["canvas", "at", "room", "dirs"].contains(k) {
-                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs)", k)));
+                    if !["canvas", "at", "room", "dirs", "overlap"].contains(k) {
+                        return Err(err(format!("clip: unknown setting '{}' (has: canvas, at, room, dirs, overlap)", k)));
                     }
+                }
+                if let Some(v) = kv.get("overlap") {
+                    if s.model.is_none() {
+                        return Err(err("overlap= staggers a model's joints: this file has none above the clip".to_string()));
+                    }
+                    let n: f64 = v.parse().ok().filter(|n: &f64| (0.0..=60.0).contains(n)).ok_or_else(|| err("overlap is a percent, 0 to 60 (15 to 25 reads as weight)".to_string()))?;
+                    c.overlap = n / 100.0;
                 }
                 if let Some(v) = kv.get("dirs") {
                     if s.model.is_none() {

@@ -24,6 +24,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   (for a build that runs several Doug processes at once).
 - `doug export --palette all` draws a model once for all its colourways.
 
+### Added (motion)
+
+- `clip NAME overlap=N`: a model's joints move one after another down each chain, N% of a move
+  apart (hips, chest, arm, hand, blade), every key pose still exact. A sword swing drags behind
+  the body instead of moving with it as one block.
+
 ### Added (hit-stop as data)
 
 - `doug export --format aseprite --hitstop data`: a `hitstop=MS` frame's hold is left out of the

@@ -165,10 +165,31 @@ impl Pose {
     /// Part way from `self` to `to`: joints turn, so a hand swings on an arc; a hand or foot on the
     /// same point in both stays on it.
     pub fn blend(&self, to: &Pose, e: f64, js: &[Joint]) -> Pose {
+        self.blend_down(to, e, js, 0.0)
+    }
+
+    /// `blend`, each joint `lag` of the way behind its parent down the chain (0: all together):
+    /// a joint `d` links from the root starts when `1 - (1 - lag)^d` of the move is done, and makes
+    /// up the rest by the end, so every one is on the key at `e` = 1. Planted points keep `e`.
+    pub fn blend_down(&self, to: &Pose, e: f64, js: &[Joint], lag: f64) -> Pose {
         if e >= 1.0 {
             return to.clone();
         }
-        let mut own: Vec<Own> = self.own.iter().zip(&to.own).map(|(a, b)| (a.0.slerp(b.0, e), lerp(a.1, b.1, e), lerp(a.2, b.2, e))).collect();
+        let mut depth = vec![0i32; js.len()];
+        for (j, joint) in js.iter().enumerate() {
+            depth[j] = joint.parent.map_or(0, |p| depth[p] + 1);
+        }
+        let at = |j: usize| {
+            if lag <= 0.0 {
+                return e;
+            }
+            let d = 1.0 - (1.0 - lag).powi(depth[j]);
+            ((e - d) / (1.0 - d)).clamp(0.0, 1.0)
+        };
+        let mut own: Vec<Own> = self.own.iter().zip(&to.own).enumerate().map(|(j, (a, b))| {
+            let e = at(j);
+            (a.0.slerp(b.0, e), lerp(a.1, b.1, e), lerp(a.2, b.2, e))
+        }).collect();
         let mut pins = Vec::new();
         for (j, a) in &self.pins {
             if let Some((_, b)) = to.pins.iter().find(|(k, b)| k == j && len(sub(*a, *b)) < 1.0) {
@@ -260,6 +281,25 @@ mod tests {
             let pl = a.blend(&b, k as f64 / 10.0, &js).places(&js);
             assert!(len(sub(pl[3].at, [4.0, 4.0, 3.0])) < 1e-3, "{}: {:?}", k, pl[3].at);
         }
+    }
+
+    #[test]
+    fn overlapping_joints_follow_their_parents_and_meet_on_the_key() {
+        let js = leg();
+        let a = Pose::of(&js, &Stance::default());
+        let b = Pose::of(&js, &Stance { turn: vec![(0, [0.0, 0.0, 30.0]), (1, [0.0, 0.0, 30.0]), (2, [0.0, 0.0, 30.0])], ..Stance::default() });
+        let own = |p: &Pose, j: usize| p.own[j].0;
+        // No overlap is the plain blend.
+        let (p, q) = (a.blend(&b, 0.4, &js), a.blend_down(&b, 0.4, &js, 0.0));
+        assert!((0..3).all(|j| own(&p, j) == own(&q, j)));
+        // Part way, the hips have gone further than the thigh, the thigh further than the shin.
+        let q = a.blend_down(&b, 0.4, &js, 0.25);
+        let gone = |j: usize| { let (x, y) = (own(&q, j), own(&a, j)); (x.w * y.w + dot(x.v, y.v)).abs() };
+        assert!(gone(0) < gone(1) && gone(1) < gone(2), "{} {} {}", gone(0), gone(1), gone(2));
+        assert_eq!(own(&q, 0), own(&p, 0), "the root leads on the plain blend");
+        // On the key, every joint is there.
+        let k = a.blend_down(&b, 1.0, &js, 0.25);
+        assert!((0..3).all(|j| own(&k, j) == own(&b, j)));
     }
 
     #[test]

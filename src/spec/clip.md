@@ -1,11 +1,13 @@
 # clip: animations
 
-    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [floor] ... end
+    clip NAME [loop] [dirs=4|8|diagonal|WAY,...] [canvas=WxH] [at=X,Y] [room=N|L,T,R,B] [overlap=N] [floor] ... end
         dirs: a model's clip from every side, a clip a way: NAME-down (facing the viewer),
         NAME-right, NAME-up, NAME-left, and with 8 NAME-down-right and so on. Write it once;
         its first yaw is the way itself. Place its items with `on=JOINT` or `on=ground`
         canvas: the frame's size (the sprite's if left out); at: the sprite's corner on it;
         room: space round rows for a part that moves out of the drawing
+        overlap: a model's joints move one after another down each chain, N% of a move apart
+        (hips, then chest, arm, hand, blade); keys stay exact. 15 to 25 for weight
     frame MS [tween=N] [ease=E] [hitstop=MS] [shake=PX] [event=NAME,...] [from=previous]
         starts a frame; the lines under it are its pose. tween=N: reach this pose in N frames of
         MS each. event: what happens in the game meanwhile (hit, step): `export` carries it. ease: in-out (default), in (gathers speed: a strike), out (settles), linear, hold
@@ -19,6 +21,7 @@ again.
   equal, are one hold).
 - Strike: wind-up held 90 to 160 ms, 1 or 2 fast frames of 35 ms with `trail`, contact with
   `hitstop=50` to `110`, a follow-through held 80 ms, a recovery with `tween=4` or more.
+  `overlap=20` on the clip line makes the blade drag behind the body instead of moving with it.
 - Every side: `dirs=4`. `make` writes `NAME-ways.png`, all its frames from each way. For a game seen
   from above, `model pitch=30` to `40` and a higher `foot=`.
 

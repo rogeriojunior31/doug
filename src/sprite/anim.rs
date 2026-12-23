@@ -302,6 +302,10 @@ pub struct Clip {
     pub origin: (i32, i32),
     /// A body shifted down past the sprite's bottom presses onto its feet instead of leaving it.
     pub floor: bool,
+    /// A model's joints move one after another down each chain (`overlap=N`, N% of a move each
+    /// joint waits behind its parent): the hips lead, the hand and what it holds follow, and every
+    /// joint still reaches each key on its frame. 0: all together.
+    pub overlap: f64,
     pub looped: bool,
     /// Empty cells added round the drawing (left, top, right, bottom) so a part can move or turn
     /// out past it (a sword swung out in front). Coordinates stay the drawing's.

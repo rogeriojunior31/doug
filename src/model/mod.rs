@@ -221,7 +221,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     }
     let rest = Pose::of(&m.joints, &Stance { face: m.first_faces(), ..Stance::default() });
     let poses: Vec<Pose> = m.stances.iter().map(|t| Pose::of(&m.joints, t)).collect();
-    let at = |p: &Posed| poses[p.from].blend(&poses[p.to], p.e, &m.joints);
+    let at = |p: &Posed, lag: f64| poses[p.from].blend_down(&poses[p.to], p.e, &m.joints, lag);
     // Every picture, then the chars they need, so a file's regions come out in one order.
     let mut made: Vec<(Option<String>, Vec<u32>)> = Vec::new();
     if m.solids.len() >= u16::MAX as usize || m.mats.len() >= 1 << 23 || steps.iter().any(|&n| n > 256) {
@@ -248,7 +248,7 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     let mut clips = std::mem::take(&mut s.clips);
     for c in clips.iter_mut() {
         let stances: Vec<Option<Posed>> = c.frames.iter().map(|f| f.stance.clone()).collect();
-        let mut posed: Vec<Option<Pose>> = stances.iter().map(|p| p.as_ref().map(&at)).collect();
+        let mut posed: Vec<Option<Pose>> = stances.iter().map(|p| p.as_ref().map(|p| at(p, c.overlap))).collect();
         let ms: Vec<f64> = c.frames.iter().map(|f| f.ms).collect();
         let loose = pose::hang(&m.joints, &mut posed, &ms, c.looped);
         for (i, f) in c.frames.iter_mut().enumerate() {
@@ -279,7 +279,8 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
             let before = if i > 0 { Some(i - 1) } else if c.looped { Some(stances.len() - 1) } else { None };
             let before = before.and_then(|b| posed[b].as_ref()).filter(|_| !p.trail.is_empty());
             let mut draw = |trail: Option<&Pose>, tag: &str| {
-                let key = format!("{:?} {}", (p.from, p.to, p.e, p.yaw), if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
+                // A clip whose joints overlap has poses of its own.
+                let key = format!("{:?}{} {}", (p.from, p.to, p.e, p.yaw), if c.overlap > 0.0 { format!(" overlap {}", c.overlap) } else { String::new() }, if trail.is_some() || loose { format!("{} {}{}", c.name, i, tag) } else { String::new() });
                 known
                     .entry(key)
                     .or_insert_with(|| {
