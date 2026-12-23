@@ -71,7 +71,8 @@ those joints carry (to light a weapon for a telegraph); `--weapon` adds `OUT_wea
 without the weapon (`--set weapon=0` where the file has such a slot).
 
 For Godot 4, `--godot` adds `OUT.tres`, a `SpriteFrames` it loads as it is (an animation per clip,
-loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`, and
+loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin` (a model's
+ground between the feet, its `foot=`), and
 `points`, `areas`, `hulls` when asked), and one each for `_p`, `_n`, `_mask` and `_fx` beside it:
 
 ```sh

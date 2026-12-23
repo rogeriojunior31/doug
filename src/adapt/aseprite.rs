@@ -3,7 +3,8 @@
 // and duration, `meta.frameTags` with each clip's frame range), which game engines and importers
 // read. Each clip is one row of the PNG; every cell has one size, the box that holds every clip's
 // canvas lined up on the drawing's top-left, so frames of different clips stay aligned.
-// `meta.slices` has one slice, `drawing`, the drawing's own box within a cell.
+// `meta.slices` has the slice `drawing`, the drawing's own box within a cell, and for a model a
+// second one, `ground`, the same box with the ground between the feet as its pivot.
 //
 // Trimmed (`export_trimmed`), each frame is cut to the box of its pixels and a picture that
 // repeats (a hold, a hit-stop) is kept once; the pieces are packed on shelves, and each frame says
@@ -94,6 +95,9 @@ pub struct Plan {
     packed: Option<(Vec<Piece>, Vec<Option<usize>>)>,
     /// Times kept to the thousandth (`--ticks`), not rounded to whole milliseconds.
     pub exact: bool,
+    /// Where the ground between the feet is on the drawing (a model's `foot=`), written as the
+    /// `ground` slice's pivot so a game stands the character on it.
+    pub ground: Option<(f64, f64)>,
 }
 
 /// The plan of a sheet of `clips`, packed by the pictures of `like` when trimmed.
@@ -116,7 +120,7 @@ pub fn plan(w: usize, h: usize, clips: &[Rendered], like: &[Rendered], trim: boo
         size = wh;
         (pieces, draws)
     });
-    Plan { x0, y0, cw, ch, size, packed, exact: false }
+    Plan { x0, y0, cw, ch, size, packed, exact: false, ground: None }
 }
 
 /// The sheet's RGBA pixels, `clips` drawn where `plan` puts each frame: its width, height and
@@ -234,6 +238,21 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
         }
         tags.push(Json::Obj(tag));
     }
+    let box_ = rect((-x0) as usize, (-y0) as usize, w, h);
+    let mut slices = vec![Json::Obj(vec![
+        ("name".into(), Json::Str("drawing".into())),
+        ("color".into(), Json::Str("#0000ffff".into())),
+        ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), box_.clone())])])),
+    ])];
+    // The ground between the feet, as a pivot in the drawing's box (Aseprite's slice pivot).
+    if let Some((fx, fy)) = plan.ground {
+        let pivot = Json::Obj(vec![("x".into(), Json::Num(fx)), ("y".into(), Json::Num(fy))]);
+        slices.push(Json::Obj(vec![
+            ("name".into(), Json::Str("ground".into())),
+            ("color".into(), Json::Str("#00ff00ff".into())),
+            ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), box_), ("pivot".into(), pivot)])])),
+        ]));
+    }
     let meta = Json::Obj(vec![
         ("app".into(), Json::Str("doug".into())),
         ("version".into(), Json::Str(version.into())),
@@ -243,11 +262,7 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
         ("scale".into(), Json::Str("1".into())),
         ("frameTags".into(), Json::Arr(tags)),
         ("layers".into(), Json::Arr(vec![Json::Obj(vec![("name".into(), Json::Str(name.into())), ("opacity".into(), Json::Num(255.0)), ("blendMode".into(), Json::Str("normal".into()))])])),
-        ("slices".into(), Json::Arr(vec![Json::Obj(vec![
-            ("name".into(), Json::Str("drawing".into())),
-            ("color".into(), Json::Str("#0000ffff".into())),
-            ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), rect((-x0) as usize, (-y0) as usize, w, h))])])),
-        ])])),
+        ("slices".into(), Json::Arr(slices)),
     ]);
     let doc = Json::Obj(vec![("frames".into(), Json::Arr(frames)), ("meta".into(), meta)]);
     (sw, sh, px, json::write(&doc) + "\n")

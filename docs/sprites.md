@@ -1027,8 +1027,9 @@ app sheet is cut down to what Doug makes. What Doug does not make: the app's `ta
 (every frame) and `OUT.json` in the shape Aseprite's sprite sheet export writes in array mode, which
 game engines and importers read: `frames` (each with `filename` `NAME CLIP I`, `frame` rectangle,
 `sourceSize`, `duration` in whole ms and, where a frame has them, `events`) and `meta` (`image`, `size`, `frameTags`, one per clip with
-its frame range, `"repeat": "1"` on a clip that does not loop; `layers`; one slice, `drawing`, the
-drawing's box within a cell). Each clip is one row of the PNG and every cell has one size, the box
+its frame range, `"repeat": "1"` on a clip that does not loop; `layers`; the slice `drawing`, the
+drawing's box within a cell, and for a model the slice `ground`, the same box with the ground
+between the feet (`model foot=`) as its `pivot`). Each clip is one row of the PNG and every cell has one size, the box
 that holds every clip's canvas lined up on the drawing, so frames of different clips stay aligned
 (a wide clip, such as the warriors' `fly`, widens every cell: list the clips to leave it out).
 Checked by decoding the PNG and comparing every cell with `doug sprite --clip` (the knight's 37
@@ -1144,8 +1145,10 @@ whose margin keeps where its piece sits in the cell, so a frame stands where it 
 clip is an animation with its loop (a clip without `loop` plays once) and its durations in
 milliseconds (speed 1000). Its metadata holds what the JSON adds: `events` (`{clip: {event:
 [frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`), `frame_data` (`{clip:
-Vector3i(startup, active, recovery)}` for a clip with a `hit...` event: below) and `origin`, the middle of
-the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). With
+Vector3i(startup, active, recovery)}` for a clip with a `hit...` event: below) and `origin`, where the
+character stands in the cell: for a model the ground between its feet (`model foot=`, doubled
+with `--upscale 2`), else the middle of the drawing's bottom (`sprite.offset = cell / 2 - origin`
+stands it there, so `position.y` is the floor for every character). With
 `--points`, `--areas` and `--hull` it also holds `points` (`{clip: [{name: Vector2}, ...]}`, a
 dictionary a frame), `areas` (`{clip: [{joint: [PackedFloat32Array(x0, y0, x1, y1, r), ...]}]}`)
 and `hulls` (`{clip: [{joint: PackedVector2Array}]}`), in the cell's pixels as the frames are.

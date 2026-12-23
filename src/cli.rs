@@ -1968,6 +1968,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // One packing for the sheet and every sheet laid out as it (effects, mask, normals, packed).
     let mut plan = crate::adapt::aseprite::plan(sw, sh, &clips, like.as_deref().unwrap_or(&clips), trim);
     plan.exact = ticks.is_some();
+    // A model stands on its `foot=`: the sheet says where, doubled with the drawing.
+    plan.ground = s.model.as_ref().map(|m| if up2 { (m.foot.0 * 2.0, m.foot.1 * 2.0) } else { m.foot });
     let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(&plan, what);
     let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, &plan, &clips, &image, VERSION, hull);
     crate::par::lap("sheet laid out", t);
@@ -2004,6 +2006,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let wplan = weapons.as_ref().map(|ws| {
         let mut p = crate::adapt::aseprite::plan(sw, sh, ws, ws, true);
         p.exact = ticks.is_some();
+        p.ground = plan.ground;
         p
     });
     let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(wplan.as_ref().expect("a weapon sheet"), what);
@@ -2833,6 +2836,24 @@ mod tests {
             }
         }
         assert!(std::fs::read_to_string(p("g_weapon.tres")).unwrap().contains("path=\"g_weapon.png\""));
+    }
+
+    #[test]
+    fn a_model_stands_on_its_foot_in_the_godot_resource() {
+        let dir = temp_dir("ground");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["duelist", "-o", &p("d.char")])).unwrap();
+        let origin = |more: &[&str]| {
+            cmd_export(&[a(&[&p("d.char"), "--format", "aseprite", "--clips", "idle", "--godot", "-o", &p("d.json")]), a(more)].concat()).unwrap();
+            let t = std::fs::read_to_string(p("d.tres")).unwrap();
+            t.lines().find(|l| l.starts_with("metadata/origin")).unwrap_or("").to_string()
+        };
+        // The duelist's `model foot=56,68`, not its drawing box's bottom middle (56, 92).
+        assert_eq!(origin(&[]), "metadata/origin = Vector2(56.0, 68.0)");
+        assert_eq!(origin(&["--fit-top", "10"]), "metadata/origin = Vector2(56.0, 68.0)", "--fit-top moves no cell");
+        assert_eq!(origin(&["--trim"]), "metadata/origin = Vector2(56.0, 68.0)");
+        assert_eq!(origin(&["--upscale", "2"]), "metadata/origin = Vector2(112.0, 136.0)", "doubled with the drawing");
     }
 
     #[test]

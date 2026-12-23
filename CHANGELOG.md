@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed (the Godot bridge, phase 3)
+
+- `doug export --godot`: a model stands on its feet. The resource's `origin` is the ground between
+  the feet (`model foot=`, doubled with `--upscale 2`), from a new `ground` slice in the Aseprite
+  JSON, where it was the drawing box's bottom middle: the duelist stood 24 px above the floor
+  (56,92 against its 56,68). Sprites without a model are as before.
+
 ## [0.2.2] - 2026-12-23
 
 ### Added (even cadence in a game)

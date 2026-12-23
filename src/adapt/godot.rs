@@ -2,7 +2,8 @@
 // `AtlasTexture`s on its PNG (each piece's place in the cell kept as the margin, so every frame
 // stands where it was drawn), one animation per clip with its loop and its durations in
 // milliseconds (speed 1000), and as metadata what happens on the frames (`events`, `hitstop`),
-// where the drawing stands in the cell (`origin`) and, when the JSON has them, each frame's named
+// where the character stands in the cell (`origin`: the ground between its feet when it has a
+// model, else the drawing's bottom middle) and, when the JSON has them, each frame's named
 // points, hit areas and their polygons (`points`, `areas`, `hulls`), in the cell's pixels. Read
 // from the Aseprite JSON the sheet comes with; a sheet laid out as that one (normals, packed, a
 // mask, effects) takes the same resource on its own image.
@@ -95,9 +96,18 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
             data.push(format!("{}: Vector3i({}, {}, {})", quoted(name), a, b, c));
         }
     }
-    // Where the drawing stands in the cell: the middle of its box's bottom.
-    let bounds = meta.get("slices").and_then(|v| v.as_arr()).and_then(|s| s.first()).and_then(|s| s.get("keys")).and_then(|k| k.as_arr()).and_then(|k| k.first()).and_then(|k| k.get("bounds"));
-    let [bx, by, bw, bh] = rect(bounds);
+    // Where the character stands in the cell: the ground between its feet (the `ground` slice's
+    // pivot, in its box), else the middle of the drawing box's bottom.
+    let key = |name: &str| meta.get("slices").and_then(|v| v.as_arr()).and_then(|s| s.iter().find(|s| s.get("name").and_then(|n| n.as_str()) == Some(name))).and_then(|s| s.get("keys")).and_then(|k| k.as_arr()).and_then(|k| k.first());
+    let [bx, by, bw, bh] = rect(key("drawing").and_then(|k| k.get("bounds")));
+    let origin = match key("ground") {
+        Some(g) => {
+            let [gx, gy, _, _] = rect(g.get("bounds"));
+            let p = g.get("pivot").map_or((0.0, 0.0), |p| (num(p, "x"), num(p, "y")));
+            (gx + p.0, gy + p.1)
+        }
+        None => (bx + bw / 2.0, by + bh),
+    };
     let mut out = String::from("[gd_resource type=\"SpriteFrames\" format=3]\n\n");
     let _ = write!(out, "[ext_resource type=\"Texture2D\" path={} id=\"1\"]\n\n", quoted(image));
     out += &subs;
@@ -107,7 +117,7 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>) -> Result<String, String
     if !data.is_empty() {
         let _ = writeln!(out, "metadata/frame_data = {{{}}}", data.join(", "));
     }
-    let _ = writeln!(out, "metadata/origin = Vector2({}, {})", n(bx + bw / 2.0), n(by + bh));
+    let _ = writeln!(out, "metadata/origin = Vector2({}, {})", n(origin.0), n(origin.1));
     for (key, list, any) in &shapes {
         if *any {
             let _ = writeln!(out, "metadata/{} = {{{}}}", key, list.join(", "));
@@ -168,6 +178,19 @@ mod tests {
         assert!(t.contains("metadata/origin = Vector2(5.0, 12.0)"));
         assert!(!t.contains("metadata/points"), "no points asked, none written");
         assert!(sprite_frames(&sheet, Some("a b_n.png")).unwrap().contains("path=\"a b_n.png\""), "a sheet laid out as it takes its frames");
+    }
+
+    #[test]
+    fn a_ground_slice_puts_the_origin_on_its_pivot() {
+        let sheet = json::parse(
+            r#"{"frames": [{"frame": {"x": 0, "y": 0, "w": 10, "h": 12}, "spriteSourceSize": {"x": 0, "y": 0, "w": 10, "h": 12}, "sourceSize": {"w": 10, "h": 12}, "duration": 30}],
+            "meta": {"image": "a.png", "frameTags": [{"name": "idle", "from": 0, "to": 0}],
+            "slices": [{"name": "drawing", "keys": [{"frame": 0, "bounds": {"x": 1, "y": 2, "w": 8, "h": 10}}]},
+                       {"name": "ground", "keys": [{"frame": 0, "bounds": {"x": 1, "y": 2, "w": 8, "h": 10}, "pivot": {"x": 4, "y": 7.5}}]}]}}"#,
+        )
+        .unwrap();
+        // The pivot is in the slice's box: 1 + 4, 2 + 7.5; without the slice, 5, 12.
+        assert!(sprite_frames(&sheet, None).unwrap().contains("metadata/origin = Vector2(5.0, 9.5)"));
     }
 
     #[test]
