@@ -239,6 +239,7 @@ files the agent names, with the rights of whoever starts it.
 | `lint allow tile DRAWING because REASON` | The drawing (`main` or a view) is a tile, or a layer of a stage, that fills its canvas: the outline, silhouette, edge and tone-count checks leave it out |
 | `require clips A,B,...` | The game needs these clips: `doug check` prints each one missing and fails |
 | `require event NAME in A,B,...` | Each of these clips has a frame with `event=NAME`: `doug check` prints each one without it and fails |
+| `require colours N` | The drawing and its clips (those `--clips` names, or all) use at most N colours together, a game's indexed palette (2 to 256): `doug check` renders them, prints how many and, when over, fails naming the nearest pairs (in Oklab) to make one |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
 `doug sprite FILE.char --grid -o OUT.txt [--view NAME]` writes a drawing's region grid as a

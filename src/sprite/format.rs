@@ -653,12 +653,13 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 s.sheet.push((key, if value.is_empty() { None } else { Some(value.to_string()) }));
             }
             "require" => {
-                // require clips A,B,... | require event NAME in A,B,...
+                // require clips A,B,... | require event NAME in A,B,... | require colours N
                 let list = |w: &str| w.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect::<Vec<_>>();
                 match &words[1..] {
                     ["clips", names] => s.requires.push((list(names), None)),
                     ["event", name, "in", names] => s.requires.push((list(names), Some(name.to_string()))),
-                    _ => return Err(err("require clips A,B,... or require event NAME in A,B,...".to_string())),
+                    ["colours", n] => s.colours = Some(n.parse().ok().filter(|n| (2..=256).contains(n)).ok_or_else(|| err("require colours N: N is 2 to 256".to_string()))?),
+                    _ => return Err(err("require clips A,B,... or require event NAME in A,B,... or require colours N".to_string())),
                 }
             }
             "lint" => {

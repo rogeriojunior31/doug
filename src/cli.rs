@@ -1654,6 +1654,25 @@ fn cmd_check(args: &[String]) -> Result<(), String> {
     if !s.requires.is_empty() && unmet.is_empty() {
         println!("{}: every required clip and event is there", file);
     }
+    // `require colours N`: the drawing and every clip asked, together.
+    let mut unmet = unmet;
+    if let Some(most) = s.colours {
+        let mut frames = vec![s.render(None, false)?];
+        for n in &names {
+            frames.extend(crate::sprite::anim::render_clip(&s, n)?.into_iter().map(|(_, f)| f));
+        }
+        let refs: Vec<&crate::sprite::Frame> = frames.iter().collect();
+        let (used, near) = crate::sprite::lint::colours_used(&refs, 6);
+        let hex = |c: [u8; 3]| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+        if used.len() > most {
+            let pairs: Vec<String> = near.iter().map(|(a, b, d)| format!("{} {} ({:.3})", hex(*a), hex(*b), d)).collect();
+            let line = format!("require: {} colours used, at most {} (the nearest pairs, to make one: {})", used.len(), most, pairs.join(", "));
+            println!("{}", line);
+            unmet.push(line);
+        } else {
+            println!("{}: {} colours used, at most {}", file, used.len(), most);
+        }
+    }
     if motion {
         let mut bad = unmet.len();
         for n in &names {
@@ -2272,6 +2291,22 @@ mod tests {
                 (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
             }
         }
+    }
+
+    #[test]
+    fn a_colour_budget_fails_check_and_names_the_nearest_pair() {
+        let dir = temp_dir("colours");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let art = "sprite a 3x1\nregion a #ff0000\nregion b #fe0000\nregion c #0000ff\nrows\nabc\nend\n";
+        std::fs::write(p("a.char"), format!("{}require colours 3\n", art)).unwrap();
+        assert!(cmd_check(&[p("a.char")]).is_ok());
+        std::fs::write(p("a.char"), format!("{}require colours 2\n", art)).unwrap();
+        assert!(cmd_check(&[p("a.char")]).is_err());
+        let f = crate::sprite::Frame { w: 3, h: 1, px: vec![Some([255, 0, 0]), Some([254, 0, 0]), Some([0, 0, 255])] };
+        let (used, near) = crate::sprite::lint::colours_used(&[&f], 1);
+        assert_eq!(used.len(), 3);
+        assert_eq!((near[0].0, near[0].1), ([254, 0, 0], [255, 0, 0]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

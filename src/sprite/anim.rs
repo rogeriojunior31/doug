@@ -2092,6 +2092,8 @@ mod tests {
         let s = read("require clips light,block\nrequire event hit in light,heavy\n").unwrap();
         assert_eq!(s.unmet(), vec!["require: no clip 'block'".to_string(), "require: clip 'heavy' has no frame with event=hit".to_string()]);
         assert!(read("require hit\n").is_err());
+        assert_eq!(read("require colours 24\n").unwrap().colours, Some(24));
+        assert!(read("require colours 1\n").is_err() && read("require colours many\n").is_err());
     }
 
     #[test]

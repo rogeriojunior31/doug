@@ -107,6 +107,9 @@ pub struct Sprite {
     /// What a game needs of the file (`require clips A,B` and `require event NAME in A,B`): the
     /// clips, and the event each must have; `doug check` fails when one is missing.
     pub requires: Vec<(Vec<String>, Option<String>)>,
+    /// `require colours N`: the most colours the drawing and its clips may use together (a game's
+    /// indexed palette).
+    pub colours: Option<usize>,
     /// Which solid of the model each pixel of its drawings comes from.
     pub owners: Option<std::sync::Arc<crate::model::Owners>>,
     /// Angle sheets of the bones with `angles=N`, by bone index (built when the file is read).

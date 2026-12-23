@@ -78,3 +78,6 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
 - `doug sprite --silhouette`: the game's phase 0 asks for the rework's characters "in flat black, at
   the game's scale, each told apart by its shadow alone". The four of today's cast side by side
   read apart (short blade and crest, spear, horns, round shield).
+- `require colours N` for the game's "indexed palette of 16 to 24 colours". The fighter today:
+  40 colours; the nearest pairs are two whites 0.007 apart and greys repeated across the steel
+  and plate ramps, which is where merging starts.

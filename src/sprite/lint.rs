@@ -867,6 +867,25 @@ pub fn trunk_of(f: &Frame, share: Option<f64>) -> (i32, i32, i32, i32) {
     b
 }
 
+/// The colours some frames use together, and of them the pairs nearest each other (in Oklab, the
+/// `most` nearest, nearest first): the ones to make one when there are too many.
+pub fn colours_used(frames: &[&Frame], most: usize) -> (Vec<Rgb>, Vec<(Rgb, Rgb, f64)>) {
+    let mut all: Vec<Rgb> = frames.iter().flat_map(|f| f.px.iter().flatten().copied()).collect();
+    all.sort();
+    all.dedup();
+    let lab: Vec<(f64, f64, f64)> = all.iter().map(|c| oklab(*c)).collect();
+    let mut pairs: Vec<(Rgb, Rgb, f64)> = Vec::new();
+    for i in 0..all.len() {
+        for j in i + 1..all.len() {
+            let (p, q) = (lab[i], lab[j]);
+            pairs.push((all[i], all[j], ((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2)).sqrt()));
+        }
+    }
+    pairs.sort_by(|a, b| a.2.total_cmp(&b.2));
+    pairs.truncate(most);
+    (all, pairs)
+}
+
 /// Oklab (L, a, b) of an sRGB colour (Björn Ottosson's matrices).
 pub fn oklab(c: Rgb) -> (f64, f64, f64) {
     let lin = |v: u8| {
