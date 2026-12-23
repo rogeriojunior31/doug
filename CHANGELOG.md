@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-23
+
 ### Added (even cadence in a game)
 
 - `seam A B [ms=80] [tween=3]`: a clip `A>B` of the in-betweens from A's last pose to B's first,

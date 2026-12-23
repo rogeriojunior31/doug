@@ -1,6 +1,6 @@
 [package]
 name = "doug"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Pixel-art characters and animations from text files"
 license = "MIT"

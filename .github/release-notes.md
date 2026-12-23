@@ -3,17 +3,17 @@ an AI agent you talk to. One program, nothing else to install.
 
 **New in this version**
 
-- Godot 4: `doug export --godot` writes a `SpriteFrames` `.tres` Godot loads as it is (an
-  animation per clip, loops, durations, the trimmed PNG as atlas pieces), with events, hit-stop,
-  points, hit areas and polygons as metadata, and one for each sheet laid out with it (packed,
-  normals, mask, effects).
-- `--weapon` (with `--mask`): what the hands carry on an atlas of its own, to draw over the body
-  exported without it.
-- Motion: `breathe=JOINT` keeps a held pose breathing, `frame impact` takes its hit-stop and shake
-  from the clip's weight, and `check --motion` measures each clip's dead hold.
-- Bodies: `part` ... `end part` and `use NAME on=JOINT` put a helm, shield or pauldron on any
-  body, `build JOINT long= wide= thick=` reshapes one with its solids following, and
-  `doug make --each ... --pick N --seed S` picks a few mixes for a crowd.
+- Smoother in a game: `doug export --ticks 60` puts every frame on whole ticks of the game, so
+  no drawing is shown one tick and then two, or never; `seam A B` makes a clip `A>B` of the
+  in-betweens from one clip's end to the next one's start, for the cuts a game makes.
+- Shared bodies: `include doug:quadruped` and `doug:quadruped-clips` (a wolf, a boar and a stag
+  from the same clips, `doug new beast`), and `doug:biped` and `doug:biped-clips` (run, hurt,
+  recoil, guardbreak, dazed, juggle, fall, getup, die for any person). Sized by `h`, the hips'
+  height; `include FILE yaw=70` fills a file's parameters.
+- Parts off the body: `fly JOINT POINT [on=JOINT] [turn=...]` for a thrown sword or a cut arm.
+- For fighting games: frame data (startup, active, recovery at 60 a second) in `check`,
+  `doug contact` (a sheet of every clip with its times, events and hits) and the `.tres`;
+  `reach JOINT FROM+X,Y,Z` for stances that fit every build; the full export in half the time.
 
 **Install.** Download the archive for your system, unpack it, and in its folder run:
 
