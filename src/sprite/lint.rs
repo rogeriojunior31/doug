@@ -275,16 +275,21 @@ pub fn frame(f: &Frame, cx: &Ctx) -> Vec<Finding> {
 /// Silhouette: the figure's ink as a share of its convex hull. A figure whose limbs, weapon and
 /// cloth stand out of its mass reads at 1x filled black; one that fills its hull is a blob.
 pub fn solidity(f: &Frame) -> f64 {
+    // Only each row's outermost pixel corners can be on the hull: the corners between them lie
+    // on the segment joining them, so the hull (and its area) is the same.
     let mut pts: Vec<(i64, i64)> = Vec::new();
     let mut ink = 0usize;
     for y in 0..f.h {
-        for x in 0..f.w {
-            if f.px[y * f.w + x].is_some() {
-                ink += 1;
-                let (x, y) = (x as i64, y as i64);
-                pts.extend_from_slice(&[(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]);
-            }
+        let row = &f.px[y * f.w..(y + 1) * f.w];
+        let n = row.iter().filter(|p| p.is_some()).count();
+        if n == 0 {
+            continue;
         }
+        ink += n;
+        let x0 = row.iter().position(|p| p.is_some()).unwrap() as i64;
+        let x1 = row.iter().rposition(|p| p.is_some()).unwrap() as i64 + 1;
+        let y = y as i64;
+        pts.extend_from_slice(&[(x0, y), (x1, y), (x0, y + 1), (x1, y + 1)]);
     }
     if ink == 0 {
         return 0.0;

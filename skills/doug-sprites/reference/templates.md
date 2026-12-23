@@ -22,7 +22,7 @@ Try slot values without writing a file: `doug sprite TEMPLATE.char --set head=he
 | `cape` | `cape-knight` | `cape-hunter`, `cape-king`, `none` |
 | `weapon` | `greatsword` | `glaive`, `staff`, `spear`, `none` |
 | `hold` | `hand` | `side` (a staff or spear at the side) |
-| `metal`, `metal_dark`, `trim`, `cloth`, `lining` | `iron`, `ironD`, `gold`, `cloak`, `lining` | any ramp in `examples/vults/ramps.txt` |
+| `metal`, `metal_dark`, `trim`, `cloth`, `lining` | `iron`, `ironD`, `gold`, `cloak`, `lining` | any ramp in `examples/vults/ramps.txt`, or any colour as `gen:#rrggbb` |
 
 Its clips are `idle`, `attack` and `cheer`; `examples/vults/robed.char` (a cleric: pale robes, staff
 at the side) extends it and adds `cast`. A wrong slot or part name is an error listing the valid

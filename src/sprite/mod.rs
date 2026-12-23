@@ -23,6 +23,7 @@ pub mod sheet;
 pub mod style;
 pub mod template;
 pub mod upscale;
+pub mod validate;
 pub mod water;
 
 use std::collections::HashMap;

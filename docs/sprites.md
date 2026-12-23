@@ -100,8 +100,10 @@ two frames are pixel-identical exactly when their pixel text is byte-identical.
 
 It prints what to fix, worst first: the rules of `doug lint --clips`, `doug check` and
 `doug check --motion` together, each once with every place it was found and how to fix it (the advice
-for a model differs from the one for rows). Two checks are its own: `magenta` (a char with no
-`region`) and `edge` (the body cut off at the canvas's left, top or right edge). It exits non-zero
+for a model differs from the one for rows). Three checks are its own: `magenta` (a char with no
+`region`), `nothing` (a clip, follower, bone or group naming a group or char that does not exist, so
+it selects nothing; the nearest group is named) and `edge` (the body cut off at the canvas's left,
+top or right edge). It exits non-zero
 when something fails. `--clips A,B` keeps to some clips, `--set` and `--palette` work as elsewhere. A
 mistake in the file is shown with its line and the card to read.
 
@@ -258,6 +260,7 @@ files the agent names, with the rights of whoever starts it.
 | `variant NAME SLOT=VALUE ... [palette=NAME]` | A version of the character (see Casts) |
 | `region C RAMP` | Char `C` is shaded from a ramp |
 | `region C RAMP tone=N` | Always step `N` of a ramp, never shaded |
+| `region C gen:#rrggbb[:STEPS]` | A free colour: a ramp generated round it (as `gen=` with its defaults), as many steps as the file's most common ramp unless `:STEPS` says. Mostly for template colour slots: `--set cloth=gen:#2f6d8a` |
 | `region C #rrggbb` | One flat colour. A char is defined once per file (twice is an error; a file that `extends` another may redefine its parent's) |
 | `region "#" ...` | Quote a char a line would read as a comment or a quote |
 | `mark X0,Y0 X1,Y1 C` | A seam: a 4-connected stroke of `C`, only over ink, main drawing only |

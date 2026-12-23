@@ -294,10 +294,12 @@ pub fn frame_png(f: &Frame, scale: usize) -> Vec<u8> {
 
 /// LZW for GIF (8-bit symbols, codes up to 12 bits), packed least significant bit first.
 fn lzw(idx: &[u8]) -> Vec<u8> {
-    use std::collections::HashMap;
     let (clear, end) = (256u32, 257u32);
     let mut b = Bits { out: Vec::new(), acc: 0, n: 0 };
-    let mut dict: HashMap<(u32, u8), u32> = HashMap::new();
+    // The dictionary as a flat table: child code of (prefix code, symbol), 0 for none (code 0 is
+    // never a child, children start at 258). Reset clears only the rows in use.
+    let mut dict: Vec<u16> = vec![0; 4096 * 256];
+    let mut used: Vec<usize> = Vec::with_capacity(4096);
     let mut next = 258u32;
     let mut width = 9u32;
     b.put(clear, width);
@@ -305,19 +307,22 @@ fn lzw(idx: &[u8]) -> Vec<u8> {
     for &s in idx {
         match cur {
             None => cur = Some(s as u32),
-            Some(c) => match dict.get(&(c, s)) {
-                Some(&code) => cur = Some(code),
-                None => {
+            Some(c) => match dict[(c as usize) << 8 | s as usize] {
+                code if code != 0 => cur = Some(code as u32),
+                _ => {
                     b.put(c, width);
                     if next < 4096 {
-                        dict.insert((c, s), next);
+                        dict[(c as usize) << 8 | s as usize] = next as u16;
+                        used.push((c as usize) << 8 | s as usize);
                         next += 1;
                         if next > (1 << width) && width < 12 {
                             width += 1;
                         }
                     } else {
                         b.put(clear, width);
-                        dict.clear();
+                        for k in used.drain(..) {
+                            dict[k] = 0;
+                        }
                         next = 258;
                         width = 9;
                     }

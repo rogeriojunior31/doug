@@ -5,6 +5,7 @@
 ```sh
 cargo build --release          # target/release/doug(.exe)
 cargo test --release           # unit tests
+cargo build --profile fast     # target/fast/doug: no LTO, incremental; a rebuild in seconds while working
 bash tools/doug/regress.sh     # unit tests + recorded frames, three Vults warriors (~20 s)
 DOUG_FULL=1 bash tools/doug/regress.sh   # all 30 warriors (a few minutes)
 ```

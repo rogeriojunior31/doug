@@ -5,6 +5,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Free colours: `region C gen:#rrggbb[:STEPS]` makes a ramp round any colour, as many steps as the
+  file's most common ramp unless `:STEPS` says, so a template's colour slot takes any colour and
+  keeps its shading (`--set cloth=gen:#2f6d8a`).
+- `doug make` (and `doug_make`) warns `nothing` when a clip, follower, bone or group names a group
+  or a char that does not exist, so it selects nothing, and names the nearest group
+  (`src/sprite/validate.rs`). It finds `castellan.char`'s attack following `cape` and `crest`.
+- A `fast` build profile (no LTO, 16 codegen units, incremental) for rebuilds in seconds while
+  working; releases keep fat LTO.
+
+### Changed (speed; every frame unchanged)
+
+- The GIF encoder's LZW dictionary is a flat table instead of a hash map.
+- The style looks regions and ramps up in a per-frame table, and a clip frame's recolour or lamp no
+  longer copies the whole sprite; `solidity` takes each row's ends only; a selection tests its chars
+  and rows before its group.
+
 ## [0.2.2] - 2026-12-23
 
 ### Added (even cadence in a game)

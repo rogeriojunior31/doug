@@ -138,6 +138,7 @@ pub fn held(s: &Sprite, who: &str, names: &[String]) -> Result<Vec<(bool, String
 /// `doug spec fix` prints this table.
 pub const FIXES: &[(&str, &str, &str, &str)] = &[
     ("magenta", "cells of a char with no `region` line", "add `region C RAMP` for the char, or correct the row", "a dots, pic or view char has no colour: add its `region`"),
+    ("nothing", "a line names a group or a char that does not exist, so it selects nothing (a part that never moves)", "use a group the file defines (the note names the nearest) or a char with a `region`", "use a group or joint the file defines (the note names the nearest)"),
     ("edge", "the body is cut off at the canvas's edge", "leave an empty pixel round the drawing; in a clip give `canvas=WxH at=X,Y`, or `room=N` for a part that moves out", "make the `sprite` size bigger or move `foot=`; the biggest pose must fit too"),
     ("orphans", "pixels no neighbour shares a colour with", "join each to a cluster of 2 or more, or remove it", "fewer `folds=`, or bigger solids: a detail under 1.5 px breaks into lone pixels"),
     ("specks", "a lone dot in a flat field", "recolour the dot to its field, or make it a `glint` or `glow` if it is meant", "drop the tiny solid or grow it to 1.5 px"),
@@ -271,6 +272,10 @@ pub fn todos(s: &Sprite, cx: &lint::Ctx, seen: &[Seen], clips: &[String]) -> Res
         let at = if rule == "hidden" { (None, Vec::new()) } else { at };
         let pic = (rule != "hidden").then_some(i);
         all.push(Found { rule, grade: Grade::Warn, at, value: cells.len() as f64, cells, seen: pic, note });
+    }
+    // Selections that select nothing: a misspelt group in a clip or a follower (sprite::validate).
+    for p in crate::sprite::validate::problems(s).into_iter().filter(|p| p.kind != "undefined-char") {
+        all.push(Found { rule: "nothing", grade: Grade::Warn, at: (None, Vec::new()), cells: Vec::new(), seen: None, value: 0.0, note: Some(p.message) });
     }
     for (_, line) in held(s, &s.name, clips)?.into_iter().filter(|l| l.0) {
         all.push(Found { rule: "held", grade: Grade::Fail, at: (None, Vec::new()), cells: Vec::new(), seen: None, value: 0.0, note: Some(line) });
