@@ -67,6 +67,24 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 fn adler32(data: &[u8]) -> u32 {
+    if data.len() <= PIECE {
+        return adler32_one(data);
+    }
+    // Side by side, then joined: the second piece's sums as if its `a` had started at the
+    // first's (`b` gains that start once a byte).
+    const M: u64 = 65521;
+    let parts: Vec<&[u8]> = data.chunks(PIECE).collect();
+    let sums = crate::par::each(&parts, |p| (adler32_one(p), p.len()));
+    let (mut a, mut b) = (1u64, 0u64);
+    for (s, n) in sums {
+        let (a2, b2) = ((s & 0xffff) as u64, (s >> 16) as u64);
+        b = (b + b2 + (n as u64 % M) * ((a + M - 1) % M)) % M;
+        a = (a + a2 + M - 1) % M;
+    }
+    ((b << 16) | a) as u32
+}
+
+fn adler32_one(data: &[u8]) -> u32 {
     // 5552 bytes is the most that can be summed before `b` could overflow, so one `%` a block.
     let (mut a, mut b) = (1u32, 0u32);
     for block in data.chunks(5552) {
@@ -124,12 +142,29 @@ const LEN_EXTRA: [u32; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3,
 const DIST_BASE: [u32; 30] = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
 const DIST_EXTRA: [u32; 30] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
 
-/// Deflate (RFC 1951): one block in the fixed Huffman code, with matches found through a hash of
-/// each 3-byte run's latest position. Plain, but pixel art repeats a lot, so it packs well.
+/// Bytes deflated as one piece: more are cut into pieces of this size, done side by side.
+const PIECE: usize = 1 << 20;
+
+/// Deflate (RFC 1951) in the fixed Huffman code, with matches found through a hash of each 3-byte
+/// run's latest position. Plain, but pixel art repeats a lot, so it packs well. Past `PIECE`
+/// bytes the data is cut into pieces deflated on the cores, a block each: a piece still matches
+/// back into the one before (deflate's window runs across blocks), so it packs as one would.
 pub fn deflate(data: &[u8]) -> Vec<u8> {
+    if data.len() <= PIECE {
+        return deflate_part(data, 0, data.len());
+    }
+    let parts: Vec<usize> = (0..data.len().div_ceil(PIECE)).collect();
+    crate::par::each(&parts, |&k| deflate_part(data, k * PIECE, ((k + 1) * PIECE).min(data.len()))).concat()
+}
+
+/// The bytes `from..to` of `data` as deflate blocks, matching back into what comes before; the
+/// last piece ends the stream, any other ends on a whole byte (an empty stored block), so the
+/// pieces join as they are.
+fn deflate_part(data: &[u8], from: usize, to: usize) -> Vec<u8> {
     const WINDOW: usize = 32768;
+    let last = to == data.len();
     let mut b = Bits { out: Vec::new(), acc: 0, n: 0 };
-    b.put(1, 1); // last block
+    b.put(last as u32, 1);
     b.put(1, 2); // fixed codes
     let mut head = vec![usize::MAX; 1 << 15];
     // The chain of earlier positions with the same hash, kept for the last 64K bytes only: a
@@ -137,15 +172,23 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
     const RING: usize = 1 << 16;
     let mut prev = vec![usize::MAX; RING];
     let hash = |i: usize| ((data[i] as usize) << 10 ^ (data[i + 1] as usize) << 5 ^ data[i + 2] as usize) & 0x7fff;
-    let mut i = 0;
-    while i < data.len() {
+    // The window before the piece, known as it would be had it been read on the way.
+    for k in from.saturating_sub(WINDOW)..from {
+        if k + 3 <= data.len() {
+            let h = hash(k);
+            prev[k & (RING - 1)] = head[h];
+            head[h] = k;
+        }
+    }
+    let mut i = from;
+    while i < to {
         let (mut best_len, mut best_dist) = (0, 0);
-        if i + 3 <= data.len() {
+        if i + 3 <= to {
             let h = hash(i);
             let mut cand = head[h];
             let mut tries = 64;
             while cand != usize::MAX && i - cand <= WINDOW && tries > 0 {
-                let max = (data.len() - i).min(258);
+                let max = (to - i).min(258);
                 // Eight bytes at a time while they agree, then byte by byte.
                 let mut l = 0;
                 while l + 8 <= max && data[cand + l..cand + l + 8] == data[i + l..i + l + 8] {
@@ -187,6 +230,14 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
         i += step;
     }
     fixed(&mut b, 256);
+    if !last {
+        // An empty stored block: the piece ends on a whole byte.
+        b.put(0, 3);
+        if b.n > 0 {
+            b.put(0, 8 - b.n);
+        }
+        b.out.extend([0, 0, 0xff, 0xff]);
+    }
     b.finish()
 }
 
@@ -363,32 +414,60 @@ mod tests {
             v as u32
         };
         let bits = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, i| a | bit(pos) << i) };
-        let rev = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, _| a << 1 | bit(pos)) };
-        assert_eq!(bits(&mut pos, 3), 0b011);
         let mut out: Vec<u8> = Vec::new();
+        // Blocks in the fixed code, and empty stored ones between them.
         loop {
-            let mut c = rev(&mut pos, 7);
+            let last = bit(&mut pos) == 1;
+            match bits(&mut pos, 2) {
+                0 => {
+                    pos = pos.div_ceil(8) * 8;
+                    let n = bits(&mut pos, 16);
+                    assert_eq!(bits(&mut pos, 16), !n & 0xffff);
+                    for _ in 0..n {
+                        out.push(bits(&mut pos, 8) as u8);
+                    }
+                }
+                1 => fixed_block(z, &mut pos, &mut out),
+                k => panic!("block type {}", k),
+            }
+            if last {
+                return out;
+            }
+        }
+    }
+
+    fn fixed_block(z: &[u8], pos: &mut usize, out: &mut Vec<u8>) {
+        let bit = |pos: &mut usize| -> u32 {
+            let v = (z[*pos / 8] >> (*pos % 8)) & 1;
+            *pos += 1;
+            v as u32
+        };
+        let bits = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, i| a | bit(pos) << i) };
+        let rev = |pos: &mut usize, n: u32| -> u32 { (0..n).fold(0, |a, _| a << 1 | bit(pos)) };
+        let pos = pos;
+        loop {
+            let mut c = rev(pos, 7);
             let sym = if c <= 0x17 {
                 c + 256
             } else {
-                c = c << 1 | bit(&mut pos);
+                c = c << 1 | bit(pos);
                 if (0x30..=0xbf).contains(&c) {
                     c - 0x30
                 } else if (0xc0..=0xc7).contains(&c) {
                     c - 0xc0 + 280
                 } else {
-                    (c << 1 | bit(&mut pos)) - 0x190 + 144
+                    (c << 1 | bit(pos)) - 0x190 + 144
                 }
             };
             if sym < 256 {
                 out.push(sym as u8);
             } else if sym == 256 {
-                return out;
+                return;
             } else {
                 let li = (sym - 257) as usize;
-                let len = LEN_BASE[li] + bits(&mut pos, LEN_EXTRA[li]);
-                let di = rev(&mut pos, 5) as usize;
-                let dist = DIST_BASE[di] + bits(&mut pos, DIST_EXTRA[di]);
+                let len = LEN_BASE[li] + bits(pos, LEN_EXTRA[li]);
+                let di = rev(pos, 5) as usize;
+                let dist = DIST_BASE[di] + bits(pos, DIST_EXTRA[di]);
                 for _ in 0..len {
                     out.push(out[out.len() - dist as usize]);
                 }
@@ -410,6 +489,19 @@ mod tests {
         data.extend((0..=255u8).collect::<Vec<_>>());
         assert_eq!(inflate_fixed(&deflate(&data)), data);
         assert_eq!(inflate_fixed(&deflate(&[])), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn a_big_stream_is_deflated_in_pieces_that_join() {
+        // Three and a half pieces of a picture-like pattern, repeating across piece ends.
+        let n = PIECE * 7 / 2;
+        let data: Vec<u8> = (0..n).map(|i| ((i / 4 % 97) as u8).wrapping_mul((i / 400 % 3) as u8 + 1)).collect();
+        let z = deflate(&data);
+        assert_eq!(inflate_fixed(&z), data);
+        // The checksum joined from pieces is the one of the whole.
+        assert_eq!(adler32(&data), adler32_one(&data));
+        // Under a piece, one block as before.
+        assert_eq!(deflate(&data[..1000]), deflate_part(&data[..1000], 0, 1000));
     }
 
     #[test]

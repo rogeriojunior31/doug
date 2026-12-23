@@ -90,3 +90,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   surface's slope), so both share it; a first version kept every hit and mapped after, which cost
   10% (1.42 to 1.58 s) and was undone. Same bytes for the drawing. Side by side with the estimate,
   the fighter's helm is round and arms are cylinders instead of one bevel round the silhouette.
+- PNG: an export's phases now (the fighter, 16 threads): model drawn 251 ms, clips 33, layout 19,
+  PNG 235, the PNG on one core. Deflate in 1 MiB pieces side by side, each a fixed-code block
+  primed with the 32K before it (so its matches are those a single pass finds, but for the last
+  bytes of a piece), joined by an empty stored block; Adler-32 in pieces too, joined by its sum
+  rule. 235 to 46 ms; 617 bytes more in 958 KB; Python's zlib reads it and checks the sum. Under
+  a piece nothing changes, so the regression's reference sheet stays byte for byte.

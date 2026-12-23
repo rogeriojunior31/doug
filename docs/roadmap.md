@@ -268,6 +268,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] An incremental build: `doug build` skips a line whose words, read files, Doug and outputs
   are unchanged (`JOBS.done`), `--force` runs all. Done: on the game's jobs an edited character
   runs only its own lines.
+- [x] PNG writing on every core: deflate in 1 MiB pieces primed with the window before. Done: the
+  fighter's sheet 235 to 46 ms, the same pixels.
 - [ ] A render seam: the per-frame drawing behind one interface working on independent batches,
   so an optional GPU path can join later without a dependency in the default build.
 
@@ -286,7 +288,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] Normals from the 3D render: a model's `export --normals` takes the body's normals from its
   solids (the game's 4.1: "normal map from Doug's 3D render, never from the colour"). Done: the
   fighter's helm reads round and its limbs as cylinders. Not yet: `doug sprite --normals` (a still)
-  and the effects keep the estimate; a glow mask.
+  and the effects keep the estimate. The game also names a "brilho" mask: a shine (specular) or a
+  glow one, to be made when it asks which.
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

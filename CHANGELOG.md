@@ -40,6 +40,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- Faster PNG writing: past 1 MiB of pixels the picture is deflated in pieces on every core, each
+  still matching back into the one before (the fighter's sheet: 235 to 46 ms, 0.06% bigger, the
+  same pixels; a smaller picture is written byte for byte as before).
 - `doug export --normals` for a model: the body's normals come from its solids (each surface's
   slope where the ray met it), not from the picture; the outline and effects keep the estimate.
 - `doug export --colours N` (and `colours` in the MCP tool): the sheet cut to N colours, the
