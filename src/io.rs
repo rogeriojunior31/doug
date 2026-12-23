@@ -53,10 +53,15 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 fn adler32(data: &[u8]) -> u32 {
+    // 5552 bytes is the most that can be summed before `b` could overflow, so one `%` a block.
     let (mut a, mut b) = (1u32, 0u32);
-    for &x in data {
-        a = (a + x as u32) % 65521;
-        b = (b + a) % 65521;
+    for block in data.chunks(5552) {
+        for &x in block {
+            a += x as u32;
+            b += a;
+        }
+        a %= 65521;
+        b %= 65521;
     }
     (b << 16) | a
 }
@@ -117,7 +122,10 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
     b.put(1, 1); // last block
     b.put(1, 2); // fixed codes
     let mut head = vec![usize::MAX; 1 << 15];
-    let mut prev = vec![usize::MAX; data.len()];
+    // The chain of earlier positions with the same hash, kept for the last 64K bytes only: a
+    // match never reaches back past the 32K window, so older entries are never followed.
+    const RING: usize = 1 << 16;
+    let mut prev = vec![usize::MAX; RING];
     let hash = |i: usize| ((data[i] as usize) << 10 ^ (data[i + 1] as usize) << 5 ^ data[i + 2] as usize) & 0x7fff;
     let mut i = 0;
     while i < data.len() {
@@ -139,7 +147,7 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
                         break;
                     }
                 }
-                cand = prev[cand];
+                cand = prev[cand & (RING - 1)];
                 tries -= 1;
             }
         }
@@ -158,7 +166,7 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
         for k in i..i + step {
             if k + 3 <= data.len() {
                 let h = hash(k);
-                prev[k] = head[h];
+                prev[k & (RING - 1)] = head[h];
                 head[h] = k;
             }
         }

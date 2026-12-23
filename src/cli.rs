@@ -231,7 +231,13 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
     if normals && light.is_some() {
         return Err("--normals and --light: pick one".to_string());
     }
-    let s = read_sprite_with(&file, &sets)?;
+    // A still picture draws none of a model's clips (their stances are a drawing each).
+    let s = if clip.is_none() && !every && !grid && angles.is_none() {
+        let (text, load) = file_and_loader(&file)?;
+        parse_pick_only(&text, &load, &Pick::asked(&sets), Some(&[])).map_err(|e| format!("{}: {}", file, e))?
+    } else {
+        read_sprite_with(&file, &sets)?
+    };
     // A frame as asked: its normal map, relit, or as drawn (`all`: the drawing and the three
     // lights side by side).
     let cxl = crate::sprite::lint::Ctx::of(&s);

@@ -222,6 +222,102 @@ Done when: lint (every frame, `--ground #1b1a22`) and `check --motion` pass with
 at zero; the gallop's six frames are shown zoomed; the README shows the gallop over water at
 night; `regress.sh` passes.
 
+## Plan for a full game (from the medieval fighter, 2026-12)
+
+Five reviews (speed, the game's sprite pipeline, bodies and roster, stages and floors, effects and
+the Godot side) of a Godot fighting game whose art all comes from Doug. Phases run in order; each
+item is a task with a "Done when". Game-side items are listed so the engine work keeps them in view.
+Everything in `src/sprite/` stays app-agnostic.
+
+Measured before the plan: a full game art build (120 jobs: 98 `export`, 22 `sprite`) took 114 s
+on 16 threads. A model's drawings were the only parallel step; turning drawings into rows (1.1 s),
+rendering clips one by one (0.4-0.9 s) and writing the PNG (1.5-2.4 s) ran serially per sheet, and
+the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). A portrait
+(`sprite --view`) drew every clip first (18-37 s at 2x). A palette repeats the whole model render.
+
+### Phase 1: speed (outputs byte-identical)
+
+- [x] PNG deflate keeps a 64K ring of match chains instead of one entry per byte; adler32 takes one
+  `%` per 5552 bytes. Drawings become rows without a string per pixel. `doug sprite` without a
+  clip draws no clip. Done when: the game's 218 outputs are byte-identical, `regress.sh` passes,
+  the full build is about twice as fast.
+- [ ] A sheet's clips render in parallel (the model's thread pool moved to a shared module);
+  `pieces`/`held` computed once per sprite, not per clip. Done when: a fighter sheet's serial
+  clip time drops below 0.1 s, same bytes.
+- [ ] One model pose per palette set: `--palette all` and a batch posing the geometry once and
+  swapping ramps per colourway. Done when: a fighter's two colourways cost about one render.
+- [ ] `doug build MANIFEST`: one process builds a whole fighter (variants, palettes, directions,
+  required clips and events) with one thread budget (`DOUG_THREADS`), caching parsed models.
+  Done when: a fighter builds in one call, the game's job pool goes, one build fills the CPU.
+- [ ] Faster PNG (table CRC, table bit reversal), and `render::draw` with tighter per-solid
+  bounds and an early ray stop. Done when: same bytes under `DOUG_FULL=1`, timings shown.
+- [ ] A render seam: the per-frame drawing behind one interface working on independent batches,
+  so an optional GPU path can join later without a dependency in the default build.
+
+### Phase 2: game sprites that are easy to make
+
+- [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
+  durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
+  game's frames, durations, loops and events match its own packer's.
+- [ ] Hit-stop as data: today a `hitstop=` frame is baked in as a duplicated frame
+  (`anim.rs`), so a swing pauses even when it misses, and the game freezes again on contact.
+  Export `hitstop` per frame (behind an option) instead. Done when: a missed heavy plays in its
+  base time.
+- [ ] Per-frame named points (`export points hand.R tip feet`) in the Aseprite and Godot exports,
+  for blade hitboxes and body hurtboxes. Done when: a game can take reach from the art.
+- [ ] `require clips ...` / `require event NAME in CLIPS` lines that `doug check` fails on.
+- [ ] Detached parts (`piece ARM spin=8`) with their resting pose, for severed limbs and thrown
+  weapons.
+- [ ] Move and reaction templates with timing targets (`contact=80ms`, lead-in from the guard)
+  and clip libraries retargeted by joint names, so a new fighter gets its moves from a library
+  plus overrides. Missing moves they should cover: run, juggle hit, front and back knockdown,
+  guard break, charge hold, a boss's phase change.
+- [ ] File composition: `include`, stance and clip inheritance across files, shared `lint allow`.
+- [ ] A contact sheet of every clip with durations, event and hit-stop frames marked.
+
+### Phase 2b: fluid motion (body, cloth and weapons)
+
+Movement reads stiff. The engine should give weight and flow with one line, not frame-by-frame
+tuning. A review of the references' technique (timing budgets, arcs, overlap) is in progress;
+its numbers and the final list replace these items.
+
+- [ ] Easing per key and per joint, and arcs for end effectors instead of straight paths.
+- [ ] Overlap: child joints lag their parents; anticipation, overshoot and settle generated.
+- [ ] Weight: hips and spine shift with the centre of mass, feet stay planted.
+- [ ] Secondary motion: weapons, cloth, hair and tails on springs with follow-through.
+- [ ] Life in holds (breathing) and timing presets by move weight and by character.
+
+### Phase 3: bodies, roster and bosses
+
+- [ ] Joint-relative solids (offsets from the solid's joint): the skeleton can change without
+  rewriting the solids. Done when: a converted figure renders pixel-identical, and a longer
+  thigh moves the boot.
+- [ ] Build parameters at model level (`build height= shoulders= belly= age= posture=`).
+- [ ] Model part libraries (`use PART on=JOINT`): helms, hoods, pauldrons, capes, shields, hair,
+  weapons. Done when: a guard is about 25 lines of `use`, and a helm swap is one line.
+- [ ] Clips with targets relative to the body (`reach hand.R to=chest+12,4,6`), shared by every
+  humanoid build.
+- [ ] A quadruped skeleton template with shared beast clips.
+- [ ] Seeded variation (`--seed N --vary build,palette,gear`) among what a file allows.
+- [ ] A context layer as data and a tool (faction, role, rank, region map to parts, palette,
+  gear and motion), outside `src/sprite/`.
+- [ ] Auto-canvas (crop to the clips' bounds, anchor in the sheet data); repeated limb chains
+  for many-legged bosses; phase variants.
+- [ ] Quality: tones held across in-betweens (no boil on near-still frames), a blade material
+  (ramp, rim, outline), shaped cloth folds instead of stripes.
+
+### Phase 4: stages, floors and effects
+
+- [ ] Side-view stage scenes: `layer NAME FILE depth=D y=Y [loop]`, written as one PNG per layer
+  and a `stage.json` (size, offset, scroll factor, loop width).
+- [ ] `--haze #c:amount[:dither]`: colours mixed toward a colour in Oklab, snapped to the
+  drawing's ramps (atmospheric depth).
+- [ ] `lint tile`: seams checked with wraparound.
+- [ ] Ambient loops (banners, mist, embers, rain), light shafts, time-of-day palettes per stage.
+- [ ] Effects with their own timing: impact flash, slash sparks by angle, block versus flesh
+  sparks, blood sprays, landing and dash dust, special charge and aura, weapon trails as their
+  own layer.
+
 ## Milestones, in order
 
 ### M10: animate like an animator (key poses, then in-betweens), done

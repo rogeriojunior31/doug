@@ -343,7 +343,20 @@ pub fn build(s: &mut Sprite) -> Result<(), String> {
     }
     for (view, g) in made {
         // `1.` a run of one: a row of letters alone could read as a count.
-        let rows: Vec<String> = g.chunks(s.w).map(|r| r.iter().map(|c| format!("1{}", c.map_or('.', |c| ch[&c]))).collect::<Vec<_>>().join(" ")).collect();
+        let rows: Vec<String> = g
+            .chunks(s.w)
+            .map(|r| {
+                let mut row = String::with_capacity(r.len() * 3);
+                for (i, c) in r.iter().enumerate() {
+                    if i > 0 {
+                        row.push(' ');
+                    }
+                    row.push('1');
+                    row.push(c.map_or('.', |c| ch[&c]));
+                }
+                row
+            })
+            .collect();
         match view {
             Some(v) => {
                 s.views.insert(v, rows);
