@@ -64,12 +64,13 @@ rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's
 (`"points": {"edge.R": [x, y]}`, in the cell's pixels), following the swing exactly.
 `--areas fist.L,foot.L` (a model's joints) gives the hit area of what a joint carries, the
 weapon's own shape as capsules: `"areas": {"fist.L": [[x0, y0, x1, y1, r], ...]}`.
+`--hull 8` adds each area as one convex polygon, `"hulls": {"fist.L": [[x, y], ...]}`.
 `--mask fist.L,fist.R` writes `OUT_mask.png` beside the sheet, white where each frame shows what
 those joints carry (to light a weapon for a telegraph).
 
 ```sh
 doug new golem -o hits_golem.char
-doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R -o golem_hits.json
+doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R --hull 8 -o golem_hits.json
 doug export hits_golem.char --format aseprite --clips slam --mask fist.L,fist.R -o golem_mask.json
 ```
 

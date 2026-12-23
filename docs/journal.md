@@ -134,3 +134,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   the frame and marks the pixels whose ray meets the joints' solids first, so the hand over the
   grip and the body before the blade are not lit. Overlaid in red on the fighter's light and
   heavy: both blades and gloves, nothing off the drawing.
+- `--hull N`: the game's 3.1 asks for a convex polygon of up to 8 corners per hitting frame. The
+  first cut (drop the corner of least area) shortened a blade by 0.3 px at its tip, so corners
+  are dropped by carrying the neighbouring sides out till they meet: the polygon only grows. The
+  circles are sampled on their circumscribed 16-gon for the same reason.

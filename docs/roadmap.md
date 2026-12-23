@@ -291,6 +291,9 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   fighter's helm reads round and its limbs as cylinders. Not yet: `doug sprite --normals` (a still)
   and the effects keep the estimate. The game's "brilho" mask is glow (embers, candles, eyes), in
   the packed sheet below.
+- [x] Hit polygons: `export --areas hand.R --hull 8` writes each area as one convex polygon of at
+  most 8 corners (the game's 3.1 hitbox). Done: drawn over the fighter's light, both blades
+  covered tip to grip; a test checks a blade's capsule lies wholly inside its 8 corners.
 - [x] A weapon mask: `export --mask hand.R,hand.L` writes `OUT_mask.png` in the sheet's layout,
   white where the frame shows what the joints carry (the game's 2.1 telegraph). Done: the
   fighter's light and heavy, trimmed with hit-stop as data, both blades and gloves marked, no

@@ -16,21 +16,23 @@ use super::json::{self, Json};
 /// The sheet's pixels (RGBA, `w * h`) and its JSON; `image` is the PNG's file name for `meta.image`.
 #[cfg(test)]
 pub fn export(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
-    export_from(name, w, h, clips, clips, image, version, false)
+    export_from(name, w, h, clips, clips, image, version, false, 0)
 }
 
 /// As `export`, each frame cut to its pixels and each repeated picture kept once, packed.
 #[cfg(test)]
 pub fn export_trimmed(name: &str, w: usize, h: usize, clips: &[Rendered], image: &str, version: &str) -> (usize, usize, Vec<u8>, String) {
-    export_from(name, w, h, clips, clips, image, version, true)
+    export_from(name, w, h, clips, clips, image, version, true, 0)
 }
 
 /// The sheet of `clips` (its pixels, RGBA `w * h`, and its JSON; `image` is the PNG's file name for
 /// `meta.image`), laid as `like` is: the same clips, frames and canvases, so a sheet that lies over
 /// another frame for frame (normals, effects) is laid from that one (`like` is `clips` for a sheet
 /// of its own). `trim`: each frame cut to its pixels and each repeated picture kept once, packed.
-pub fn export_like(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
-    export_from(name, w, h, clips, like, image, version, trim)
+/// `hull`: with hit areas, each joint's also as one convex polygon of at most that many corners
+/// (`"hulls"`; 0 for none).
+pub fn export_like(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool, hull: usize) -> (usize, usize, Vec<u8>, String) {
+    export_from(name, w, h, clips, like, image, version, trim, hull)
 }
 
 /// A frame's piece of a trimmed sheet: where it is on the sheet, its size, and where it sits in
@@ -90,7 +92,7 @@ fn pack(cells: &[(usize, usize, &crate::sprite::Frame)]) -> ((usize, usize), Vec
     ((sw.max(1), sh.max(1)), pieces, draws)
 }
 
-fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool) -> (usize, usize, Vec<u8>, String) {
+fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rendered], image: &str, version: &str, trim: bool, hull: usize) -> (usize, usize, Vec<u8>, String) {
     // The cell: every canvas, placed by its origin.
     let (mut x0, mut y0, mut x1, mut y1) = (0i32, 0i32, w as i32, h as i32);
     for c in clips {
@@ -175,6 +177,11 @@ fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rende
                 let at = |v: f64| Json::Num((v * 10.0).round() / 10.0);
                 let cap = |c: &[f64; 5]| Json::Arr(vec![at(c[0] + dx as f64), at(c[1] + dy as f64), at(c[2] + dx as f64), at(c[3] + dy as f64), at(c[4])]);
                 cell.push(("areas".into(), Json::Obj(a.iter().map(|(n, caps)| (n.clone(), Json::Arr(caps.iter().map(cap).collect()))).collect())));
+                // And each joint's as one convex polygon, for a game's hitbox.
+                if hull >= 3 {
+                    let corner = |p: &(f64, f64)| Json::Arr(vec![at(p.0 + dx as f64), at(p.1 + dy as f64)]);
+                    cell.push(("hulls".into(), Json::Obj(a.iter().map(|(n, caps)| (n.clone(), Json::Arr(polygon(caps, hull).iter().map(corner).collect()))).collect())));
+                }
             }
             // Not Aseprite's either: how long the game freezes on this frame when its blow lands.
             if let Some(&ms) = c.hitstop.get(k).filter(|ms| **ms > 0.0) {
@@ -212,6 +219,64 @@ fn export_from(name: &str, w: usize, h: usize, clips: &[Rendered], like: &[Rende
     ]);
     let doc = Json::Obj(vec![("frames".into(), Json::Arr(frames)), ("meta".into(), meta)]);
     (sw, sh, px, json::write(&doc) + "\n")
+}
+
+/// The convex polygon round capsules `[x0, y0, x1, y1, r]`, at most `most` corners (3 or more):
+/// the hull of each end's circle, then, till `most` are left, the side whose two neighbours,
+/// carried on till they meet, add the least area is dropped. It only grows, so it holds all of
+/// the capsules (a blade's tip too).
+pub fn polygon(caps: &[[f64; 5]], most: usize) -> Vec<(f64, f64)> {
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    for c in caps {
+        // The 16 corners of the polygon round each end's circle (not on it: it would cut in).
+        let r = c[4] / (std::f64::consts::PI / 16.0).cos();
+        for (x, y) in [(c[0], c[1]), (c[2], c[3])] {
+            for k in 0..16 {
+                let a = k as f64 * std::f64::consts::TAU / 16.0;
+                pts.push((x + r * a.cos(), y + r * a.sin()));
+            }
+        }
+    }
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    pts.dedup();
+    if pts.len() < 3 {
+        return pts;
+    }
+    // Andrew's monotone chain.
+    let cross = |o: (f64, f64), a: (f64, f64), b: (f64, f64)| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let mut hull: Vec<(f64, f64)> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let it: Box<dyn Iterator<Item = &(f64, f64)>> = if pass == 0 { Box::new(pts.iter()) } else { Box::new(pts.iter().rev()) };
+        for &p in it {
+            while hull.len() >= start + 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0.0 {
+                hull.pop();
+            }
+            hull.push(p);
+        }
+        hull.pop();
+    }
+    while hull.len() > most.max(3) {
+        let n = hull.len();
+        // Side k (from corner k to k+1): where the sides before and after it meet, and the area
+        // that adds; None when they part (the turn there is half a turn or more).
+        let meet = |k: usize| -> Option<((f64, f64), f64)> {
+            let (a, b, c, d) = (hull[(k + n - 1) % n], hull[k], hull[(k + 1) % n], hull[(k + 2) % n]);
+            let (r, s) = ((b.0 - a.0, b.1 - a.1), (c.0 - d.0, c.1 - d.1));
+            let den = r.0 * s.1 - r.1 * s.0;
+            if den.abs() < 1e-12 {
+                return None;
+            }
+            let t = ((d.0 - a.0) * s.1 - (d.1 - a.1) * s.0) / den;
+            let p = (a.0 + t * r.0, a.1 + t * r.1);
+            let u = ((d.0 - a.0) * r.1 - (d.1 - a.1) * r.0) / den;
+            (t >= 1.0 - 1e-9 && u >= 1.0 - 1e-9).then(|| (p, cross(b, p, c).abs() / 2.0))
+        };
+        let Some((k, (p, _))) = (0..n).filter_map(|k| meet(k).map(|m| (k, m))).min_by(|a, b| a.1 .1.total_cmp(&b.1 .1)) else { break };
+        hull[k] = p;
+        hull.remove((k + 1) % n);
+    }
+    hull
 }
 
 #[cfg(test)]
@@ -252,7 +317,7 @@ mod tests {
         // its own piece where its colour frame is.
         let (colour, normal) = (clip(r, g), clip(Some([128, 128, 255]), Some([128, 128, 255])));
         let (w1, h1, _, j1) = export_trimmed("a", 2, 1, std::slice::from_ref(&colour), "a.png", "1");
-        let (w2, h2, px, _) = export_like("a", 2, 1, std::slice::from_ref(&normal), std::slice::from_ref(&colour), "a.png", "1", true);
+        let (w2, h2, px, _) = export_like("a", 2, 1, std::slice::from_ref(&normal), std::slice::from_ref(&colour), "a.png", "1", true, 0);
         assert_eq!((w1, h1), (w2, h2));
         let v = json::parse(&j1).unwrap();
         let fr = v.get("frames").unwrap().as_arr().unwrap();
@@ -289,6 +354,34 @@ mod tests {
         assert_eq!(&px[at(&fr[0])..at(&fr[0]) + 4], &[255, 0, 0, 255]);
         assert_eq!(&px[at(&fr[2])..at(&fr[2]) + 8], &[0, 255, 0, 255, 0, 255, 0, 255]);
         assert_eq!(px[at(&fr[3]) + 3], 0, "the empty frame's pixel is clear");
+    }
+
+    #[test]
+    fn a_capsules_polygon_holds_it_in_few_corners() {
+        // A blade from (0,0) to (10,0), 1 wide: a long box of 8 corners round it.
+        let p = polygon(&[[0.0, 0.0, 10.0, 0.0, 1.0]], 8);
+        assert_eq!(p.len(), 8);
+        let xs = p.iter().map(|c| c.0);
+        let (lo, hi) = (xs.clone().fold(f64::MAX, f64::min), xs.fold(f64::MIN, f64::max));
+        assert!(lo <= -1.0 + 1e-9 && hi >= 11.0 - 1e-9 && lo > -1.6 && hi < 11.6, "{:?}", p);
+        assert!(p.iter().all(|c| c.1.abs() <= 1.3), "{:?}", p);
+        // Convex: every turn the same way.
+        let n = p.len();
+        let turns: Vec<bool> = (0..n).map(|i| {
+            let (a, b, c) = (p[i], p[(i + 1) % n], p[(i + 2) % n]);
+            (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) > 0.0
+        }).collect();
+        assert!(turns.iter().all(|t| *t == turns[0]));
+        // Every point of the capsule is inside.
+        let inside = |q: (f64, f64)| (0..n).all(|i| {
+            let (a, b) = (p[i], p[(i + 1) % n]);
+            ((b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0)) * if turns[0] { 1.0 } else { -1.0 } >= -1e-9
+        });
+        for k in 0..64 {
+            let a = k as f64 * std::f64::consts::TAU / 64.0;
+            assert!(inside((10.0 + a.cos(), a.sin())) && inside((a.cos(), a.sin())), "{}", k);
+        }
+        assert!(polygon(&[[0.0, 0.0, 10.0, 0.0, 1.0]], 4).len() <= 4);
     }
 
     #[test]

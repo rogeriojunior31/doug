@@ -1009,7 +1009,10 @@ joints under it carry (a sword, an axe head, a fist, a boot), as capsules in the
 a blade is a capsule a segment, its radius its widest there; any other solid (a ball, a box, a
 drum) the circle round it. They are the weapon's own shape as drawn in that frame's pose, whether
 the body hides it or not, never its smear; they follow the frame as points do. A game takes the
-capsules as they are (a capsule shape each) or a box round them.
+capsules as they are (a capsule shape each) or a box round them. `--hull 8` adds each joint's as
+one convex polygon of at most 8 corners, `"hulls": {"hand.R": [[x, y], ...]}`, for an engine's
+polygon shape: it holds every capsule whole (corners are only moved outward, so a blade keeps its
+reach).
 
 `--mask hand.R,hand.L` (a model's joints) also writes `OUT_mask.png`, laid out as the sheet: white
 where each frame shows what those joints and the joints under them carry (a weapon and the hand

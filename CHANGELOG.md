@@ -40,6 +40,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- `doug export --hull N` (MCP `hull`), with `--areas`: each joint's hit area also as one convex
+  polygon of at most N corners (`"hulls"`), holding every capsule whole.
 - `doug export --mask JOINT,...` (MCP `mask`): `OUT_mask.png`, laid out as the sheet, white where
   each frame shows what the joints carry (a weapon as seen, the body over it left out), for a
   shader that lights a weapon to telegraph a blow. `render::mask` traces it as the drawing is.

@@ -1129,7 +1129,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
             let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), ..Export::default() };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), colours: args.get("colours").and_then(|v| v.as_f64()).map(|n| (n as usize).clamp(2, 256)), packed: args.get("packed").and_then(|v| v.as_bool()) == Some(true), skins: list("skins").unwrap_or_default(), mask: list("mask").unwrap_or_default(), hull: args.get("hull").and_then(|v| v.as_f64()).map_or(0, |n| (n as usize).clamp(3, 32)), ..Export::default() };
             if !opts.skins.is_empty() && !opts.packed {
                 return Err("skins adds rows to the packed sheet's palette: it goes with packed".to_string());
             }
@@ -1328,6 +1328,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut packed = false;
     let mut skins: Vec<String> = Vec::new();
     let mut mask: Vec<String> = Vec::new();
+    let mut hull = 0;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1336,6 +1337,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "-o" | "--out" => { out = val(i)?; i += 1; }
             "--split-fx" => split = true,
             "--packed" => packed = true,
+            "--hull" => { hull = val(i)?.parse().ok().filter(|n: &usize| (3..=32).contains(n)).ok_or("--hull is the most corners of a hit area's polygon, 3 to 32")?; i += 1; }
             "--mask" => { mask = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
@@ -1368,7 +1370,10 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,...]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,...] [--hull N]".to_string());
+    }
+    if hull > 0 && areas.is_empty() {
+        return Err("--hull makes each hit area one polygon: it goes with --areas".to_string());
     }
     if !mask.is_empty() && format != "aseprite" {
         return Err("--mask goes with --format aseprite".to_string());
@@ -1391,7 +1396,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1419,6 +1424,8 @@ struct Export {
     skins: Vec<String>,
     /// `--mask`: joints whose carried solids, as seen, make a white mask sheet.
     mask: Vec<String>,
+    /// `--hull N`: each hit area also as one convex polygon of at most N corners.
+    hull: usize,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1468,7 +1475,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull)?;
             wrote.push(to);
         }
         Ok::<(), String>(())
@@ -1480,7 +1487,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String]) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize) -> Result<(), String> {
     if !mask.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --mask names a model's joints: this file has no model", file)) };
         if let Some(a) = mask.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1743,7 +1750,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
         }
         all
     });
-    let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, like.as_deref().unwrap_or(what), &image, VERSION, trim);
+    let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::export_like(&s.name, sw, sh, what, like.as_deref().unwrap_or(what), &image, VERSION, trim, hull);
     let (w, h, px, text) = lay(&clips);
     crate::par::lap("sheet laid out", t);
     let t = std::time::Instant::now();
