@@ -41,13 +41,27 @@ pub fn tile(frames: &[&Frame], cols: usize, gap: usize, bg: Option<Rgb>) -> Fram
 
 // ---- PNG ----
 
+/// The CRC of each byte value, so the checksum takes one step a byte instead of eight.
+const CRC: [u32; 256] = {
+    let mut t = [0u32; 256];
+    let mut n = 0;
+    while n < 256 {
+        let mut c = n as u32;
+        let mut k = 0;
+        while k < 8 {
+            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+            k += 1;
+        }
+        t[n] = c;
+        n += 1;
+    }
+    t
+};
+
 fn crc32(data: &[u8]) -> u32 {
     let mut c = 0xffff_ffffu32;
     for &b in data {
-        c ^= b as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
-        }
+        c = CRC[((c ^ b as u32) & 0xff) as usize] ^ (c >> 8);
     }
     !c
 }
@@ -85,11 +99,7 @@ impl Bits {
     }
     /// A Huffman code, which deflate stores most significant bit first.
     fn code(&mut self, code: u32, len: u32) {
-        let mut r = 0;
-        for i in 0..len {
-            r |= ((code >> i) & 1) << (len - 1 - i);
-        }
-        self.put(r, len);
+        self.put(code.reverse_bits() >> (32 - len), len);
     }
     fn finish(mut self) -> Vec<u8> {
         if self.n > 0 {
@@ -136,7 +146,11 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
             let mut tries = 64;
             while cand != usize::MAX && i - cand <= WINDOW && tries > 0 {
                 let max = (data.len() - i).min(258);
+                // Eight bytes at a time while they agree, then byte by byte.
                 let mut l = 0;
+                while l + 8 <= max && data[cand + l..cand + l + 8] == data[i + l..i + l + 8] {
+                    l += 8;
+                }
                 while l < max && data[cand + l] == data[i + l] {
                     l += 1;
                 }

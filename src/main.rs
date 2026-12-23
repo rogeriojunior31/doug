@@ -11,6 +11,7 @@ mod look;
 mod make;
 mod mcp;
 mod model;
+mod par;
 mod review;
 mod scene;
 mod setup;

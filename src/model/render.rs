@@ -202,12 +202,21 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
             (x, y, near, (r * big + 0.1) * m.scale, p.q.inv().apply(light), p.toward(cam.eye))
         })
         .collect();
+    // The nearest solid wins a pixel; of two as near, the one written first. Trying them nearest
+    // first lets the rest be passed over once one is met (the winner does not depend on the order).
+    let mut order: Vec<usize> = (0..m.solids.len()).collect();
+    order.sort_by(|&i, &j| (seen[j].2 + seen[j].3).total_cmp(&(seen[i].2 + seen[i].3)).then(i.cmp(&j)));
+    let beats = |depth: f64, k: usize, b: Option<(usize, f64, V3)>| b.map_or(true, |b| depth > b.1 || (depth == b.1 && k < b.0));
     let mut hits: Vec<Option<Hit>> = vec![None; w * h];
     for y in 0..h {
+        let py = y as f64 + 0.5;
+        // The solids whose ball reaches this row.
+        let row: Vec<usize> = order.iter().copied().filter(|&k| (py - seen[k].1).abs() <= seen[k].3).collect();
         for x in 0..w {
-            let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+            let px = x as f64 + 0.5;
             let mut best: Option<(usize, f64, V3)> = None;
-            for (k, s) in m.solids.iter().enumerate() {
+            for &k in &row {
+                let s = &m.solids[k];
                 let (cx, cy, near, r, _, ray) = seen[k];
                 if (px - cx).hypot(py - cy) > r || best.map_or(false, |b| near + r < b.1) {
                     continue;
@@ -221,10 +230,14 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
                 let o = p.back(cam.point(px, py, near + r));
                 let mut t = 0.0;
                 while t * m.scale < 2.0 * r {
+                    // Past the nearest met so far: nothing further on can win.
+                    if best.map_or(false, |b| near + r - t * m.scale < b.1) {
+                        break;
+                    }
                     let q = sub(o, mul(ray, t));
                     let d = s.dist(q);
                     if d < 0.03 {
-                        if best.map_or(true, |b| near + r - t * m.scale > b.1) {
+                        if beats(near + r - t * m.scale, k, best) {
                             best = Some((k, near + r - t * m.scale, q));
                         }
                         break;

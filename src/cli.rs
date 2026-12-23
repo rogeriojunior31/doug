@@ -579,7 +579,7 @@ fn make_into(file: &str, dir: &std::path::Path, job: &Job) -> Result<crate::make
 fn make_cast(file: &str, dir: &std::path::Path, jobs: &[(String, Job)]) -> Result<Vec<(String, crate::make::Made)>, String> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let done = std::sync::Mutex::new(Vec::new());
-    let hands = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 6).min(jobs.len());
+    let hands = (crate::par::threads() / 2).clamp(1, 6).min(jobs.len());
     std::thread::scope(|t| {
         for _ in 0..hands {
             t.spawn(|| loop {
@@ -1181,9 +1181,11 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // With --split-fx: the body without smears, effects and afterimages, and beside it the
     // effects alone (the pixels the full frame has over the body), frame for frame.
     let mut fx = Vec::new();
-    for n in &names {
+    // The clips are drawn side by side on the cores, and kept in their order.
+    let one = |n: &String| -> Result<(crate::adapt::appsheet::Rendered, Option<crate::adapt::appsheet::Rendered>), String> {
         let mut frames = crate::sprite::anim::render_clip(&s, n)?;
         let c = s.clips.iter().find(|c| &c.name == n).ok_or_else(|| format!("no clip '{}'", n))?;
+        let mut effects = None;
         if split {
             let bare = crate::sprite::anim::render_clip_bare(&s, n)?;
             if bare.len() != frames.len() {
@@ -1197,10 +1199,15 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            fx.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new() });
             frames = bare;
         }
-        clips.push(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect() });
+        Ok((crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect() }, effects))
+    };
+    for r in crate::par::each(&names, one) {
+        let (clip, effects) = r?;
+        clips.push(clip);
+        fx.extend(effects);
     }
     let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" && up2 {

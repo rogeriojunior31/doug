@@ -14,7 +14,7 @@ use crate::sprite::{Region, Rgb, Sprite};
 use pose::{Joint, Pose, Stance};
 use solid::Solid;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use crate::par::each;
 use vec::V3;
 
 /// What a solid is made of: a ramp of the file, or one colour.
@@ -167,29 +167,6 @@ pub struct Owners {
 }
 
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-/// What `f` makes of each job, in the jobs' order, the work shared among the machine's cores.
-fn each<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let hands = std::thread::available_parallelism().map_or(1, |n| n.get()).min(jobs.len());
-    let work = || {
-        let mut done = Vec::new();
-        while let Some((i, job)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, jobs.get(i)?))) {
-            done.push((i, f(job)));
-        }
-        done
-    };
-    let mut all: Vec<(usize, R)> = std::thread::scope(|t| {
-        let others: Vec<_> = (1..hands).map(|_| t.spawn(work)).collect();
-        let mut all = work();
-        for o in others {
-            all.extend(o.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
-        }
-        all
-    });
-    all.sort_by_key(|d| d.0);
-    all.into_iter().map(|d| d.1).collect()
-}
 
 /// A clip frame's picture still to draw: its place among the pictures, the pose, the yaw, and the
 /// pose its blades smear from with the joints that carry them.
@@ -383,13 +360,6 @@ mod tests {
     fn red(s: &Sprite, rows: &[String]) -> usize {
         let c = s.regions.iter().find(|r| matches!(r.1, crate::sprite::Region::Flat([255, 0, 0]))).map(|r| *r.0);
         rows.iter().flat_map(|r| r.split(' ')).filter(|t| t.chars().nth(1) == c).count()
-    }
-
-    #[test]
-    fn work_shared_among_cores_comes_back_in_order() {
-        let jobs: Vec<usize> = (0..500).collect();
-        assert_eq!(super::each(&jobs, |j| j * 3), jobs.iter().map(|j| j * 3).collect::<Vec<_>>());
-        assert!(super::each(&Vec::<usize>::new(), |j| *j).is_empty());
     }
 
     #[test]
