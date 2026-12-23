@@ -534,6 +534,20 @@ mod tests {
     }
 
     #[test]
+    fn a_reach_from_a_joint_is_the_point_written_out_and_follows_a_build() {
+        let arm = "joint up hips 0,12,0\njoint el up 3,12,0\njoint hd el 6,12,0\nsolid hd #ff0000 ball 6,12,0 r=1.5\n";
+        let with = |reach: &str, more: &str| read(&format!("{}{}stance reach\nreach hd {}\n{}show main stance=reach\nend\n", HEAD.replace("stance rest", &format!("{}stance rest", arm)), "", reach, more));
+        let (a, b) = (with("hips+5,6,2", "").expect("parses"), with("5,14,2", "").expect("parses"));
+        assert_eq!(a.rows, b.rows, "up+X,Y,Z is the rest place and the offset");
+        assert_eq!(with("hd", "").expect("parses").rows, with("6,12,0", "").expect("parses").rows, "a joint alone is its rest place");
+        let long = with("up+2,1,0", "build up long=2\n").expect("parses");
+        let m = long.model.as_ref().unwrap();
+        let (up, r) = (m.joints[m.joint("up").unwrap()].at, m.stances.iter().find_map(|st| st.reach.first()).unwrap().1.to);
+        assert_eq!((r[0] - up[0], r[1] - up[1], r[2] - up[2]), (2.0, 1.0, 0.0), "the point kept its place from the joint the build moved");
+        assert!(with("nothing+1,1,1", "").is_err());
+    }
+
+    #[test]
     fn a_build_moves_the_joints_and_what_they_carry_and_keeps_the_feet_down() {
         let wide = read(&format!("{}build arm.L wide=2 mirror\nshow main\nend\n", HEAD)).expect("parses");
         let by_hand = read(&format!("{}show main\nend\n", HEAD.replace("joint arm.L hips 4,8,0", "joint arm.L hips 8,8,0").replace("ball 7,8,0", "ball 11,8,0"))).expect("parses");

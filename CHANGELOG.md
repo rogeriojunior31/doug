@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (reaches from the body)
+
+- `reach JOINT FROM+X,Y,Z` (or `FROM` alone): a hand or foot put on a point written from a joint's
+  rest place, drawn as the point written out, and moved with that joint by a `build`: one stance
+  for every build of a body.
+
 ### Changed
 
 - An export with every side sheet (normals, packed, mask, weapon, effects, Godot) takes about half

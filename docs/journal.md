@@ -213,3 +213,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   weapon, the long clip on one core; and each side sheet packed the sheet again. Now one trace a
   pose for all clips (`render::hits`), one plan for every side sheet (`aseprite::plan`), a copy
   of one clip. 2.05 s, every file the same bytes.
+- Reaches from the body: `reach hand.R chest+-13,-1,4`. The light fighter's guard rewritten so
+  renders the same pixels. On the tall build the difference is in the hands, not the legs as I
+  had noted: a fixed point holds the hand where it was, so the taller fighter's sword dropped; from
+  the chest it keeps the guard's raised sword. The roadmap note is corrected.

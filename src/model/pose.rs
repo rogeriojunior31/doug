@@ -31,6 +31,9 @@ pub struct Reach {
     pub on: Option<usize>,
     /// The way the elbow or knee points; None keeps the way it bends at rest.
     pub bend: Option<V3>,
+    /// Written from this joint (`reach hand.R chest+12,4,6`): `to` is its rest place and the
+    /// offset, and a `build` that moves the joint moves the point with it.
+    pub from: Option<usize>,
 }
 
 /// What a stance says, per joint.
@@ -347,7 +350,7 @@ mod tests {
     #[test]
     fn a_reach_lands_on_its_point_and_the_knee_bends_forward() {
         let js = leg();
-        let st = Stance { reach: vec![(3, Reach { to: [5.0, 5.0, 4.0], on: None, bend: None })], ..Stance::default() };
+        let st = Stance { reach: vec![(3, Reach { to: [5.0, 5.0, 4.0], on: None, bend: None, from: None })], ..Stance::default() };
         let pl = Pose::of(&js, &st).places(&js);
         assert!(len(sub(pl[3].at, [5.0, 5.0, 4.0])) < 1e-6, "{:?}", pl[3].at);
         assert!((len(sub(pl[2].at, pl[1].at)) - len(sub(js[2].at, js[1].at))).abs() < 1e-6, "the thigh keeps its length");
@@ -358,7 +361,7 @@ mod tests {
     #[test]
     fn a_foot_set_down_elsewhere_steps_there_instead_of_sliding() {
         let js = leg();
-        let put = |x: f64| Pose::of(&js, &Stance { reach: vec![(3, Reach { to: [x, 4.0, 3.0], on: None, bend: None })], ..Stance::default() });
+        let put = |x: f64| Pose::of(&js, &Stance { reach: vec![(3, Reach { to: [x, 4.0, 3.0], on: None, bend: None, from: None })], ..Stance::default() });
         let (a, b) = (put(2.0), put(8.0));
         let foot = |p: &Pose| p.places(&js)[3].at;
         // Without steps the pin lets go: the foot follows the joints. With, it lifts mid-way.
@@ -373,7 +376,7 @@ mod tests {
     #[test]
     fn a_planted_foot_stays_put_while_the_hips_move() {
         let js = leg();
-        let foot = (3, Reach { to: [4.0, 4.0, 3.0], on: None, bend: None });
+        let foot = (3, Reach { to: [4.0, 4.0, 3.0], on: None, bend: None, from: None });
         let a = Pose::of(&js, &Stance { reach: vec![foot.clone()], ..Stance::default() });
         let b = Pose::of(&js, &Stance { reach: vec![foot], shift: vec![(0, [0.0, -3.0, 2.0])], ..Stance::default() });
         for k in 0..=10 {
@@ -428,7 +431,7 @@ mod tests {
     #[test]
     fn a_reach_too_far_stretches_toward_the_point() {
         let js = leg();
-        let st = Stance { reach: vec![(3, Reach { to: [3.0, -40.0, 0.0], on: None, bend: None })], ..Stance::default() };
+        let st = Stance { reach: vec![(3, Reach { to: [3.0, -40.0, 0.0], on: None, bend: None, from: None })], ..Stance::default() };
         let pl = Pose::of(&js, &st).places(&js);
         assert!(pl[3].at[1] > 0.0 && (pl[3].at[0] - 3.0).abs() < 0.1, "{:?}", pl[3].at);
     }

@@ -38,8 +38,9 @@ feet. Everything is written as it stands at rest, arms down; stances pose it.
 
 - A detail under 1.5 px breaks up: draw eyes and mouth with `face`. A head: 7 px wide or more, 11 for a face with a mouth. `doug new duelist` has four faces.
 - Big solids first (trunk, head, limbs), look, then clothes and gear.
-- A taller or stockier version of a body: `build` lines, not new numbers on every solid. Look at it at
-  rest: a stance whose reach puts a foot on a fixed point bends a longer leg instead.
+- A taller or stockier version of a body: `build` lines, not new numbers on every solid. Write the
+  stances' reaches from joints (`reach hand.R chest+9,9,20`): a fixed point stays where it was, so
+  a taller body's hands drop to it.
 - A hood: a ball with a `cut` ball in front, and a dark ball inside for the shade.
 
 ```char

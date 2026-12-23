@@ -424,10 +424,10 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
   point moves with its joint, or along the bone toward the nearest child). Done: the light
   fighter 80 px tall at rest, 89 with legs 1.2 and neck 1.12 times as long, 75 stocky (legs .85,
   hips and shoulders 1.3 wide, trunk 1.25 thick), feet on the ground in each; `check --motion`
-  finds what it found before (6). Found: in a pose that reaches hands or feet to fixed points the
-  longer limb bends instead, so builds show most at rest and in reaches carried by joints.
+  finds what it found before (6). Found: a stance's reach to a fixed point stays where it was,
+  so a taller body's hands drop to it (the feet are fine: the body lifts over them).
 - [ ] Builds, next: named presets over a skeleton's usual joints (`height= shoulders= belly=
-  age= posture=`), and stance reaches that scale with the build.
+  age= posture=`).
 - [x] Model parts: `part NAME` ... `end part`, `use NAME on=JOINT [at=] [scale=] [mirror]`, and
   `include FILE` inside a model. Done: the light fighter's sallet written as a part round its head
   joint and worn by the medium fighter in place of its beak mask, and a kettle hat at scale 1 and
@@ -435,8 +435,10 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
 - [ ] A library of parts that ships with Doug (helms, hoods, pauldrons, capes, shields, hair,
   weapons). Done when: a guard is about 25 lines of `use`. Found: cloth (`y=`, `at=`) is not moved
   by `use`; write a cape on the body.
-- [ ] Clips with targets relative to the body (`reach hand.R to=chest+12,4,6`), shared by every
-  humanoid build.
+- [x] Targets relative to the body: `reach hand.R chest+9,9,20`, `reach foot.L foot.L+0,0,10`.
+  Done: the light fighter's guard written so renders the very same pixels; on its tall build
+  (legs 1.2, neck 1.12) the guard keeps its raised sword, where the fixed points dropped the
+  hands. An offset is kept as written, not scaled with the build.
 - [ ] A quadruped skeleton template with shared beast clips.
 - [x] Seeded variation: `make --each ... --pick N --seed S`. Done: the medium fighter with a helm
   slot (`use ${helm} on=head scale=${hs}`), 4 mixes of helm and size: `--pick 3 --seed 5` made the

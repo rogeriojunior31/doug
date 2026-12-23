@@ -74,6 +74,6 @@ Run review first, open each contact sheet it names, then export. `export-cast` l
 |---|---|---|
 | The hit lands on the wrong frame in the game | the game counts frames, the sheet has ms | read `events` from the `.tres`, not a frame number |
 | The fighter freezes on a miss | the hit-stop is drawn frames | export with `--hitstop data` |
-| A longer `build` leg does not look longer in a pose | the stance's `reach` puts the foot on a fixed point | look at it at rest; change the reach |
+| A taller `build` holds its weapon too low in a pose | the stance's `reach` puts the hand on a fixed point | write it from the chest: `reach hand.R chest+X,Y,Z` |
 | `--packed` fails: too many colours | the sheet has more than the palette holds | add `--colours 31` (or fewer) |
 | `--godot` says it goes with aseprite | it writes over the aseprite JSON | add `--format aseprite` |

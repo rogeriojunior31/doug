@@ -317,7 +317,10 @@ impl Model {
         }
         for st in self.stances.iter_mut() {
             for (_, r) in st.reach.iter_mut() {
-                if let Some(on) = r.on {
+                // Written from a joint: it keeps its offset from that joint. Else carried by `on`.
+                if let Some(f) = r.from {
+                    r.to = add(r.to, sub(new[f], old[f]));
+                } else if let Some(on) = r.on {
                     r.to = moved(on, r.to);
                 }
             }
@@ -584,7 +587,21 @@ impl Model {
             "turn" | "move" | "reach" | "aim" => {
                 l.known(if words[0] == "reach" { &["on", "bend"] } else { &[] })?;
                 let [name, at] = l.bare[..] else { return Err(format!("{} JOINT X,Y,Z", words[0])) };
-                let (j, v) = (self.joint(name)?, v3(at)?);
+                let j = self.joint(name)?;
+                // A reach's point from a joint's rest place: `chest+12,4,6`, or `foot.L` itself.
+                let from = match (words[0], at.split_once('+')) {
+                    ("reach", Some((k, _))) => Some(self.joint(k)?),
+                    ("reach", None) if at.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) => Some(self.joint(at)?),
+                    _ => None,
+                };
+                let v = match from {
+                    Some(f) => {
+                        let off = at.split_once('+').map(|(_, o)| v3(o)).transpose()?.unwrap_or([0.0; 3]);
+                        let r = self.joints[f].at;
+                        [r[0] + off[0], r[1] + off[1], r[2] + off[2]]
+                    }
+                    None => v3(at)?,
+                };
                 let on = l.kv.get("on").map(|o| self.joint(o)).transpose()?;
                 let bend = l.kv.get("bend").map(|b| v3(b)).transpose()?;
                 if words[0] == "reach" && self.joints[j].parent.and_then(|p| self.joints[p].parent).is_none() {
@@ -602,7 +619,7 @@ impl Model {
                     "turn" => put(&mut st.turn, j, v),
                     "move" => put(&mut st.shift, j, v),
                     "aim" => put(&mut st.aim, j, v),
-                    _ => put(&mut st.reach, j, Reach { to: v, on, bend }),
+                    _ => put(&mut st.reach, j, Reach { to: v, on, bend, from }),
                 }
             }
             "show" => {

@@ -7,9 +7,11 @@ Inside the `model` block, below the solids:
                                         above 0: forward, toward its left, its left side up
     size JOINT K|X,Y,Z                  the joint and all it holds, K times as big; 0 hides it
     move JOINT X,Y,Z                    from its rest place (hips down to crouch)
-    reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]
+    reach JOINT X,Y,Z|FROM+X,Y,Z|FROM [on=JOINT] [bend=X,Y,Z]
         puts a hand or foot on a point; the two joints above it bend; bend: which way the elbow
-        or knee points; on: the point is carried by that joint
+        or knee points; on: the point is carried by that joint. FROM+X,Y,Z: the point from that
+        joint's rest place (`chest+9,9,20`, `foot.L+0,0,10`), so it follows a `build`: write
+        hands from the chest and feet from their own rest, and a stance fits every body
     face NAME                           wears that face (closed eyes, a shout)
     aim JOINT X,Y,Z                     points the joint's axis (the blade) in a direction
 

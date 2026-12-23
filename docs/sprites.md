@@ -294,7 +294,7 @@ ground between the feet. `examples/artist/alchemist.char` and
 | `turn JOINT LEAN,TWIST,TILT` | Turns a joint, in degrees: lean forward, twist about the vertical, tilt sideways |
 | `move JOINT X,Y,Z` | Moves a joint from its rest place |
 | `size JOINT K\|X,Y,Z` | Draws the joint and all it holds K times as big (0 to 20; 0 hides it), or so many times along each axis of the rest pose: squash and stretch, a flame that grows, smoke that thins |
-| `reach JOINT X,Y,Z [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points |
+| `reach JOINT X,Y,Z\|FROM+X,Y,Z\|FROM [on=JOINT] [bend=X,Y,Z]` | Puts a hand or foot on a point by bending its two parents; `on` has another joint carry the point; `bend` is the way the elbow or knee points. `FROM+X,Y,Z` is the point from joint FROM's rest place (`FROM` alone: that place), the same drawing as the point written out, and a `build` that moves FROM moves the point with it: hands written from the chest and feet from their own rest give a stance every build of the body can share |
 | `aim JOINT X,Y,Z` | Points the joint's `axis` in a direction |
 | `face NAME` | In a stance: wears that face |
 | `show VIEW [stance=NAME] [yaw=DEG]` | Makes a drawing: `main` is the main one, any other name a view. Yaw 0 faces the viewer, 90 the right, 180 away |
