@@ -67,6 +67,17 @@ pub struct Mark {
     pub ch: char,
 }
 
+/// A `game` line: the joints whose polygons hit and are hit, the points, the polygons' corners
+/// and the game's ticks a second.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Game {
+    pub hit: Vec<String>,
+    pub hurt: Vec<String>,
+    pub points: Vec<String>,
+    pub hull: Option<usize>,
+    pub ticks: Option<f64>,
+}
+
 /// One character or template, as its file describes it.
 #[derive(Clone, Debug, Default)]
 pub struct Sprite {
@@ -107,6 +118,9 @@ pub struct Sprite {
     /// What a game needs of the file (`require clips A,B` and `require event NAME in A,B`): the
     /// clips, and the event each must have; `doug check` fails when one is missing.
     pub requires: Vec<(Vec<String>, Option<String>)>,
+    /// What a game reads from the sheet (`game hit= hurt= points= hull= ticks=`): an export with
+    /// `--scene` takes each from here unless its command line names it.
+    pub game: Option<Game>,
     /// `require colours N`: the most colours the drawing and its clips may use together (a game's
     /// indexed palette).
     pub colours: Option<usize>,

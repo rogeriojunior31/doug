@@ -704,6 +704,22 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 let value = rest.strip_prefix(key.as_str()).unwrap_or("").trim();
                 s.sheet.push((key, if value.is_empty() { None } else { Some(value.to_string()) }));
             }
+            "game" => {
+                // game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ
+                let mut g = s.game.take().unwrap_or_default();
+                let list = |w: &str| w.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect::<Vec<_>>();
+                for w in &words[1..] {
+                    match w.split_once('=') {
+                        Some(("hit", v)) => g.hit = list(v),
+                        Some(("hurt", v)) => g.hurt = list(v),
+                        Some(("points", v)) => g.points = list(v),
+                        Some(("hull", v)) => g.hull = Some(v.parse().ok().filter(|n| (3..=32).contains(n)).ok_or_else(|| err("game hull=N: N is 3 to 32 corners".to_string()))?),
+                        Some(("ticks", v)) => g.ticks = Some(v.parse().ok().filter(|n: &f64| (10.0..=500.0).contains(n)).ok_or_else(|| err("game ticks=HZ: the game's ticks a second, 10 to 500".to_string()))?),
+                        _ => return Err(err(format!("game: '{}': the settings are hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ", w))),
+                    }
+                }
+                s.game = Some(g);
+            }
             "require" => {
                 // require clips A,B,... | require event NAME in A,B,... | require colours N
                 let list = |w: &str| w.split(',').filter(|c| !c.is_empty()).map(|c| c.to_string()).collect::<Vec<_>>();
@@ -1655,6 +1671,16 @@ pub fn clip_text(name: &str, frames: &[(f64, Frame)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_line_says_what_a_scene_reads() {
+        let none = |_: &str| Err("no files".to_string());
+        let read = |line: &str| super::parse_only(&format!("sprite s 4x4\nregion a #808080\n{}\nrows\n....\n.aa.\n.aa.\n....\nend\n", line), &none, &[], None, None);
+        let g = read("game hit=hand.R hurt=head,chest points=tip hull=6 ticks=60").unwrap().game.unwrap();
+        assert_eq!(g, crate::sprite::Game { hit: vec!["hand.R".into()], hurt: vec!["head".into(), "chest".into()], points: vec!["tip".into()], hull: Some(6), ticks: Some(60.0) });
+        assert!(read("sprite s 4x4").unwrap().game.is_none(), "no game line, no game");
+        assert!(read("game hull=2").is_err() && read("game ticks=5").is_err() && read("game hits=a").is_err());
+    }
 
     #[test]
     fn only_the_asked_clips_of_a_model_are_drawn() {

@@ -264,7 +264,7 @@ version: the game's (4.8), pinned in CI too.
   the golem's `doug_event("hit", "slam", 8)` fires on tick 39 (its startup is 38) with
   `hitstop_ms` 90; every output without `--scene` (normals, packed, effects, mask, weapon) is the
   same bytes. Found: the duelist's `chest` hurt polygon holds the arm and the sword (phase 4).
-- [ ] **Phase 2, one command from save to Godot.** A `game hit= hurt= points= hull= ticks=` line
+- [x] **Phase 2, one command from save to Godot.** A `game hit= hurt= points= hull= ticks=` line
   in the `.char` fills every one of those for `--scene` (a flag written on the line wins).
   `-o` creates its folder. `io::write_atomic` writes a unique `.tmp` and renames it, retrying a
   few times (on Windows the editor or an antivirus may hold the file for a moment).
@@ -272,7 +272,11 @@ version: the game's (4.8), pinned in CI too.
   `dirs=right` and mirroring in Godot with `scale.x = -1` on the root (never `flip_h`: it would
   leave the areas, points and normals unmirrored). Done when: an export with only the `game` line
   works into a missing folder, and a watch test sees the new `.doug.tscn` in under 1 s,
-  byte-identical to a cold export.
+  byte-identical to a cold export. Done: `export duelist.char --scene -o art/nao/existe/duelist.json`
+  with only `game hit=hand.R hurt=head,chest,hips points=foot.L,foot.R,hand.R ticks=60` in the
+  file; with `build --watch` running, a new lunge timing saved is in the scene 388 ms later, the
+  same bytes as a cold export, and Godot checks it (20 clips). A file saved while a round builds
+  starts the next round at once.
 - [ ] **Phase 4, body and weapon apart; a blow has an active window.** `render::area` gives a
   joint everything under it: the duelist's `chest` reaches the blade's tip. `area_except` stops at
   the hit joints and the other hurt joints (`-JOINT` leaves cape or braid out), written as

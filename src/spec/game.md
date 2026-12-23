@@ -39,6 +39,16 @@ The order: a body (`model`), clips with weights and hits, every clip checked, th
 
 6. Many sheets: a jobs file, a line each as typed after `doug` (`export ...`, `sprite ...`), run by
    `doug build JOBS [--jobs N] [--force]`: one process, every core, skipping what has not changed.
+   `--watch` builds again on every save of a file a job reads: with the jobs file in the Godot
+   project and `-o` into it, a saved `.char` is in the game in under a second (the editor
+   reimports when you go back to it). A missing `-o` folder is made.
+
+    game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ
+                           what --scene reads when its line does not say it (a flag wins), so
+                           a job is `export FILE.char --scene -o art/NAME.json`
+
+- A side-view game: `dirs=right` on the clips and the left side in Godot by `scale.x = -1` on the
+  scene's root (never `flip_h`): half the sheet, and the polygons and points turn with it.
 
     sheet KEY [JSON]       a field written into the sheet as given, for the game's own use
     require colours N      at most N colours together (an indexed palette); check names pairs to merge

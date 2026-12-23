@@ -280,6 +280,7 @@ files the agent names, with the rights of whoever starts it.
 | `lint allow tile DRAWING because REASON` | The drawing (`main` or a view) is a tile, or a layer of a stage, that fills its canvas: the outline, silhouette, edge and tone-count checks leave it out |
 | `require clips A,B,...` | The game needs these clips: `doug check` prints each one missing and fails |
 | `require event NAME in A,B,...` | Each of these clips has a frame with `event=NAME`: `doug check` prints each one without it and fails |
+| `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ` | What `doug export --scene` reads when its command line does not say it (a flag written there wins): the `--areas`, `--hurt`, `--points`, `--hull` and `--ticks` of the game's scene, so its job is `export FILE.char --scene -o art/NAME.json`; any setting may be left out |
 | `require colours N` | The drawing and its clips (those `--clips` names, or all) use at most N colours together, a game's indexed palette (2 to 256): `doug check` renders them, prints how many and, when over, fails naming the nearest pairs (in Oklab) to make one |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
@@ -1180,6 +1181,9 @@ the inherited scene. Mirror a character with `scale.x = -1` on the root, never `
 sprite, the polygons and the points turn together. The hit-stop is data: the scene never freezes
 by itself, the game holds both fighters when a blow lands.
 
+With a `game` line in the file, `--scene` alone is enough: `doug export duelist.char --scene -o
+art/duelist.json`. For a side view, export `dirs=right` and turn the character left in Godot.
+
 `doug godot-init DIR` writes `DIR/addons/doug/doug_character.gd` (once per project, again after
 updating Doug): `class_name DougCharacter`, `signal doug_event(name, clip, frame)`, `play(clip)`
 and `hitstop_ms(clip, frame)`. `tools/godot/check.sh` (`GODOT=` names the program) exports two
@@ -1231,6 +1235,14 @@ Doug program, every file it read (the `.char`, what it includes or extends, part
 outputs still there (`-o`, and an Aseprite export's `.png`). Doug keeps what each line read in
 `JOBS.done` beside the jobs file; the summary says how many were up to date. After editing one
 character, only its lines run again. `--force` runs every line.
+
+`doug build JOBS --watch` builds, then waits for a save of the jobs file, of any file a line read
+(from `JOBS.done`) or of one of its outputs (deleted, say), and builds again, one line a round
+(`1 jobs, 0 failed, 0.2 s (197 ms)`); a failed line or a broken file is said and waited out. With
+the jobs file in a Godot project and every `-o` inside it, a saved `.char` is in the game in
+about 0.4 s (the duelist): the editor reimports it when you go back to it. Every file Doug writes
+goes in whole (`.NAME.PID.N.tmp` beside it, renamed over it, retried for a moment on Windows),
+so Godot never reads half a sheet, and an `-o` folder that is not there is made.
 
 ```
 # art.jobs

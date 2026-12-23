@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the Godot bridge, phase 2)
+
+- `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ`: what `--scene` reads when
+  its command line does not say it, so a game's job is `export FILE.char --scene -o art/NAME.json`.
+- `doug build JOBS --watch`: builds again on every save of a file a job reads or writes. The
+  duelist's scene is rewritten 0.4 s after its `.char` is saved, the same bytes as a cold export.
+- Every file Doug writes goes in whole (a temporary file renamed over it, retried for a moment on
+  Windows), so Godot never reads half a sheet; a missing `-o` folder is made.
+
 ### Added (the Godot bridge, phase 1)
 
 - `doug export --scene [--hurt JOINT,...]`: a ready Godot scene `OUT.doug.tscn` beside the
