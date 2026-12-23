@@ -186,3 +186,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   `use ${helm} on=head scale=${hs}`; `--pick 3 --seed 5` of the 4 mixes made sallet at 1 and 1.25
   and the kettle at 1.25, the same three on a second run. The cast shows each helm on the same
   body. SplitMix64 for the shuffle: no dependency.
+- `build JOINT long= wide= thick=`: the light fighter at rest is 80 px tall. My first tall build
+  lengthened `thigh.L` and grew 2 px: `long` lengthens the bone that ends at a joint, and the
+  thigh joint sits beside the hips, so I had widened the hips. With `shin.L` and `foot.L` (the
+  thigh and shin bones) at 1.2 and `head` at 1.12 it is 89 px, the knee pads, skirt and helm
+  all where they belong and the boots on the ground; stocky 75 px. In the guard pose the legs
+  gain less: its reaches put the feet on fixed points, so longer legs bend more.

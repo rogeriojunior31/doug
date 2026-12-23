@@ -50,6 +50,10 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
    `use sallet on=head` (`scale=1.2`, `at=0,1,0` to fit another head). With `slot helm sallet` and
    `use ${helm} on=head`, `doug make FILE --each helm=sallet,kettle --each palette=a,b --pick 4
    --seed 1` makes 4 of the mixes, the same 4 for the same seed.
+   A body of another build from the same file: `build shin.L long=1.2 mirror` (the bone that ends
+   at the joint: here the thigh), `build arm.L wide=1.3 mirror` (shoulders), `build chest thick=1.25`;
+   the solids follow and the feet stay down. Look at it at rest and in a pose: a pose's reaches
+   to fixed points bend longer limbs instead of showing them.
 
 7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
    file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.

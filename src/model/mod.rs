@@ -75,6 +75,8 @@ pub struct Model {
     parts: std::collections::HashMap<String, Vec<String>>,
     /// The part being read, and its lines so far.
     defining: Option<(String, Vec<String>)>,
+    /// `build JOINT long=K wide=K thick=K`: how the body is reshaped when the block ends.
+    builds: Vec<(usize, f64, f64, f64)>,
 }
 
 /// A clip frame's stance: part way (`e`) from one to another, seen at `yaw`, the blades of the
@@ -516,6 +518,22 @@ mod tests {
         // Both arms from the front, one from the side.
         assert_eq!(red(&s, &s.rows), 2 * red(&s, &s.views["side"]));
         assert!(s.groups.contains_key("a"));
+    }
+
+    #[test]
+    fn a_build_moves_the_joints_and_what_they_carry_and_keeps_the_feet_down() {
+        let wide = read(&format!("{}build arm.L wide=2 mirror\nshow main\nend\n", HEAD)).expect("parses");
+        let by_hand = read(&format!("{}show main\nend\n", HEAD.replace("joint arm.L hips 4,8,0", "joint arm.L hips 8,8,0").replace("ball 7,8,0", "ball 11,8,0"))).expect("parses");
+        assert_eq!(wide.rows, by_hand.rows, "the arm and its ball as if written out wider");
+        let leg = "joint shin hips 2,4,0\njoint foot shin 2,1,0 steady\nsolid shin a limb 2,4,0 2,1,0 r=1\n";
+        let long = read(&format!("{}{}build foot long=2\nbuild shin thick=2\nend\n", HEAD.replace("stance rest", &format!("{}stance rest", leg)), "")).expect("parses");
+        let m = long.model.as_ref().unwrap();
+        let at = |n: &str| m.joints[m.joint(n).unwrap()].at;
+        assert_eq!((at("foot"), at("shin"), at("hips")), ([2.0, 1.0, 0.0], [2.0, 7.0, 0.0], [0.0, 11.0, 0.0]), "the shin twice as long, the foot still down");
+        let super::solid::Shape::Limb { pts, r, .. } = &m.solids.iter().find(|s| s.joint == m.joint("shin").unwrap()).unwrap().shape else { panic!("a limb") };
+        assert_eq!((pts[0], pts[1]), ([2.0, 7.0, 0.0], [2.0, 1.0, 0.0]), "the limb stretched with its bone");
+        assert_eq!(r[0], 2.0);
+        assert!(read(&format!("{}build arm.L long=9\nend\n", HEAD)).is_err());
     }
 
     #[test]

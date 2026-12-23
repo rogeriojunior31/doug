@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (parts for models)
 
+- `build JOINT [long=K] [wide=K] [thick=K] [mirror]` in a model: a longer bone, a wider offset or
+  thicker solids, the solids, points, faces and reaches following their joints (a limb stretches
+  along its bone) and the feet kept on the ground.
+
 - `doug make --each ... --pick N [--seed S]`: N of the mixes, chosen by the seed (the same seed,
   the same ones), from up to 65536.
 

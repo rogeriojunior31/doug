@@ -227,6 +227,107 @@ impl Model {
         }
     }
 
+    /// Reshapes the body by its `build` lines, once, as the block ends: each joint's offset from
+    /// its parent K times as long (`long`) and its across K times (`wide`), what it carries K times
+    /// as thick (`thick`). A point a joint carries moves with it, or between it and the child
+    /// whose bone it lies along, so a limb stretches with its bone; the feet (`steady` joints)
+    /// stay on the ground, the body lifted over them.
+    pub fn finish(&mut self) {
+        if self.builds.is_empty() {
+            return;
+        }
+        let old: Vec<V3> = self.joints.iter().map(|j| j.at).collect();
+        let mut new = old.clone();
+        for (k, j) in self.joints.iter().enumerate() {
+            let (mut long, mut wide) = (1.0, 1.0);
+            for b in self.builds.iter().filter(|b| b.0 == k) {
+                (long, wide) = (long * b.1, wide * b.2);
+            }
+            new[k] = match j.parent {
+                Some(p) => {
+                    let o = sub(old[k], old[p]);
+                    add(new[p], [o[0] * long * wide, o[1] * long, o[2] * long])
+                }
+                None => [old[k][0] * long * wide, old[k][1] * long, old[k][2] * long],
+            };
+        }
+        // The feet back on the ground: the body rises (or sinks) by what the lowest foot moved.
+        let feet: Vec<usize> = (0..old.len()).filter(|&k| self.joints[k].steady).collect();
+        if let Some(&low) = feet.iter().min_by(|a, b| old[**a][1].total_cmp(&old[**b][1])) {
+            let up = old[low][1] - new[low][1];
+            new.iter_mut().for_each(|p| p[1] += up);
+        }
+        let kids: Vec<Vec<usize>> = (0..old.len()).map(|k| (0..old.len()).filter(|&c| self.joints[c].parent == Some(k)).collect()).collect();
+        // Where a point the joint carries goes: with the joint, or along its nearest bone.
+        let moved = |j: usize, p: V3| -> V3 {
+            let dj = sub(new[j], old[j]);
+            let near = kids[j].iter().map(|&c| {
+                let ab = sub(old[c], old[j]);
+                let t = (dot(sub(p, old[j]), ab) / dot(ab, ab).max(1e-9)).clamp(0.0, 1.0);
+                (len(sub(p, add(old[j], mul(ab, t)))), c, t)
+            }).min_by(|a, b| a.0.total_cmp(&b.0));
+            match near {
+                Some((_, c, t)) => add(p, add(mul(dj, 1.0 - t), mul(sub(new[c], old[c]), t))),
+                None => add(p, dj),
+            }
+        };
+        let thick: Vec<f64> = (0..old.len()).map(|k| self.builds.iter().filter(|b| b.0 == k).map(|b| b.3).product()).collect();
+        let reshape = |s: &mut Shape, j: usize| {
+            let k = thick[j];
+            match s {
+                Shape::Ball { at, r } => {
+                    *at = moved(j, *at);
+                    *r = mul(*r, k);
+                }
+                Shape::Box { at, half, round } => {
+                    *at = moved(j, *at);
+                    *half = mul(*half, k);
+                    *round *= k;
+                }
+                Shape::Drum { at, r, .. } => {
+                    *at = moved(j, *at);
+                    *r *= k;
+                }
+                Shape::Limb { pts, r, .. } => {
+                    pts.iter_mut().for_each(|p| *p = moved(j, *p));
+                    r.iter_mut().for_each(|r| *r *= k);
+                }
+                Shape::Blade { a, b, width, .. } => {
+                    (*a, *b) = (moved(j, *a), moved(j, *b));
+                    *width *= k;
+                }
+                Shape::Cloth { x, z, y0, y1, r0, r1, .. } => {
+                    let (top, hem) = (moved(j, [*x, *y1, *z]), moved(j, [*x, *y0, *z]));
+                    (*x, *z, *y1, *y0) = (top[0], top[2], top[1], hem[1]);
+                    (*r0, *r1) = (*r0 * k, *r1 * k);
+                }
+            }
+        };
+        for s in self.solids.iter_mut() {
+            reshape(&mut s.shape, s.joint);
+            for c in s.cuts.iter_mut() {
+                reshape(c, s.joint);
+            }
+        }
+        for p in self.points.iter_mut() {
+            p.2 = moved(p.1, p.2);
+        }
+        for f in self.faces.iter_mut() {
+            f.at = moved(f.joint, f.at);
+        }
+        for st in self.stances.iter_mut() {
+            for (_, r) in st.reach.iter_mut() {
+                if let Some(on) = r.on {
+                    r.to = moved(on, r.to);
+                }
+            }
+        }
+        for (j, at) in self.joints.iter_mut().zip(new) {
+            j.at = at;
+        }
+        self.builds.clear();
+    }
+
     /// Whether a `part` is still open (its `end part` missing).
     pub fn open_part(&self) -> Option<&str> {
         self.defining.as_ref().map(|d| d.0.as_str())
@@ -332,6 +433,20 @@ impl Model {
                     }
                     let parent = p.map(|p| self.joint(&p)).transpose()?;
                     self.joints.push(Joint { name: n, parent, at: [at[0] * k, at[1], at[2]], axis: [axis[0] * k, axis[1], axis[2]], loose, spring, steady });
+                }
+            }
+            "build" => {
+                // build JOINT [long=K] [wide=K] [thick=K] [mirror]: reshaped when the block ends.
+                l.known(&["long", "wide", "thick"])?;
+                let name = l.bare.iter().find(|w| **w != "mirror").ok_or("build JOINT [long=K] [wide=K] [thick=K] [mirror]")?;
+                let k = |key: &str| -> Result<f64, String> {
+                    let v = l.num(key, 1.0)?;
+                    if (0.25..=4.0).contains(&v) { Ok(v) } else { Err(format!("{} is from 0.25 to 4 (times as at rest)", key)) }
+                };
+                let (long, wide, thick) = (k("long")?, k("wide")?, k("thick")?);
+                for n in std::iter::once(name.to_string()).chain(mirror.then(|| twin(name))) {
+                    let j = self.joint(&n)?;
+                    self.builds.push((j, long, wide, thick));
                 }
             }
             "solid" => {

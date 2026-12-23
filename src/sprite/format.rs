@@ -514,6 +514,7 @@ fn read_into(s: &mut Sprite, text: &str, load: &Loader, ink_set: &mut bool, dept
                 if let Some(p) = m.open_part() {
                     return Err(err(format!("part {}: no `end part` before the model's end", p)));
                 }
+                m.finish();
                 s.model = model.take();
             } else if let Some(file) = line.strip_prefix("include ") {
                 // A file of parts (or any model lines), read as if written here.

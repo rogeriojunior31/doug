@@ -407,10 +407,16 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
 
 ### Phase 3: bodies, roster and bosses
 
-- [ ] Joint-relative solids (offsets from the solid's joint): the skeleton can change without
-  rewriting the solids. Done when: a converted figure renders pixel-identical, and a longer
-  thigh moves the boot.
-- [ ] Build parameters at model level (`build height= shoulders= belly= age= posture=`).
+- [x] Solids that follow the skeleton: done by `build` (below) instead of a new way to write
+  solids: a file renders as before, and a longer thigh (`build shin.L long=`) moves the boot.
+- [x] Builds: `build JOINT long= wide= thick=` reshapes a model with its solids following (a
+  point moves with its joint, or along the bone toward the nearest child). Done: the light
+  fighter 80 px tall at rest, 89 with legs 1.2 and neck 1.12 times as long, 75 stocky (legs .85,
+  hips and shoulders 1.3 wide, trunk 1.25 thick), feet on the ground in each; `check --motion`
+  finds what it found before (6). Found: in a pose that reaches hands or feet to fixed points the
+  longer limb bends instead, so builds show most at rest and in reaches carried by joints.
+- [ ] Builds, next: named presets over a skeleton's usual joints (`height= shoulders= belly=
+  age= posture=`), and stance reaches that scale with the build.
 - [x] Model parts: `part NAME` ... `end part`, `use NAME on=JOINT [at=] [scale=] [mirror]`, and
   `include FILE` inside a model. Done: the light fighter's sallet written as a part round its head
   joint and worn by the medium fighter in place of its beak mask, and a kettle hat at scale 1 and
