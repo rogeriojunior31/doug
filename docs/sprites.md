@@ -203,6 +203,7 @@ made when it is not there, for an app with no project folder.
 | `doug_new` | A starter written to a file, and its text |
 | `doug_make` | The picture, the list and the marked pixels. `edits` (each `old` text, there exactly once, becomes `new`) or `text` changes the file first; edits that would break it write nothing. `text` with no `file` is a preview |
 | `doug_scene` | A scene's twelve moments, or the one `at` a time, and its GIF; `edits` and `text` as above |
+| `doug_contact` | Every clip on one picture, each frame's ms, events and hit-stop marked |
 | `doug_look` | Up to 4 frames of a clip, or a drawing, large, with rulers, what moved and what the checks found in each |
 | `doug_live` | The live page of the server's folder, opened in the user's browser (`open: false` only returns the address); it ends with the server |
 | `doug_notes` | The user's notes on a file, with their pixels marked; `done` answers them. `doug_make` also gives those that wait |
