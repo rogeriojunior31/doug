@@ -421,7 +421,9 @@ in sequence (shoulder, elbow, wrist). Each item ends with a `look` sheet and a G
 - [ ] Clips with targets relative to the body (`reach hand.R to=chest+12,4,6`), shared by every
   humanoid build.
 - [ ] A quadruped skeleton template with shared beast clips.
-- [ ] Seeded variation (`--seed N --vary build,palette,gear`) among what a file allows.
+- [x] Seeded variation: `make --each ... --pick N --seed S`. Done: the medium fighter with a helm
+  slot (`use ${helm} on=head scale=${hs}`), 4 mixes of helm and size: `--pick 3 --seed 5` made the
+  same three twice. Not yet: a build (height, shoulders) to vary, below.
 - [ ] A context layer as data and a tool (faction, role, rank, region map to parts, palette,
   gear and motion), outside `src/sprite/`.
 - [ ] Auto-canvas (crop to the clips' bounds, anchor in the sheet data); repeated limb chains

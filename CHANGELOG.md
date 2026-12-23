@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added (parts for models)
 
+- `doug make --each ... --pick N [--seed S]`: N of the mixes, chosen by the seed (the same seed,
+  the same ones), from up to 65536.
+
 - `part NAME` ... `end part` and `use NAME on=JOINT [at=X,Y,Z] [scale=K] [mirror]` in a model: a
   helm, shield or pauldron written once round a joint at 0,0,0 and worn by any body, sized to it;
   `include FILE` inside a model reads a library of them.

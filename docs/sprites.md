@@ -136,7 +136,10 @@ doug make rocky.char --variant all      # out/rocky/cast.png: every version side
 - `doug lint`: each linted as its own sprite.
 
 `doug make --each SLOT=A,B,...` (or `--each palette=A,B`) makes every mix of the values given, up to
-64, with no `variant` lines. In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
+64, with no `variant` lines. `--pick N --seed S` makes N of the mixes instead (1 to 64, chosen
+from as many as 65536), the same ones for the same seed: a crowd of soldiers that differ in helm,
+size and colours, written once (`doug make guard.char --each helm=sallet,kettle --each hs=1,1.25
+--each palette=dusk,frost --pick 6 --seed 3`). In a model, `scale=K` sizes the figure and `when=VALUE:A,B` keeps a solid
 only for some values.
 
 ### A close look

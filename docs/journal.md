@@ -182,3 +182,7 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   as a long bar, because `deep=` is a ratio and I had sized it as a length; `use` no longer scales
   `deep`. At `scale=1.25 at=0,1,0` it sits wider and higher. A unit test checks a used part draws
   the very rows its solids written by hand do.
+- `make --each ... --pick N --seed S`: the medium fighter with `slot helm` and `slot hs` and
+  `use ${helm} on=head scale=${hs}`; `--pick 3 --seed 5` of the 4 mixes made sallet at 1 and 1.25
+  and the kettle at 1.25, the same three on a second run. The cast shows each helm on the same
+  body. SplitMix64 for the shuffle: no dependency.

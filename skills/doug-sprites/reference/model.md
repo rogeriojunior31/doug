@@ -47,7 +47,9 @@ framed), and prints what to fix, worst first. It exits non-zero while something 
 
    Gear several bodies share goes in a parts file (`part sallet` ... `end part`, its solids round
    `@` at 0,0,0), read with `include helms.char` inside the model and worn with
-   `use sallet on=head` (`scale=1.2`, `at=0,1,0` to fit another head).
+   `use sallet on=head` (`scale=1.2`, `at=0,1,0` to fit another head). With `slot helm sallet` and
+   `use ${helm} on=head`, `doug make FILE --each helm=sallet,kettle --each palette=a,b --pick 4
+   --seed 1` makes 4 of the mixes, the same 4 for the same seed.
 
 7. **Versions** (`doug spec cast`): `slot`, `palette` and `variant` lines make a whole cast from one
    file: `doug make golem.char --variant all`, then look at `out/golem/cast.png`.

@@ -824,6 +824,7 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
     let (mut file, mut out, mut json) = (String::new(), String::new(), false);
     let mut job = Job::default();
     let mut each: Vec<(String, Vec<String>)> = Vec::new();
+    let (mut pick, mut seed): (Option<usize>, u64) = (None, 0);
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -842,13 +843,18 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
                 i += 1;
             }
             "--json" => json = true,
+            "--pick" => { pick = Some(val(i)?.parse().ok().filter(|&n: &usize| (1..=64).contains(&n)).ok_or("--pick is how many mixes, 1 to 64")?); i += 1; }
+            "--seed" => { seed = val(i)?.parse().map_err(|_| "--seed is a whole number")?; i += 1; }
             _ if file.is_empty() && !a.starts_with('-') => file = a.to_string(),
             _ => return Err(format!("make: unknown argument '{}'", a)),
         }
         i += 1;
     }
     if file.is_empty() {
-        return Err("usage: doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--variant NAME|all] [--each SLOT=A,B,... ...] [--json]".to_string());
+        return Err("usage: doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--set SLOT=VALUE ...] [--palette NAME] [--variant NAME|all] [--each SLOT=A,B,... ...] [--pick N [--seed S]] [--json]".to_string());
+    }
+    if pick.is_some() && each.is_empty() {
+        return Err("--pick chooses among the mixes of --each: give --each SLOT=A,B,...".to_string());
     }
     job.pick = Pick::asked(&job.pick.sets);
     let dir = if out.is_empty() { std::path::Path::new("out").join(folder(&file, &job)) } else { std::path::PathBuf::from(&out) };
@@ -858,7 +864,7 @@ fn cmd_make(args: &[String]) -> Result<(), String> {
         print!("{}", if json { format!("{}\n", made.json(&file.replace('\\', "/"), &at)) } else { made.text(Some(&at)) + &live::waiting(&file) });
         return if made.worst == Grade::Fail { Err(String::new()) } else { Ok(()) };
     }
-    let jobs = cast_jobs(&file, &job, &each)?;
+    let jobs = cast_jobs(&file, &job, &each, pick.map(|n| (n, seed)))?;
     let all = make_cast(&file, &dir, &jobs)?;
     if json {
         let each: Vec<String> = all.iter().map(|(n, m)| format!("{{\"variant\":{},\"report\":{}}}", json_str(n), m.json(&file.replace('\\', "/"), &|f| shown(&dir.join(n), f)))).collect();
@@ -903,7 +909,8 @@ fn cmd_look(args: &[String]) -> Result<(), String> {
 }
 
 /// The jobs of a cast: each of the file's variants (`--variant all`), and every mix of `each`.
-fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Vec<(String, Job)>, String> {
+/// `pick`: of all the mixes, that many, the same ones for the same seed (in their order).
+fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)], pick: Option<(usize, u64)>) -> Result<Vec<(String, Job)>, String> {
     let mut jobs: Vec<(String, Job)> = if job.pick.variant.as_deref() == Some("all") {
         // The character as the file gives it, then its variants.
         std::iter::once(None).chain(variant_names(file)?.into_iter().map(Some)).map(|v| {
@@ -923,9 +930,15 @@ fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Ve
                 (if name.is_empty() { word } else { format!("{}-{}", name, word) }, j)
             }).collect::<Vec<_>>()
         }).collect();
+        if jobs.len() > 1 << 16 {
+            return Err(format!("make: over {} mixes", 1 << 16));
+        }
+    }
+    if let Some((n, seed)) = pick {
+        jobs = chosen(jobs, n, seed);
     }
     if jobs.len() > 64 {
-        return Err(format!("make: {} mixes; 64 at most in one run", jobs.len()));
+        return Err(format!("make: {} mixes; 64 at most in one run (--pick N takes some of them)", jobs.len()));
     }
     let mut names: Vec<&String> = jobs.iter().map(|j| &j.0).collect();
     names.sort();
@@ -933,6 +946,27 @@ fn cast_jobs(file: &str, job: &Job, each: &[(String, Vec<String>)]) -> Result<Ve
         return Err("make: two of the mixes have one name (a value is given twice)".to_string());
     }
     Ok(jobs)
+}
+
+/// `n` of `all`, chosen by `seed` (a SplitMix64 shuffle: the same seed, the same ones), kept in
+/// their order.
+fn chosen<T>(all: Vec<T>, n: usize, seed: u64) -> Vec<T> {
+    let mut state = seed;
+    let mut next = move || {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    };
+    let mut order: Vec<usize> = (0..all.len()).collect();
+    for i in (1..order.len()).rev() {
+        order.swap(i, (next() % (i as u64 + 1)) as usize);
+    }
+    let mut keep: Vec<usize> = order.into_iter().take(n).collect();
+    keep.sort();
+    let mut all: Vec<Option<T>> = all.into_iter().map(Some).collect();
+    keep.into_iter().filter_map(|i| all[i].take()).collect()
 }
 
 /// `doug mcp`: serves the tools of `mcp.rs` on stdin and stdout until stdin ends.
@@ -1052,7 +1086,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                     let f = whole(&f);
                     let dir = std::path::Path::new(&f).parent().unwrap_or(std::path::Path::new("")).join("out").join(folder(&f, &job));
                     if job.pick.variant.as_deref() == Some("all") {
-                        let all = make_cast(&f, &dir, &cast_jobs(&f, &job, &[])?)?;
+                        let all = make_cast(&f, &dir, &cast_jobs(&f, &job, &[], None)?)?;
                         return Ok(vec![Text(cast_text(&dir, &all)), Png(crate::io::frame_png(&crate::make::cast(&all), 1))]);
                     }
                     let m = make_into(&f, &dir, &job)?;
@@ -2625,6 +2659,17 @@ mod tests {
                 (Ok(words), c.iter().filter(|c| matches!(c, Content::Png(_))).count())
             }
         }
+    }
+
+    #[test]
+    fn picked_mixes_are_the_same_for_a_seed_and_differ_for_another() {
+        let all: Vec<usize> = (0..40).collect();
+        let a = chosen(all.clone(), 6, 7);
+        assert_eq!(a.len(), 6);
+        assert_eq!(a, chosen(all.clone(), 6, 7), "the same seed, the same mixes");
+        assert!(a.windows(2).all(|w| w[0] < w[1]), "in their order, each once");
+        assert_ne!(a, chosen(all.clone(), 6, 8));
+        assert_eq!(chosen(all.clone(), 99, 1), all, "asking more than there are gives them all");
     }
 
     #[test]
