@@ -22,6 +22,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   a time.
 - An export draws its clips on all the cores too, and `DOUG_THREADS=N` caps every pool in Doug
   (for a build that runs several Doug processes at once).
+- `doug export --palette all` draws a model once for all its colourways.
+
+### Added (builds)
+
+- `doug build JOBS [--jobs N]`: every line an export or sprite command, all run in one process
+  that shares the cores among them and draws each model once for its colourways. A fighting game's
+  120 jobs take 26 s instead of 43 s in four processes, the same bytes.
 
 ### Added (events)
 

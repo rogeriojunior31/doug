@@ -19,6 +19,8 @@ const USAGE: &str = "doug: pixel-art characters and animations from text files
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
   doug export FILE.char --format app|aseprite -o OUT.json
+  doug build JOBS [--jobs N]
+      every line of JOBS an export or sprite command, run in one process (a game's whole art)
   doug import SHEET.json -o OUT.char
   doug diff A.json B.json [--clips A,B,...]
   doug check FILE.char [--clips A,B,...] [--motion]
@@ -49,10 +51,15 @@ struct Pick {
 /// `--palette NAME` and `--variant NAME`, taken out of the arguments by `run`.
 static PICK: std::sync::OnceLock<(Option<String>, Option<String>)> = std::sync::OnceLock::new();
 
+thread_local! {
+    /// In `doug build`, the palette and variant of the job this thread runs (each line has its own).
+    static JOB_PICK: std::cell::RefCell<Option<(Option<String>, Option<String>)>> = const { std::cell::RefCell::new(None) };
+}
+
 impl Pick {
     /// What the command line asked for, with these slot values.
     fn asked(sets: &[(String, String)]) -> Pick {
-        let (palette, variant) = PICK.get().cloned().unwrap_or_default();
+        let (palette, variant) = JOB_PICK.with(|j| j.borrow().clone()).unwrap_or_else(|| PICK.get().cloned().unwrap_or_default());
         Pick { sets: sets.to_vec(), palette, variant }
     }
 
@@ -81,6 +88,13 @@ pub fn run() {
         Some(args.remove(i))
     };
     let _ = PICK.set((take("--palette"), take("--variant")));
+    if args.get(1).map(|s| s.as_str()) == Some("build") {
+        if let Err(e) = cmd_build(&args[2..]) {
+            eprintln!("error: {}", e);
+            std::process::exit(1);
+        }
+        return;
+    }
     let r = match args.get(1).map(|s| s.as_str()) {
         None | Some("help") | Some("--help") | Some("-h") => {
             print!("{}", USAGE);
@@ -116,6 +130,60 @@ pub fn run() {
             eprintln!("error: {}", e);
         }
         std::process::exit(1);
+    }
+}
+
+/// `doug build JOBS`: every line of JOBS is a `doug export` or `doug sprite` command as it would
+/// be typed (without `doug`), run in this one process: the lines share the cores, and a model
+/// drawn for one line serves the others that draw the same file with other colours. `#` starts a
+/// comment line. All lines run, then the failed ones are listed.
+fn cmd_build(args: &[String]) -> Result<(), String> {
+    let (file, most) = match args {
+        [f] => (f, (crate::par::threads() / 4).max(1)),
+        [f, j, n] | [j, n, f] if j == "--jobs" => (f, n.parse().ok().filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?),
+        _ => return Err("usage: doug build JOBS [--jobs N]   (each line: export ... or sprite ..., as typed after doug)".to_string()),
+    };
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file, e))?;
+    let jobs: Vec<(usize, Vec<String>)> = text
+        .lines()
+        .enumerate()
+        .map(|(i, l)| (i + 1, l.split_whitespace().map(|w| w.to_string()).collect::<Vec<_>>()))
+        .filter(|(_, w)| !w.is_empty() && !w[0].starts_with('#'))
+        .collect();
+    for (n, w) in &jobs {
+        if !matches!(w[0].as_str(), "export" | "sprite") {
+            return Err(format!("{} line {}: '{}': a job is export or sprite", file, n, w[0]));
+        }
+    }
+    crate::sprite::format::share_drawings();
+    let started = std::time::Instant::now();
+    let failed: Vec<String> = crate::par::each_by(&jobs, most, |(n, w)| {
+        let mut w = w.clone();
+        let mut take = |flag: &str| -> Option<String> {
+            let i = w.iter().position(|a| a == flag).filter(|&i| i + 1 < w.len())?;
+            w.remove(i);
+            Some(w.remove(i))
+        };
+        let pick = (take("--palette"), take("--variant"));
+        JOB_PICK.with(|j| *j.borrow_mut() = Some(pick));
+        let r = match w[0].as_str() {
+            "export" => cmd_export(&w[1..]),
+            _ => cmd_sprite(&w[1..]),
+        };
+        JOB_PICK.with(|j| *j.borrow_mut() = None);
+        r.err().map(|e| format!("{} line {}: {}", file, n, e))
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    for f in &failed {
+        eprintln!("error: {}", f);
+    }
+    println!("{} jobs, {} failed, {:.1} s", jobs.len(), failed.len(), started.elapsed().as_secs_f64());
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} of {} jobs failed", failed.len(), jobs.len()))
     }
 }
 
@@ -1153,6 +1221,10 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
         picks.extend(plain.palettes.iter().map(|(n, _)| (Some(n.clone()), Pick { palette: Some(n.clone()), ..pick.clone() })));
     } else {
         picks.push((None, pick.clone()));
+    }
+    // Several colourways of one model: it is drawn once for them all.
+    if pick.palette.as_deref() == Some("all") {
+        crate::sprite::format::share_drawings();
     }
     let mut wrote = Vec::new();
     for (name, p) in picks {

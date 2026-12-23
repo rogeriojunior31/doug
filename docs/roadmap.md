@@ -244,11 +244,14 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 - [x] A sheet's clips render in parallel (the model's thread pool moved to `src/par.rs`, capped by
   `DOUG_THREADS`). Done: a fighter's 35 clips render in 0.1 s, same bytes. Not yet: `pieces` and
   `held` are still worked out again for each clip.
-- [ ] One model pose per palette set: `--palette all` and a batch posing the geometry once and
-  swapping ramps per colourway. Done when: a fighter's two colourways cost about one render.
-- [ ] `doug build MANIFEST`: one process builds a whole fighter (variants, palettes, directions,
-  required clips and events) with one thread budget (`DOUG_THREADS`), caching parsed models.
-  Done when: a fighter builds in one call, the game's job pool goes, one build fills the CPU.
+- [x] One model pose per palette set: `parse_only` keeps a drawn model by its expanded text
+  (`share_drawings`), and the colourway goes in after; `--palette all` and `doug build` use it.
+  Done: same bytes; a colourway costs its angle sheets and clips, not a new drawing.
+- [x] `doug build JOBS [--jobs N]`: the lines are export and sprite commands, run in one process
+  with one thread budget, sharing drawn models. Done: the game's 120 jobs (206 files, byte for
+  byte the same) take 25.8 s, against 43 s in 4 processes and 114-172 s before this phase.
+- [ ] The game's build script writes a JOBS file and calls `doug build` instead of its own
+  process pool; required clips and events (`require` lines) checked by Doug.
 - [x] Faster PNG (table CRC, bit reversal, matches compared 8 bytes at a time), and
   `render::draw` trying solids nearest first, only those whose ball reaches the row, and
   stopping a ray behind the nearest hit (the winner as before: the nearest, ties to the solid

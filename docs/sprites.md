@@ -935,6 +935,27 @@ An export draws a model's poses and then its clips on every core of the machine.
 several Doug processes at once gives each a share with `DOUG_THREADS=N` (a whole number, at least
 1); without it each process takes all the cores.
 
+### Many exports in one run
+
+`doug build JOBS [--jobs N]` runs every line of the file JOBS, each a `doug export` or `doug sprite`
+command as it would be typed after `doug` (its own `--set`, `--palette`, `--variant` and options;
+paths from the folder Doug runs in; a line starting with `#` is a comment). `N` lines run at once,
+a quarter of the cores by default, and each takes an even share of the cores for its own drawing,
+so one run fills the machine without starting more threads than it has. A model drawn for one line
+serves the lines that draw the same file with other colours (a palette changes colours, never the
+drawing). Every line runs; the failed ones are listed after, and Doug ends with an error.
+
+```
+# art.jobs
+export swallow.char --format aseprite -o out/swallow.json
+export swallow.char --format aseprite -o out/swallow_dusk.json --palette dusk
+export swallow.char --format aseprite -o out/swallow_cut.json --set arm=0
+sprite swallow_big.char -o out/face_swallow.png --view portrait
+```
+
+Each output is the same, byte for byte, as its command run alone. `doug export --palette all` draws
+the model once for all its colourways too.
+
 ## `.style` lines
 
 `ink #rrggbb` is the outline colour; `pass NAME key=value ...` lines run in order, and a pass not

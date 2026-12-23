@@ -215,6 +215,35 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
     } else {
         text
     };
+    // A model is drawn from its ramps' lengths, never their colours (and a palette keeps every
+    // ramp's length), so one drawing serves each colourway: shared ones are kept, by text.
+    let s = if SHARE.load(std::sync::atomic::Ordering::Relaxed) {
+        let key = (text.to_string(), only.map(|o| o.to_vec()));
+        let cell = {
+            let mut all = SHARED.lock().map_err(|_| "a drawing stopped".to_string())?;
+            all.get_or_insert_with(HashMap::new).entry(key).or_default().clone()
+        };
+        cell.get_or_init(|| drawn(text, load, only)).clone()?
+    } else {
+        drawn(text, load, only)?
+    };
+    coloured(s, palette)
+}
+
+/// Whether `parse_only` keeps each drawn model for the colourways and jobs that follow
+/// (`share_drawings`), and those it keeps, by expanded text and clips asked.
+static SHARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+type Drawn = std::sync::Arc<std::sync::OnceLock<Result<Sprite, String>>>;
+static SHARED: std::sync::Mutex<Option<HashMap<(String, Option<Vec<String>>), Drawn>>> = std::sync::Mutex::new(None);
+
+/// From now on a model drawn once is drawn once for the whole run (several colourways or jobs of
+/// one file share it). It stays in memory until the program ends.
+pub fn share_drawings() {
+    SHARE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A file's text read and its model drawn, before any colourway is put in.
+fn drawn(text: &str, load: &Loader, only: Option<&[String]>) -> Result<Sprite, String> {
     let mut s = Sprite::default();
     let mut ink_set = false;
     read_into(&mut s, text, load, &mut ink_set, 0)?;
@@ -228,6 +257,16 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
             }
         }
     }
+    if let Some(only) = only.filter(|only| s.model.is_some() && only.iter().all(|n| s.clips.iter().any(|c| &c.name == n))) {
+        s.clips.retain(|c| only.contains(&c.name));
+    }
+    crate::model::build(&mut s)?;
+    Ok(s)
+}
+
+/// A drawn sprite in one colourway (none: its own ramps), with its angle sheets, which take the
+/// colours, built after.
+fn coloured(mut s: Sprite, palette: Option<&str>) -> Result<Sprite, String> {
     if let Some(name) = palette {
         let Some((_, rows)) = s.palettes.iter().find(|(n, _)| n == name).cloned() else {
             let names: Vec<&str> = s.palettes.iter().map(|(n, _)| n.as_str()).collect();
@@ -237,10 +276,6 @@ pub fn parse_only(text: &str, load: &Loader, sets: &[(String, String)], palette:
             s.ramps.insert(ramp, tones);
         }
     }
-    if let Some(only) = only.filter(|only| s.model.is_some() && only.iter().all(|n| s.clips.iter().any(|c| &c.name == n))) {
-        s.clips.retain(|c| only.contains(&c.name));
-    }
-    crate::model::build(&mut s)?;
     build_sheets(&mut s)?;
     // Which sheet entry each frame's sheet bones take (drawn poses among them).
     let mut clips = std::mem::take(&mut s.clips);
