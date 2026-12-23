@@ -51,6 +51,13 @@ an export ships a sheet without them.
 For hitboxes, a model's file names points (`point edge.R hand.R 0,8,30`, the blade's far end as at
 rest) and `--points edge.R,hand.L,foot.L` puts each one's place in every frame's JSON
 (`"points": {"edge.R": [x, y]}`, in the cell's pixels), following the swing exactly.
+`--areas fist.L,foot.L` (a model's joints) gives the hit area of what a joint carries, the
+weapon's own shape as capsules: `"areas": {"fist.L": [[x0, y0, x1, y1, r], ...]}`.
+
+```sh
+doug new golem -o hits_golem.char
+doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R -o golem_hits.json
+```
 
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed
 after `doug`. The lines share the cores and a model is drawn once for all its colourways, so this

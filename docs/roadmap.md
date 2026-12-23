@@ -273,6 +273,11 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
 
 ### Phase 2: game sprites that are easy to make
 
+- [x] Hit areas from the weapon's own shape, per frame: `export --areas hand.R` gives capsules
+  of everything a joint carries (the game's roadmap 3.1 asks for "the hit area taken from the
+  weapon's mesh, per frame"). Done: the fighter's swords and boots, checked drawn over the frames.
+  Not yet: a `point` on a straight blade does not follow the small turn that evens the blade's
+  steps (up to 0.7 px off the drawn tip); the areas do.
 - [ ] `doug export --format godot`: a `SpriteFrames` `.tres` with a trimmed, deduplicated atlas,
   durations, loop flags, events and the foot origin. Done when: Godot loads it directly and the
   game's frames, durations, loops and events match its own packer's.

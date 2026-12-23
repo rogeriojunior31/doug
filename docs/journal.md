@@ -69,3 +69,9 @@ Started from `main` at 0eb1b96 (overlap, flowing keys, overshoot and settle alre
   Tried a radius per segment, ordering by the spine's front and starting marches there: 11% fewer
   marches but no time saved (and the last changed bytes), so none kept. What is left is the
   evaluations themselves.
+- Read the game's ROTEIRO for what it will ask of Doug: 3.1 wants the hit area from the weapon's
+  mesh, per frame. `export --areas JOINT,...`: capsules of what a joint and those under it carry
+  (limbs and blades a capsule a segment, other solids their circle), in cell pixels like points.
+  Drawn over the fighter's light: the capsules sit on both swords and the boot, and on the swing
+  frame on the blade, not its smear. Also seen: a `point` on a straight blade is up to 0.7 px off
+  the drawn blade, which is turned a little so its line steps evenly; the areas follow the drawing.

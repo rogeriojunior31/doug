@@ -45,6 +45,41 @@ pub fn seen(m: &Model, pose: &Pose, yaw: f64, joint: usize, at: V3) -> (f64, f64
     (x, y)
 }
 
+/// What a joint and the joints under it carry, seen on the drawing: per solid, a capsule
+/// `[x0, y0, x1, y1, r]` (a limb or blade a capsule a segment; any other shape the circle round it).
+/// A game's hit area: the weapon's own shape, behind the body or not.
+pub fn area(m: &Model, pose: &Pose, yaw: f64, joint: usize) -> Vec<[f64; 5]> {
+    let cam = Camera::new(m, yaw);
+    let pl = pose.places(&m.joints);
+    let under = |mut j: usize| loop {
+        if j == joint {
+            return true;
+        }
+        match m.joints[j].parent {
+            Some(p) => j = p,
+            None => return false,
+        }
+    };
+    let mut out = Vec::new();
+    for s in m.solids.iter().filter(|s| under(s.joint)) {
+        let p = even(&pl[s.joint], s, &cam);
+        if p.size.iter().any(|k| *k < 0.02) {
+            continue; // shrunk away
+        }
+        let big = p.size[0].max(p.size[1]).max(p.size[2]) * m.scale;
+        let see = |q: V3| { let (x, y, _) = cam.see(p.put(q)); (x, y) };
+        match s.shape.spine() {
+            Some(segs) => out.extend(segs.into_iter().map(|(a, b, r)| { let (a, b) = (see(a), see(b)); [a.0, a.1, b.0, b.1, r * big] })),
+            None => {
+                let (c, r) = s.shape.bound();
+                let c = see(c);
+                out.push([c.0, c.1, c.0, c.1, r * big]);
+            }
+        }
+    }
+    out
+}
+
 pub fn spot(m: &Model, pose: &Pose, yaw: f64, joint: Option<usize>, at: V3) -> (f64, f64, bool) {
     let pl = pose.places(&m.joints);
     let p = joint.map_or(at, |j| pl[j].put(at));
@@ -211,20 +246,19 @@ pub fn draw(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, steps: &[usize
         .collect();
     // A limb's spine on the picture, its segments and how far from them it reaches: a pixel off
     // them misses it, which its ball (around the whole limb) does not tell.
-    let spines: Vec<Option<(Vec<[f64; 4]>, f64)>> = m
+    let spines: Vec<Option<Vec<[f64; 5]>>> = m
         .solids
         .iter()
         .zip(&ps)
         .map(|(s, p)| {
-            let (pts, r) = s.shape.spine()?;
             let big = p.size[0].max(p.size[1]).max(p.size[2]);
-            let at: Vec<(f64, f64)> = pts.iter().map(|q| { let (x, y, _) = cam.see(p.put(*q)); (x, y) }).collect();
-            Some((at.windows(2).map(|w| [w[0].0, w[0].1, w[1].0, w[1].1]).collect(), (r * big + 0.1) * m.scale))
+            let see = |q: V3| { let (x, y, _) = cam.see(p.put(q)); (x, y) };
+            Some(s.shape.spine()?.into_iter().map(|(a, b, r)| { let (a, b) = (see(a), see(b)); [a.0, a.1, b.0, b.1, (r * big + 0.1) * m.scale] }).collect())
         })
         .collect();
     let off_spine = |k: usize, px: f64, py: f64| -> bool {
-        let Some((segs, r)) = &spines[k] else { return false };
-        segs.iter().all(|&[ax, ay, bx, by]| {
+        let Some(segs) = &spines[k] else { return false };
+        segs.iter().all(|&[ax, ay, bx, by, r]| {
             let (dx, dy) = (bx - ax, by - ay);
             let l = dx * dx + dy * dy;
             let t = if l > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l).clamp(0.0, 1.0) } else { 0.0 };

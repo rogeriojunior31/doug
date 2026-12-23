@@ -138,6 +138,9 @@ pub struct Rendered {
     pub hitstop: Vec<f64>,
     /// Each frame's named points (`--points`), on the canvas; empty when none were asked.
     pub points: Vec<Vec<(String, f64, f64)>>,
+    /// Each frame's hit areas (`--areas`): per joint asked, capsules `[x0, y0, x1, y1, r]` on the
+    /// canvas; empty when none were asked.
+    pub areas: Vec<Vec<(String, Vec<[f64; 5]>)>>,
 }
 
 impl Rendered {
@@ -147,6 +150,7 @@ impl Rendered {
         let mut frames = Vec::new();
         let mut events = Vec::new();
         let mut points = Vec::new();
+        let mut areas = Vec::new();
         let mut stops: Vec<f64> = Vec::new();
         for (k, f) in std::mem::take(&mut self.frames).into_iter().enumerate() {
             match stops.last_mut() {
@@ -156,6 +160,9 @@ impl Rendered {
                     if let Some(p) = self.points.get(k) {
                         points.push(p.clone());
                     }
+                    if let Some(a) = self.areas.get(k) {
+                        areas.push(a.clone());
+                    }
                     frames.push(f);
                     stops.push(0.0);
                 }
@@ -163,6 +170,7 @@ impl Rendered {
         }
         self.frames = frames;
         self.points = points;
+        self.areas = areas;
         self.events = if events.iter().any(|e| !e.is_empty()) { events } else { Vec::new() };
         self.hitstop = stops;
     }
@@ -542,6 +550,7 @@ mod tests {
             events: Vec::new(),
             hitstop: Vec::new(),
             points: Vec::new(),
+            areas: Vec::new(),
         }).collect();
         assert_eq!(export(&s, &mut clips, None).unwrap(), format!("{}\n", SHEET));
         let a = read(SHEET).unwrap();

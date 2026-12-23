@@ -40,6 +40,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Faster model drawing: a pixel tries a limb or a blade only when it is near the part's line on
   the picture, not anywhere in the ball round it (the fighter: 1.84 s to 1.43 s on one core, the
   same pictures).
+- `doug export --areas JOINT,...` (and `areas` in the MCP tool): each frame's hit area of what
+  a joint carries, as capsules `[x0, y0, x1, y1, r]` in the cell, from the weapon's own shape in
+  that pose (hidden behind the body or not).
 - `clip ... from=STANCE`: a model clip's first key with `tween=N` moves out of that stance into
   the key, instead of being one picture N times; the frame count is the same.
 - `doug build` skips a line whose words, files read (with includes and parts), Doug and outputs

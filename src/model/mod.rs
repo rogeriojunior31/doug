@@ -168,6 +168,12 @@ impl Model {
         };
         Some(render::seen(self, pose, yaw, j, at))
     }
+
+    /// The hit area of a joint (and the joints under it), on the drawing: `render::area`.
+    pub fn area(&self, joint: &str, pose: &Pose, yaw: f64) -> Option<Vec<[f64; 5]>> {
+        let j = self.joints.iter().position(|j| j.name == joint)?;
+        Some(render::area(self, pose, yaw, j))
+    }
 }
 
 impl Posed {
@@ -516,6 +522,26 @@ mod tests {
         assert!(at(1, "arm.L") != at(0, "arm.L") && m.point("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
         // A point may not take a joint's name.
         assert!(read(&HEAD.replace("stance rest", "point hips arm.L 0,0,0\nstance rest")).is_err());
+    }
+
+    #[test]
+    fn a_joints_area_is_what_it_carries_and_follows_it() {
+        let head = HEAD.replace("stance rest", "solid arm.L a blade 7,8,0 7,16,0 width=2 edge=1,0,0\npoint tip arm.L 7,16,0\nstance rest");
+        let s = read(&format!("{}end\nclip c\nframe 40\nstance rest\nframe 40\nstance lean\nend\n", head)).expect("parses");
+        let m = s.model.as_ref().expect("a model");
+        for f in &s.clips[0].frames {
+            let (pose, yaw) = f.posed.as_ref().expect("posed");
+            let caps = m.area("arm.L", pose, *yaw).expect("a joint");
+            // The fist's ball and the blade's two segments; the blade's last end is its tip (as
+            // drawn: a straight blade is turned a little so its line steps evenly).
+            assert_eq!(caps.len(), 3, "{:?}", caps);
+            let (x, y) = m.point("tip", pose, *yaw).unwrap();
+            assert!(caps.iter().any(|c| (c[2] - x).hypot(c[3] - y) < 1.0), "{:?} {} {}", caps, x, y);
+            assert!(caps.iter().all(|c| c[4] > 0.5 && c[4] < 2.0));
+            // The hips carry the arms: their area holds both arms' too.
+            assert_eq!(m.area("hips", pose, *yaw).unwrap().len(), 1 + 3 + 1);
+        }
+        assert!(m.area("nothing", &s.clips[0].frames[0].posed.as_ref().unwrap().0, 0.0).is_none());
     }
 
     #[test]

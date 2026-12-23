@@ -1111,7 +1111,7 @@ fn mcp_tool(name: &str, args: &crate::adapt::json::Json) -> Result<Vec<crate::mc
                 Some(v) => return Err(format!("doug_export: hitstop is data or frames, got '{}'", v)),
             };
             let trim = args.get("trim").and_then(|v| v.as_bool()) == Some(true);
-            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), ..Export::default() };
+            let opts = Export { format: "aseprite".to_string(), only: list("clips"), normals: args.get("normals").and_then(|v| v.as_bool()) == Some(true), stops, trim, points: list("points").unwrap_or_default(), areas: list("areas").unwrap_or_default(), ..Export::default() };
             let wrote = export_all(&file, &out, &pick(), &opts)?;
             Ok(vec![Text(format!("written in {}: {} (each with its .png beside it)", whole("."), wrote.join(", ")))])
         }
@@ -1302,6 +1302,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut stops = false;
     let mut trim = false;
     let mut points: Vec<String> = Vec::new();
+    let mut areas: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1311,6 +1312,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--split-fx" => split = true,
             "--trim" => trim = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
+            "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--upscale" => {
                 if val(i)? != "2" {
                     return Err("--upscale takes 2 (MMPX)".to_string());
@@ -1337,7 +1339,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...]".to_string());
     }
     if stops && format != "aseprite" {
         return Err("--hitstop data goes with --format aseprite".to_string());
@@ -1351,7 +1353,10 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !points.is_empty() && format != "aseprite" {
         return Err("--points goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points };
+    if !areas.is_empty() && format != "aseprite" {
+        return Err("--areas goes with --format aseprite".to_string());
+    }
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1369,6 +1374,8 @@ struct Export {
     trim: bool,
     /// `--points`: the model's named points (or joints) each frame carries in the JSON.
     points: Vec<String>,
+    /// `--areas`: the joints whose hit areas (what they carry, as capsules) each frame carries.
+    areas: Vec<String>,
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1402,7 +1409,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
                 None => out.to_string(),
             };
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas)?;
             wrote.push(to);
         }
         Ok::<(), String>(())
@@ -1414,7 +1421,14 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
 }
 
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String]) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String]) -> Result<(), String> {
+    if !areas.is_empty() {
+        let Some(m) = s.model.as_ref() else { return Err(format!("{}: --areas names a model's joints: this file has no model", file)) };
+        if let Some(a) = areas.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
+            let have: Vec<&str> = m.joints.iter().map(|j| j.name.as_str()).collect();
+            return Err(format!("{}: --areas: no joint '{}' (has: {})", file, a, have.join(", ")));
+        }
+    }
     if !points.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --points names a model's points: this file has no model", file)) };
         if let Some(p) = points.iter().find(|p| !m.points.iter().any(|q| &q.0 == *p) && !m.joints.iter().any(|j| &j.name == *p)) {
@@ -1452,7 +1466,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new() });
             frames = bare;
         }
         // Named points on the canvas: the drawing's spot moved as the frame is (its shift, the
@@ -1462,7 +1476,14 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             points.iter().filter_map(|p| m.point(p, pose, *yaw).map(|(x, y)| (p.clone(), x + (c.origin.0 + f.shift.0) as f64, y + (c.origin.1 + f.shift.1) as f64))).collect()
         };
         let points = if points.is_empty() { Vec::new() } else { c.frames.iter().map(at).collect() };
-        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points };
+        // Hit areas the same way: each capsule's ends moved, its radius kept.
+        let area = |f: &crate::sprite::anim::ClipFrame| -> Vec<(String, Vec<[f64; 5]>)> {
+            let (Some(m), Some((pose, yaw))) = (s.model.as_ref(), f.posed.as_ref()) else { return Vec::new() };
+            let (dx, dy) = ((c.origin.0 + f.shift.0) as f64, (c.origin.1 + f.shift.1) as f64);
+            areas.iter().filter_map(|a| m.area(a, pose, *yaw).map(|caps| (a.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))).collect()
+        };
+        let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
+        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas };
         if stops {
             let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
             clip.holds_as_data(&held);
@@ -1507,6 +1528,11 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             for ps in c.points.iter_mut() {
                 for p in ps.iter_mut() {
                     (p.1, p.2) = (p.1 * 2.0, p.2 * 2.0);
+                }
+            }
+            for a in c.areas.iter_mut().flatten() {
+                for cap in a.1.iter_mut() {
+                    cap.iter_mut().for_each(|v| *v *= 2.0);
                 }
             }
             for (_, f) in c.frames.iter_mut() {

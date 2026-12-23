@@ -111,12 +111,15 @@ impl Shape {
         }
     }
 
-    /// For a shape that lies within a distance of a line of points (a limb, a blade), those points
-    /// and the distance: a tighter bound than the ball's for a long thin part.
-    pub fn spine(&self) -> Option<(Vec<V3>, f64)> {
+    /// For a shape made of segments (a limb, a blade), each segment's ends and the most any of it
+    /// lies from the segment: a tighter bound than the ball's for a long thin part.
+    pub fn spine(&self) -> Option<Vec<(V3, V3, f64)>> {
         match self {
-            Shape::Limb { pts, r, .. } if pts.len() >= 2 => Some((pts.clone(), r.iter().copied().fold(0.0, f64::max))),
-            Shape::Blade { a, b, width, curve, edge } => Some((vec![*a, blade_mid(*a, *b, *curve, *edge), *b], width / 2.0)),
+            Shape::Limb { pts, r, .. } if pts.len() >= 2 => Some(pts.windows(2).zip(r.windows(2)).map(|(p, r)| (p[0], p[1], r[0].max(r[1]))).collect()),
+            Shape::Blade { a, b, width, curve, edge } => {
+                let m = blade_mid(*a, *b, *curve, *edge);
+                Some(vec![(*a, m, width / 2.0), (m, *b, width / 2.0 * 0.9)])
+            }
             _ => None,
         }
     }
@@ -170,13 +173,13 @@ mod tests {
                 if s.dist(p) < 0.0 {
                     inside += 1;
                     assert!(len(sub(p, c)) <= r + 1e-6, "{:?} at {:?}", s, p);
-                    if let Some((pts, r)) = s.spine() {
-                        let off = pts.windows(2).map(|w| {
-                            let (d, q) = (sub(w[1], w[0]), sub(p, w[0]));
+                    if let Some(segs) = s.spine() {
+                        let off = segs.iter().map(|&(a, b, r)| {
+                            let (d, q) = (sub(b, a), sub(p, a));
                             let t = (dot(q, d) / dot(d, d)).clamp(0.0, 1.0);
-                            len(sub(q, mul(d, t)))
+                            len(sub(q, mul(d, t))) - r
                         });
-                        assert!(off.fold(f64::MAX, f64::min) <= r + 1e-6, "{:?} off its spine at {:?}", s, p);
+                        assert!(off.fold(f64::MAX, f64::min) <= 1e-6, "{:?} off its spine at {:?}", s, p);
                     }
                 }
             }
