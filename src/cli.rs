@@ -9,8 +9,8 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
   doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
       everything at once: one picture of all views and frames, a GIF a clip, and what to fix
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
-  doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, so you only ask for a drawing
-  doug setup claude        does it for Claude Code: the agent skill and the MCP server
+  doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, Antigravity, so you only ask for a drawing
+  doug setup claude|agy    does it for Claude Code or Antigravity: the agent skill and the MCP server
   doug mcp [--dir DIR]     the MCP server an app starts (stdin, stdout); its files go in DIR
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
   doug new golem|duelist|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
@@ -1352,8 +1352,8 @@ fn our_files(dir: &std::path::Path) -> Vec<String> {
     out
 }
 
-/// `doug setup [claude]`: how to connect an app to doug, or Claude Code connected: the skill's files
-/// written from inside the program, and `claude mcp add` run.
+/// `doug setup [claude|agy]`: how to connect an app to doug, or Claude Code / Antigravity
+/// connected: the skill's files written from inside the program, and the app's `mcp add` run.
 fn cmd_setup(args: &[String]) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
     let home = std::env::var("USERPROFILE").or(std::env::var("HOME")).map_err(|_| "no home folder (HOME is not set)")?;
@@ -1370,30 +1370,92 @@ fn cmd_setup(args: &[String]) -> Result<(), String> {
             println!("skill       {}", shown(&to, "SKILL.md"));
             let add = ["mcp", "add", "--scope", "user", "doug", "--", exe.as_str(), "mcp"];
             // On Windows it is claude.exe or, from npm, claude.cmd.
-            let ran = ["claude", "claude.cmd"].iter().find_map(|c| std::process::Command::new(c).args(add).output().ok());
+            let found = ["claude", "claude.cmd"].iter().copied().find_map(|c| std::process::Command::new(c).args(add).output().ok().map(|o| (c, o)));
             let by_hand = format!("claude mcp add --scope user doug -- \"{}\" mcp", exe);
-            match ran {
-                Some(o) if o.status.success() => println!("MCP server  added to Claude Code, for every project"),
-                Some(o) if String::from_utf8_lossy(&o.stderr).contains("already exists") => println!("MCP server  was there already (claude mcp get doug shows it)"),
-                Some(o) => return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
+            match found {
+                Some((_, o)) if o.status.success() => println!("MCP server  added to Claude Code, for every project"),
+                Some((c, o)) if String::from_utf8_lossy(&o.stderr).contains("already exists") => {
+                    let current = std::process::Command::new(c)
+                        .args(["mcp", "get", "doug"])
+                        .output()
+                        .ok()
+                        .filter(|g| g.status.success())
+                        .and_then(|g| {
+                            String::from_utf8_lossy(&g.stdout)
+                                .lines()
+                                .find_map(|l| l.trim().strip_prefix("Command:").map(|v| v.trim().to_string()))
+                        });
+                    let matches = |a: &str, b: &str| if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b };
+                    match current {
+                        Some(cmd) if !matches(&cmd, &exe) => {
+                            let rm = std::process::Command::new(c).args(["mcp", "remove", "--scope", "user", "doug"]).output().map_err(|e| format!("claude mcp remove failed: {}", e))?;
+                            if !rm.status.success() {
+                                return Err(format!("claude mcp remove failed: {}\n  try: claude mcp remove --scope user doug && {}", String::from_utf8_lossy(&rm.stderr).trim(), by_hand));
+                            }
+                            let readd = std::process::Command::new(c).args(add).output().map_err(|e| format!("claude mcp add failed: {}", e))?;
+                            if !readd.status.success() {
+                                return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&readd.stderr).trim(), by_hand));
+                            }
+                            println!("MCP server  updated in Claude Code ({} -> {})", cmd, exe);
+                        }
+                        _ => println!("MCP server  was there already (claude mcp get doug shows it)"),
+                    }
+                }
+                Some((_, o)) => return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
                 None => return Err(format!("the skill is in place, but no `claude` command was found to add the MCP server\n  with Claude Code installed, run: {}", by_hand)),
             }
             println!("\nOpen a new Claude Code session and ask: \"draw me a fox in pixel art, with a walk\".");
             Ok(())
         }
-        _ => Err("usage: doug setup [claude]".to_string()),
+        ["agy"] => {
+            let to = home.join(".gemini").join("config").join("skills").join("doug-sprites");
+            write_skill(&to)?;
+            println!("skill       {}", shown(&to, "SKILL.md"));
+            let add = ["mcp", "add", "doug", exe.as_str(), "mcp"];
+            let ran = ["agy", "agy.cmd"].iter().find_map(|c| std::process::Command::new(c).args(add).output().ok());
+            let by_hand = format!("agy mcp add doug \"{}\" mcp", exe);
+            match ran {
+                Some(o) if o.status.success() => println!("MCP server  added to Antigravity, for every project"),
+                Some(o) => return Err(format!("agy mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
+                None => return Err(format!("the skill is in place, but no `agy` command was found to add the MCP server\n  with Antigravity CLI installed, run: {}", by_hand)),
+            }
+            println!("\nOpen a new Antigravity session and ask: \"draw me a fox in pixel art, with a walk\".");
+            Ok(())
+        }
+        _ => Err("usage: doug setup [claude|agy]".to_string()),
     }
 }
 
-/// The agent skill's files, written from inside the program over an earlier copy of the same skill.
+/// The agent skill's files, written from inside the program over an earlier copy of the same skill,
+/// removing files an older version had that are no longer in the skill.
 fn write_skill(to: &std::path::Path) -> Result<(), String> {
     if to.exists() && !std::fs::read_to_string(to.join("SKILL.md")).map_or(false, |t| crate::setup::is_ours(&t)) {
         return Err(format!("not touched: {} is there and is not this skill", to.display()));
     }
+    let keep: std::collections::HashSet<&str> = crate::setup::SKILL.iter().map(|(n, _)| *n).collect();
     for (name, text) in crate::setup::SKILL {
         let p = to.join(name);
-        let dir = p.parent().unwrap_or(to);
-        std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&p, text.replace("\r\n", "\n"))).map_err(|e| format!("{}: {}", p.display(), e))?;
+        crate::io::write_atomic(&p, text.replace("\r\n", "\n").as_bytes()).map_err(|e| format!("{}: {}", p.display(), e))?;
+    }
+    prune_skill(to, to, &keep)?;
+    Ok(())
+}
+
+fn prune_skill(dir: &std::path::Path, root: &std::path::Path, keep: &std::collections::HashSet<&str>) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    for entry in entries {
+        let p = entry.map_err(|e| format!("{}: {}", dir.display(), e))?.path();
+        if p.is_dir() {
+            prune_skill(&p, root, keep)?;
+            if std::fs::read_dir(&p).map_or(false, |mut r| r.next().is_none()) {
+                std::fs::remove_dir(&p).map_err(|e| format!("{}: {}", p.display(), e))?;
+            }
+        } else if let Ok(rel) = p.strip_prefix(root) {
+            let name = rel.to_string_lossy().replace('\\', "/");
+            if !keep.contains(name.as_str()) {
+                std::fs::remove_file(&p).map_err(|e| format!("{}: {}", p.display(), e))?;
+            }
+        }
     }
     Ok(())
 }
@@ -3322,6 +3384,35 @@ mod tests {
         assert!(watch_render_once(&png_opts).is_err());
         std::fs::write(&chr, good).unwrap();
         assert!(watch_render_once(&png_opts).is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_skill_updates_prunes_stale_files_and_guards_foreign_dir() {
+        let dir = temp_dir("skill");
+        let foreign = dir.join("foreign");
+        std::fs::create_dir_all(&foreign).unwrap();
+        std::fs::write(foreign.join("SKILL.md"), "---\nname: other-skill\n---\n").unwrap();
+        assert!(write_skill(&foreign).unwrap_err().contains("not touched"));
+        assert!(foreign.join("SKILL.md").exists());
+
+        let ours = dir.join("doug-sprites");
+        write_skill(&ours).unwrap();
+        let stale = ours.join("old").join("gone.md");
+        std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
+        std::fs::write(&stale, "stale").unwrap();
+        std::fs::write(ours.join("obsolete.txt"), "stale").unwrap();
+        std::fs::write(ours.join("reference/model.md"), "outdated").unwrap();
+
+        write_skill(&ours).unwrap();
+        assert!(!stale.exists());
+        assert!(!ours.join("old").exists());
+        assert!(!ours.join("obsolete.txt").exists());
+        let model = std::fs::read_to_string(ours.join("reference/model.md")).unwrap();
+        let expected = crate::setup::SKILL.iter().find(|(n, _)| *n == "reference/model.md").unwrap().1.replace("\r\n", "\n");
+        assert_eq!(model, expected);
+        assert!(ours.join("SKILL.md").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

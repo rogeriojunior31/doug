@@ -58,6 +58,9 @@ VS Code: in .vscode/mcp.json of a project
 Codex
   codex mcp add doug -- {} mcp
 
+Antigravity (does it for you: the agent skill and the MCP server)
+  doug setup agy
+
 Any other app that takes MCP servers: the command is {} with the argument mcp (and --dir FOLDER, where
 its files go, when the app has no project folder). When a config file already has servers, add only the
 \"doug\" entry beside them.

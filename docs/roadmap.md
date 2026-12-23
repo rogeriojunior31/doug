@@ -724,6 +724,11 @@ Today the body barely moves in an attack and turned limbs carry their light with
   slopes, even silhouette steps, steady loops.
 - [x] One command to connect an agent (`doug setup claude`), the skill inside the program, and an MCP
   server that is enough by itself (edits, scenes, reading, ready requests).
+- [x] Antigravity connected the same way: `doug setup agy` writes the skill to
+  `~/.gemini/config/skills/doug-sprites` and runs `agy mcp add` (which adds or updates, so a run
+  after an update moves the server to the new program); `.agents/skills.json` loads the skill in a
+  Doug checkout. Setup now writes the skill's files whole and removes files an older skill left,
+  and `doug setup claude` moves its server to a new program path. Not yet: a test that runs `agy`.
 - [x] The installers and the release workflow: each archive is installed and draws a golem on Windows,
   Linux and macOS (Apple chip) before the draft release is made.
 - [x] The live page (`doug live`, `doug_live`): follows the agent from the first sketch, plays and steps

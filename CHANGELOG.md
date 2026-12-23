@@ -20,6 +20,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `require ... in CLIP` with a clip seen from several sides (`dirs=`) looked for a clip of that
   very name and never found it; it now asks it of every way (`lunge-right`, `lunge-left`, ...).
 
+### Added (Antigravity setup)
+
+- `doug setup agy`: installs `skills/doug-sprites` into `~/.gemini/config/skills/doug-sprites` and
+  adds the MCP server via `agy mcp add` (and `doug setup` lists it).
+- `doug setup claude|agy` writes skill files atomically and removes stale files and empty folders
+  left by older versions; `doug setup claude` also updates the registered MCP command path when it
+  changed (instead of leaving an older path behind).
+- `.agents/skills.json`: Antigravity (`agy`) discovers `skills/doug-sprites` automatically when
+  opening this repository.
+- Documented Antigravity skill and MCP setup in `README.md`, `docs/getting-started.md`,
+  `docs/sprites.md` and `skills/doug-sprites/SKILL.md`.
+
 ### Added (the Godot bridge, phase 2)
 
 - `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ`: what `--scene` reads when

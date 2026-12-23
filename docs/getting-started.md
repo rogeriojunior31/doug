@@ -27,6 +27,7 @@ needs: starters, the language and the agent skill.
 
 ```text
 doug setup claude             Claude Code: installs the skill and adds the MCP server
+doug setup agy                Antigravity: installs the skill and adds the MCP server
 doug setup                    prints what to paste for the others
 ```
 
@@ -37,12 +38,17 @@ doug setup                    prints what to paste for the others
 | Cursor | Paste it in `.cursor/mcp.json` of the project, or `~/.cursor/mcp.json` |
 | VS Code | Paste it in `.vscode/mcp.json` of the project |
 | Codex | Run the `codex mcp add` line it prints |
+| Antigravity (`agy`) | `doug setup agy`, then open a new session (in a Doug checkout `.agents/skills.json` also loads the skill automatically) |
 | Another | Any app that takes MCP servers: the command is `doug` with the argument `mcp`, and `--dir FOLDER` when the app has no project folder |
 
 If a config file already lists servers, add only the `"doug"` entry beside them.
 
 `doug setup claude` changes two things: the folder `~/.claude/skills/doug-sprites`, and a `doug` entry
 in Claude Code's own list. To undo it, run `claude mcp remove --scope user doug` and delete the folder.
+
+`doug setup agy` changes `~/.gemini/config/skills/doug-sprites` and adds `doug` to
+`~/.gemini/config/mcp_config.json` via `agy mcp add`. To undo it, run `agy mcp remove doug` and
+delete the folder.
 
 ## 3. Ask
 
@@ -56,6 +62,9 @@ No need to know the format. For example:
 
 In Claude Code the server also adds ready requests to the `/` menu: `/mcp__doug__draw`,
 `/mcp__doug__animate` and `/mcp__doug__scene`.
+
+In Antigravity (`agy`), open a new session after adding the server or skill; `agy mcp list` confirms
+that `doug` is enabled.
 
 What helps: say what it is for (a game, a sticker, an avatar), how big, seen from where (the side,
 above), and two or three traits that make it *this* character. Then ask for changes as you would to
@@ -104,12 +113,13 @@ Change the file, make it again. Every line and option is in [sprites.md](sprites
 | What you see | Why, and what to do |
 |---|---|
 | `doug` is not recognised | It is not on your PATH: run `.\install.ps1 -AddPath` (Windows) or add the folder the installer names, then open a new terminal |
-| The app does not list doug | Restart it. In Claude Code, `claude mcp list` shows whether it connects |
+| The app does not list doug | Restart it (or open a new session). In Claude Code, `claude mcp list` shows whether it connects; in Antigravity, `agy mcp list` shows whether it is enabled |
 | "no `claude` command was found" | Claude Code is not installed for this terminal; the skill is in place, and the message has the line to run later |
 | The app works, but I cannot find the files | Ask the agent for the full path; `doug_read` with no file lists what is in its folder |
 | The live page says Disconnected | The `doug live` command, or the agent's session that opened it, ended: start it again |
 | Files land in a strange folder | Add `"--dir", "YOUR FOLDER"` after `"mcp"` in the app's config |
 | `not touched: ... is not this skill` | A different skill has that folder name: move it, then run setup again |
 
-To update: `git pull`, install again, and run `doug setup claude` again (it renews the skill). Close
-the apps that use Doug first.
+To update: `git pull`, install again, and run `doug setup claude` or `doug setup agy` again (it renews
+the skill atomically, removes files older versions left behind, and updates the MCP binary path if it
+changed). Close the apps that use Doug first.

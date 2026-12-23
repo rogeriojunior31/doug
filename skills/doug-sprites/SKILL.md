@@ -189,7 +189,7 @@ the same frame.
 
 ## More
 
-- `doug setup` prints how to connect Claude, Cursor, VS Code, Codex or another app to the MCP server.
+- `doug setup` prints how to connect Claude, Cursor, VS Code, Codex, Antigravity or another app to the MCP server.
 - [reference/game.md](reference/game.md): a character for a game, from timing to Godot; `scripts/` checks and exports a cast.
 - [reference/model.md](reference/model.md): bodies from solids, in order, and what goes wrong.
 - [reference/motion.md](reference/motion.md): timing and clip recipes for drawings made by hand (groups, bones).
