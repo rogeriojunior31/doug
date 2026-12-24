@@ -379,16 +379,18 @@ pub(crate) fn matches(s: &Sprite, sel: &Sel, x: i32, y: i32, ch: char, depth: us
     if ch == EMPTY || depth > 8 {
         return false;
     }
-    if let Some(g) = &sel.group {
-        match s.groups.get(g) {
-            Some(gs) if matches(s, gs, x, y, ch, depth + 1) => {}
-            _ => return false,
-        }
-    }
-    sel.chars.as_ref().map_or(true, |c| c.contains(ch))
+    // The cheap tests first; the group (a map lookup and a recursion) only for cells that pass.
+    if !(sel.chars.as_ref().map_or(true, |c| c.contains(ch))
         && sel.not.as_ref().map_or(true, |c| !c.contains(ch))
         && within(y, sel.rows)
-        && within(x, sel.cols)
+        && within(x, sel.cols))
+    {
+        return false;
+    }
+    match &sel.group {
+        Some(g) => matches!(s.groups.get(g), Some(gs) if matches(s, gs, x, y, ch, depth + 1)),
+        None => true,
+    }
 }
 
 /// Moves (or with `by` None, takes away) the cells `pick` selects; each cell left behind is filled.
@@ -1852,23 +1854,14 @@ fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool
     let rig = s;
     let mut g = pose(s, f, clip.room)?;
     let s = look;
-    // The frame's own colours and lamp, on a copy of the sprite only when it has any.
-    let own;
-    let sp = if f.recolor.is_empty() && f.lamp.is_none() {
-        s
-    } else {
-        let mut c = s.clone();
-        for &(ch, rgb) in &f.recolor {
-            c.regions.insert(ch, Region::Flat(rgb));
-        }
-        if let Some(l) = &f.lamp {
-            c.lamp = l.clone();
-        }
-        own = c;
-        &own
+    // The frame's own colours and lamp, handed to the style (no copy of the sprite).
+    let recol: Vec<(char, Region)> = f.recolor.iter().map(|&(ch, rgb)| (ch, Region::Flat(rgb))).collect();
+    let lit = match &f.lamp {
+        Some(l) => l.as_ref(),
+        None => s.lamp.as_ref(),
     };
     let (w, h) = (g.w, g.h);
-    let mut body = style::apply(sp, &g, odd);
+    let mut body = style::apply_with(s, &g, odd, &recol, lit);
     let (dx, mut dy) = f.shift;
     // The floor holds the feet: a body shifted past the sprite's bottom keeps its lowest rows and
     // everything above them comes down onto them, measured on the shaded body (with its outline).
@@ -1895,7 +1888,7 @@ fn render_frame(s: &Sprite, look: &Sprite, clip: &Clip, f: &ClipFrame, odd: bool
             }
             g.cells = p;
             dy -= over;
-            body = style::apply(sp, &g, odd);
+            body = style::apply_with(s, &g, odd, &recol, lit);
         }
     }
     if let Some((k, edge)) = f.dissolve {

@@ -749,6 +749,11 @@ Today the body barely moves in an attack and turned limbs carry their light with
 
 ## Open points (not yet assigned)
 
+- [ ] `revenant.char`'s `sleep`, `hello` and `yawn` clips select char `F`, which its drawing does
+  not have (`doug make` warns `nothing`); it comes from the app's own data.
+- [ ] The humanoid template's spear held in front (`hold=hand`) crosses the condor head's face;
+  the examples now hold it at the side (`hold=side`). Nothing warns when a part covers a face.
+
 - [ ] Angle sheets redraw straight items drawn along a pixel axis; slanted or curved weapons are
   turned with cleanEdge and want approved `angle` blocks. `turn` operations and `piece` items
   (the converted warriors) do not use sheets.

@@ -5,6 +5,7 @@ For a small character (under about 30 px), where each pixel is a decision.
     region C RAMP            char C is shaded from a ramp (`pass shade`)
     region C RAMP tone=N     always step N, 0 the darkest
     region C #rrggbb         one flat colour
+    region C gen:#rrggbb     a ramp made round any colour (`:N` steps; else the file's usual count)
     rows ... end             the main drawing, one row a line: `3. 4h` is 3 empty and 4 `h`;
                              `..hhk` is five pixels as written
     view NAME ... end        another drawing

@@ -29,7 +29,7 @@ cp "$DOUG_REPO/skills/doug-sprites/starter/goblin.char" imp.char
 From the template instead (a plain file you then edit; its paths already point into the repo):
 
 ```sh
-doug new "$DOUG_REPO/examples/vults/humanoid.char" --set name=hero --set head=head-condor --set weapon=spear --set cloth=wine -o hero.char
+doug new "$DOUG_REPO/examples/vults/humanoid.char" --set name=hero --set head=head-condor --set weapon=spear --set hold=side --set cloth=wine -o hero.char
 ```
 
 Rename it on its `sprite NAME WxH` line.
@@ -45,7 +45,8 @@ grep -qi ff00ff imp.txt && echo "magenta: a char has no region line" || echo "no
 ```
 
 Open `imp.png` with your image-reading tool and describe what you see: silhouette, face, where the
-light falls, any stray or missing pixel. Magenta pixels are chars with no `region` line.
+light falls, any stray or missing pixel. Magenta pixels are chars with no `region` line;
+`doug make imp.char` also lists them, and any group a line names that does not exist (`nothing`).
 
 **Done when** you have looked at the PNG, written down every flaw you see (or "none"), and the
 grep prints `no magenta`.

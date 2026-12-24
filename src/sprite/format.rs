@@ -351,6 +351,37 @@ fn drawn(text: &str, load: &Loader, only: Option<&[String]>) -> Result<Sprite, S
     if s.w == 0 || s.h == 0 {
         return Err("missing `sprite NAME WxH` line".to_string());
     }
+    // A free colour in place of a ramp's name (`region c gen:#3a7a4a[:steps]`, or a slot set to
+    // it): a ramp generated round it, as long as the file's usual ramp, so the style shades it.
+    let usual = {
+        let mut lens: Vec<usize> = s.ramps.values().map(|r| r.len()).collect();
+        lens.sort();
+        let mut best = (0usize, 5usize);
+        for &l in &lens {
+            let n = lens.iter().filter(|&&m| m == l).count();
+            if n > best.0 {
+                best = (n, l);
+            }
+        }
+        best.1
+    };
+    let free: Vec<String> = s
+        .regions
+        .values()
+        .filter_map(|r| match r {
+            Region::Ramp(n) | Region::Tone(n, _) if n.starts_with("gen:") && !s.ramps.contains_key(n) => Some(n.clone()),
+            _ => None,
+        })
+        .collect();
+    for n in free {
+        let rest = &n["gen:".len()..];
+        let (base, steps) = match rest.rsplit_once(':') {
+            Some((b, k)) => (b, k.parse::<usize>().ok().filter(|k| (2..=16).contains(k)).ok_or_else(|| format!("{}: steps is a whole number from 2 to 16", n))?),
+            None => (rest, usual),
+        };
+        let base = super::hex(base).ok_or_else(|| format!("{}: a free colour is gen:#rrggbb or gen:#rrggbb:STEPS", n))?;
+        s.ramps.insert(n.clone(), super::ramp::generate(base, steps, 20.0, 0.45, None));
+    }
     for (ch, r) in &s.regions {
         if let Region::Ramp(n) | Region::Tone(n, _) = r {
             if !s.ramps.contains_key(n) {

@@ -31,7 +31,9 @@ end
 - Timing: 80 to 150 ms for motion frames, 300 to 900 ms for held poses (about 300 ms at most in a
   looping idle, so it never reads as frozen), 40 to 60 ms for a fast swing.
 
-**See what a group selects** with a probe clip: an unknown char renders magenta.
+**See what a group selects** with a probe clip: an unknown char renders magenta. A group or char
+that a clip, `follow` or `bone` names but the file never defines selects nothing, so the part
+never moves: `doug make` warns `nothing` and names the nearest group.
 
 ```text
 clip probe
