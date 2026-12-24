@@ -296,15 +296,43 @@ version: the game's (4.8), pinned in CI too.
   for a renamed one (it used to hang: a script error never reached `quit`), and a scene in format
   999 prints "run doug godot-init". On GitHub the first run on main was green in 2.5 minutes:
   225 tests, the duelist and the golem checked in Godot 4.8 on Linux.
+- [x] **The plan's checks that were only run by hand, now in `check.sh` and the tests.** The feet
+  of every idle clip within 5 px of the origin, with and without `--fit-top` (a foot lifted 10 px
+  in the scene is caught); a renamed `Hitbox` fails `check.sh` with "no node Hitbox", in CI too; a
+  scene in format 2 (not only 999) makes the addon speak; `render.rs` tests `area_except(chest,
+  skip=[hand.R, head])` on the duelist's lunge: no capsule of the blade or the head.
 - [ ] **Phase 6 (the game's repository), a playable duel on the scene.** Two duelists from
   `duelist.doug.tscn` (an inherited scene), hit on hurt freezes both by `hitstop_ms`, blade on
   blade in the active window is a parry; a headless test of both. Done when: both cases pass,
   changing the lunge's timing in the `.char` changes the game with `build --watch` running, and
-  the game has no script reading `points`, `areas` or `hulls`.
+  the game has no script reading `points`, `areas` or `hulls`. Found before starting (2026-12-24),
+  the plan written for a new repository meets a game that has grown: its fight core is
+  `core/combat_core.gd` (the plan said `nucleo/luta.gd`), it already has fighters, modes and
+  headless tests, and it has no `addons/doug/` yet. So the phase is fitted to it: `doug
+  godot-init .` in the game, a copy of the duelist (with `event=hit`, `point tip`, `require`,
+  `game`) and an `art/JOBS` line exporting it with `--scene`; a fighter inheriting
+  `duelist.doug.tscn` driven by the core's states; the rules (hit, block, parry in its frames,
+  simultaneous blows and who has the turn) stay in the core, never in the fighter's script; the
+  four headless cases of the plan (open hit with freeze, parry 3 frames early, double hit without
+  the turn, only one hurt with it), the fourth skipped while the core has no turn. No game script
+  reads `metadata/points`, `areas` or `hulls` today. Needs first: Doug on the PATH (below).
+- [ ] **Doug on the PATH, one installed program.** Phase 6 runs `doug` from the game's folder
+  (`doug build art/JOBS --watch`), and the plan takes it as installed. Today `doug` is not on
+  the PATH: the agents use the repository's `target/release/doug.exe` and an older copy in
+  `%LOCALAPPDATA%\Programs\doug`. Done when: one command builds and installs the current Doug
+  where the shell finds it (Windows, and the same idea for Linux and macOS), `doug --version`
+  from any folder says the repository's version, the MCP servers point at it, and an update
+  replaces it while a server runs it.
 - [ ] **Phase 7 (optional), a pose cache for the edit loop.** Model drawing is 60-70% of an
   export (93-113 ms of the duelist); inside `build --watch` a pose already drawn is not drawn
   again. Done when: changing one duration of the lunge shows `model drawn` under 40 ms, the
   output is byte-identical and `DOUG_FULL=1` regression passes. Left out if the bytes differ.
+  How (from the plan): in `model::build`, a key per pose (a hash of the model's text without its
+  clip lines and of its included files, `format!("{:?} {}", pose, yaw)` as `export_one` already
+  keys poses, `w`, `h` and the ramps' steps); the picture kept before the region chars are chosen
+  (that choice still runs over every picture, cached or not, so the order stays the same); on only
+  when `share_drawings` > 0, with a memory ceiling (the poses of the last N models); the fixed views
+  (show main, front, side, back: 17 ms, each solid drawn alone to count pixels) cached too.
 - Next, after the bridge: the packed material (palette, normals, glow) attached to the scene; an
   `AnimatedSprite3D` scene; stages (layers, parallax, `--haze`, `lint tile`) exported for Godot.
 

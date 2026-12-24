@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the Godot bridge, the plan's last checks)
+
+- `tools/godot/check.sh` also checks what was only checked by hand: in every idle clip the
+  duelist's feet stand within 5 px of the scene's origin, with and without `--fit-top 10`; a
+  scene with a renamed `Hitbox` fails the check (so CI shows it red); a scene in format 2 makes
+  the addon say "run doug godot-init". A test in `src/model/render.rs`: in every frame of the
+  duelist's lunge, the chest less the sword hand and the head holds none of their capsules.
+
 ### Added (the Godot bridge, phase 5)
 
 - Every Godot resource and scene says its format and Doug: `metadata/doug_format` (1) and

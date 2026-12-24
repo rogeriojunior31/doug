@@ -1202,7 +1202,9 @@ output (run `doug godot-init` again). `doug godot-init DIR` writes `DIR/addons/d
 updating Doug): `class_name DougCharacter`, `signal doug_event(name, clip, frame)`, `play(clip)`
 and `hitstop_ms(clip, frame)`. `tools/godot/check.sh` (`GODOT=` names the program) exports two
 characters into a temporary project, imports it headless and compares every clip's frame,
-polygons, their on and off, and points with the JSON.
+polygons, their on and off, and points with the JSON; in an idle clip a foot point stands within
+5 px of the origin, with and without `--fit-top`. A scene whose `Hitbox` is renamed must fail it,
+and one in a newer format must make the script speak.
 
 **Frame data.** A blow's startup, active and recovery, as a fighting game counts them at 60 frames a
 second: the frames before its first frame with an event whose name starts with `hit`, from there

@@ -1,7 +1,8 @@
 # Checks a scene of `doug export --scene` against the JSON it was made from: for every clip and
 # frame, the sprite's animation and frame, each hit and hurt polygon (the JSON's hull less the
-# origin), whether it is on, and each point. Run by tools/godot/check.sh:
-#   godot --headless --path PROJECT -s check.gd -- res://art/duelist.doug.tscn res://art/duelist.json
+# origin), whether it is on, and each point; in idle clips a foot point is on the ground
+# (within 5 px of y 0; with a third argument `feet`, one must be there). Run by tools/godot/check.sh:
+#   godot --headless --path PROJECT -s check.gd -- res://art/duelist.doug.tscn res://art/duelist.json [feet]
 # Prints "godot: ok" or every difference, and quits with 1 on any.
 extends SceneTree
 
@@ -45,6 +46,7 @@ func _initialize() -> void:
 	var hurt: Array = ch.get_node("Hurtbox").get_children().map(func(n): return n.name)
 	var frames: Array = sheet.frames
 	var clips := 0
+	var feet := 0
 	for tag in sheet.meta.frameTags:
 		clips += 1
 		var clip: String = tag.name
@@ -95,6 +97,11 @@ func _initialize() -> void:
 				var want := Vector2(points[key][0], points[key][1]) - origin
 				if m.position.distance_to(want) > 0.06:
 					fault("%s %d: point %s at %s, the JSON %s" % [clip, k, key, m.position, want])
+				# The origin is the ground between the feet: standing, they are on it.
+				if clip.begins_with("idle") and String(key).begins_with("foot") and absf(m.position.y) > 5.0:
+					fault("%s %d: %s %.1f px off the ground" % [clip, k, key, m.position.y])
+				if clip.begins_with("idle") and String(key).begins_with("foot"):
+					feet += 1
 			at += dur
 		# Every event a call on the method track.
 		var calls := 0
@@ -107,6 +114,8 @@ func _initialize() -> void:
 			fault("%s: length %f, the JSON %f" % [clip, anim.length, at / 1000.0])
 	if clips == 0:
 		fault("no clips")
+	if args.size() > 2 and args[2] == "feet" and feet == 0:
+		fault("no foot point in an idle clip to stand on")
 	if faults == 0:
 		print("godot: ok (%d clips, %d frames)" % [clips, frames.size()])
 	else:

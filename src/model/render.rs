@@ -618,6 +618,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_duelists_chest_less_the_sword_hand_and_head_holds_neither() {
+        let duelist = crate::spec::STARTERS.iter().find(|s| s.0 == "duelist").expect("a starter").1;
+        let s = crate::sprite::format::parse(duelist, &|_| Err("none".into())).unwrap();
+        let m = s.model.as_ref().expect("a model");
+        let at = |n: &str| m.joints.iter().position(|j| j.name == n).expect("a joint");
+        let (chest, hand, head) = (at("chest"), at("hand.R"), at("head"));
+        let lunge = s.clips.iter().find(|c| c.name == "lunge-right").expect("a lunge");
+        for f in &lunge.frames {
+            let (pose, yaw) = f.posed.as_ref().expect("posed");
+            let all = area(m, pose, *yaw, chest);
+            let body = area_except(m, pose, *yaw, chest, &[hand, head]);
+            // The chest alone still carries the sword and the head; less them, none of their
+            // capsules is left, and something of the chest is.
+            let (blade, skull) = (area(m, pose, *yaw, hand), area(m, pose, *yaw, head));
+            assert!(blade.iter().all(|c| all.contains(c)) && skull.iter().all(|c| all.contains(c)));
+            assert!(!body.is_empty() && body.len() < all.len());
+            assert!(body.iter().all(|c| !blade.contains(c) && !skull.contains(c)), "{:?}", body);
+        }
+    }
+
+    #[test]
     fn tones_climb_with_the_light_and_stay_in_the_ramp() {
         for n in 1..9 {
             let t: Vec<usize> = (-10..=12).map(|v| tone(v as f64 / 10.0, n)).collect();
