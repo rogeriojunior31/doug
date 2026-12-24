@@ -63,4 +63,5 @@ jobs:
             --submit --token "$WINGET_TOKEN"
       - name: no token
         if: env.WINGET_TOKEN == ''
-        run: echo "::notice::no WINGET_TOKEN secret: winget was not told about $TAG (docs/development.md, Releasing)"
+        run: |
+          echo "::notice::no WINGET_TOKEN secret, so winget was not told about $TAG (docs/development.md, Releasing)"
