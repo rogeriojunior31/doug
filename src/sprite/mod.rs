@@ -68,6 +68,17 @@ pub struct Mark {
     pub ch: char,
 }
 
+/// A `game` line: the joints whose polygons hit and are hit, the points, the polygons' corners
+/// and the game's ticks a second.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Game {
+    pub hit: Vec<String>,
+    pub hurt: Vec<String>,
+    pub points: Vec<String>,
+    pub hull: Option<usize>,
+    pub ticks: Option<f64>,
+}
+
 /// One character or template, as its file describes it.
 #[derive(Clone, Debug, Default)]
 pub struct Sprite {
@@ -108,6 +119,9 @@ pub struct Sprite {
     /// What a game needs of the file (`require clips A,B` and `require event NAME in A,B`): the
     /// clips, and the event each must have; `doug check` fails when one is missing.
     pub requires: Vec<(Vec<String>, Option<String>)>,
+    /// What a game reads from the sheet (`game hit= hurt= points= hull= ticks=`): an export with
+    /// `--scene` takes each from here unless its command line names it.
+    pub game: Option<Game>,
     /// `require colours N`: the most colours the drawing and its clips may use together (a game's
     /// indexed palette).
     pub colours: Option<usize>,
@@ -151,11 +165,13 @@ pub struct Frame {
 }
 
 impl Sprite {
-    /// What the file's `require` lines ask that it lacks, a line each.
+    /// What the file's `require` lines ask that it lacks, a line each. A clip with `dirs=` is
+    /// required in every way it is seen (`lunge` is `lunge-right`, `lunge-left`, ...).
     pub fn unmet(&self) -> Vec<String> {
         let mut out = Vec::new();
         for (clips, event) in &self.requires {
-            for n in clips {
+            for n in clips.iter().flat_map(|n| self.clip_names(Some(std::slice::from_ref(n)))) {
+                let n = &n;
                 match (self.clips.iter().find(|c| &c.name == n), event) {
                     (None, _) => out.push(format!("require: no clip '{}'", n)),
                     (Some(c), Some(e)) if !c.frames.iter().any(|f| f.events.contains(e)) => out.push(format!("require: clip '{}' has no frame with event={}", n, e)),

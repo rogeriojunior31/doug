@@ -118,11 +118,20 @@ pub fn mask(m: &Model, w: usize, h: usize, pose: &Pose, yaw: f64, joints: &[usiz
 /// `[x0, y0, x1, y1, r]` (a limb or blade a capsule a segment; any other shape the circle round it).
 /// A game's hit area: the weapon's own shape, behind the body or not.
 pub fn area(m: &Model, pose: &Pose, yaw: f64, joint: usize) -> Vec<[f64; 5]> {
+    area_except(m, pose, yaw, joint, &[])
+}
+
+/// As `area`, but what hangs from a joint of `skip` is left out (that joint and the ones under it):
+/// a body's hurt area without the hand that holds the sword, or without the cape.
+pub fn area_except(m: &Model, pose: &Pose, yaw: f64, joint: usize, skip: &[usize]) -> Vec<[f64; 5]> {
     let cam = Camera::new(m, yaw);
     let pl = pose.places(&m.joints);
     let under = |mut j: usize| loop {
         if j == joint {
             return true;
+        }
+        if skip.contains(&j) {
+            return false;
         }
         match m.joints[j].parent {
             Some(p) => j = p,

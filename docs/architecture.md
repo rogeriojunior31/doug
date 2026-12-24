@@ -47,7 +47,7 @@ module computes.
 | `sprite/validate.rs` | Selections that select nothing (a group or char that does not exist, with the nearest group) and chars with no region; `doug make` reports the first as `nothing` |
 | `sprite/template.rs` | Slots, `${...}`, `extends`, part libraries, `place`, expansion to a plain `.char` |
 | `model/` | Models: joints and stances (`pose.rs`), solids as distance functions (`solid.rs`), drawing one pose at final size and blade smears (`render.rs`), the `model` block's lines (`parse.rs`), vectors and quaternions (`vec.rs`). `mod.rs::turn_clips` makes a `dirs=` clip one a way, `pose.rs::hang` swings loose joints, `render.rs::face` draws faces, `render.rs::hits` gives each pixel its solid and normal from one trace (normals and masks share it), `even`, `even_edges` and `settle` clean blades, silhouettes and loops, `Pin`s place `on=` items. `mod.rs::build` runs when a file is read and turns `show` lines and clip `stance`s into the sprite's rows and views (`CLIP#FRAME`), so nothing downstream knows about models |
-| `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`: a `plan` packs a sheet once, `pixels` lays any sheet of the same frames on it), the packed sheet (`packed`: palette index, normal and shine in one RGBA texture, and its palette), Godot's `SpriteFrames` from an Aseprite JSON (`godot`) |
+| `adapt/` | Other programs' formats, never called by the sprite core: JSON (`json`), the app sheet format in and out (`appsheet`), Aseprite sheet JSON (`aseprite`: a `plan` packs a sheet once, `pixels` lays any sheet of the same frames on it), the packed sheet (`packed`: palette index, normal and shine in one RGBA texture, and its palette), Godot's `SpriteFrames` and ready character scene (`.doug.tscn`) from an Aseprite JSON (`godot`) |
 
 ## How a frame is made
 
@@ -65,6 +65,12 @@ module computes.
 
 - `tools/doug/regress.sh`: unit tests and every recorded frame (see development.md).
 - `tools/doug/skill_check.sh`: runs the agent skill's commands as written.
+- `godot/addons/doug/doug_character.gd`: the runtime script of the exported scenes, built into the
+  program and written into a Godot project by `doug godot-init`.
+- `tools/godot/check.sh` (and `check.gd`): exports characters as scenes into a temporary Godot
+  project and checks them in Godot headless against their JSON (`GODOT=`), and that a scene in a
+  newer format is reported; `.github/workflows/ci.yml` runs it and the unit tests on every push,
+  on Godot 4.8. What it checks is the contract in `godot.md` (`FORMAT` in `adapt/godot.rs`).
 - `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones, angle
   sheets are faithful at every angle and drawn entries are not cut;
   `regress.sh` runs it on the examples.

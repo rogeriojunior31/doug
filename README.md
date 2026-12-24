@@ -38,6 +38,7 @@ If the system blocks the script or the program: [getting started](docs/getting-s
 
 ```text
 doug setup claude             Claude Code: the agent skill and the MCP server, done for you
+doug setup agy                Antigravity: the agent skill and the MCP server, done for you
 doug setup                    what to paste for Claude Desktop, Cursor, VS Code, Codex and others
 ```
 

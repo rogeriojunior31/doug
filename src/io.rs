@@ -2,6 +2,35 @@
 
 use crate::sprite::{Frame, Rgb};
 
+/// Writes `bytes` to `path` whole or not at all, its folder made if missing: a uniquely named
+/// `.NAME.PID.N.tmp` beside it, renamed over it. A program watching the file (Godot's editor
+/// reimporting) never reads half of it. On Windows a reader or an antivirus may hold the file
+/// for a moment: the rename is tried a few times before giving up.
+pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let name = path.file_name().map_or_else(|| "out".into(), |n| n.to_string_lossy().into_owned());
+    let tmp = path.with_file_name(format!(".{}.{}.{}.tmp", name, std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    std::fs::write(&tmp, bytes)?;
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(_) if tries < 4 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(25 * tries));
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+        }
+    }
+}
+
 /// A frame enlarged `scale` times (nearest neighbour) as RGBA bytes, empty pixels transparent.
 pub fn rgba(f: &Frame, scale: usize) -> (usize, usize, Vec<u8>) {
     let (w, h) = (f.w * scale, f.h * scale);

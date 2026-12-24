@@ -222,6 +222,92 @@ Done when: lint (every frame, `--ground #1b1a22`) and `check --motion` pass with
 at zero; the gallop's six frames are shown zoomed; the README shows the gallop over water at
 night; `regress.sh` passes.
 
+## The Godot bridge (2026-12-23)
+
+Saving a `.char` rewrites the character's scene inside the Godot project in under a second, and
+the editor reloads it: sprite, animations, the weapon's hitbox, the body's hurtbox, points and
+events, the feet on the ground. The game instances the scene and listens to signals; no script
+of the game puts anything together. Doug is already fast (a duelist exports in 0.16 s, a cast of
+4 in 0.3 s on 4 cores): the slow part is the way to the game. Measured on 0.2.2 (64d428a).
+
+Phases run in this order: 3, 1, 2, 4, 5, 6, 7 (the origin first, so the scene and its Godot check
+are born with it). One phase a branch (`fase-N`), its "Done when" run before the next. The game
+side (phase 6) lives in the game's own repository; Doug's tests use its own examples. Godot
+version: the game's (4.8), pinned in CI too.
+
+- [x] **Phase 3, origin at the feet.** The `.tres` origin is the drawing box's bottom middle
+  (the duelist: 56,92) while its model says `foot=56,68`: placed on the ground it floats 24 px.
+  The Aseprite JSON gains a `ground` slice whose pivot is `Model.foot` in the cell (doubled by
+  `--upscale 2`; checked with `--fit-top`, `canvas=` and `at=`); `sprite_frames` takes it when
+  there, else as before. Done when: the duelist's origin is `Vector2(56.0, 68.0)`, with and
+  without `--fit-top`; sprites without a model are unchanged. Done: 56,68 plain, with
+  `--fit-top` and `--trim`, 112,136 with `--upscale 2`; every clip's soles end 1 to 2 px under it
+  (their outline), where they ended 22 px above the old origin.
+- [x] **Phase 1, the character as a ready scene.** `doug export ... --scene` writes
+  `BASE.doug.tscn`: a `Node2D` root (`res://addons/doug/doug_character.gd`), an
+  `AnimatedSprite2D` (not playing, `centered = false`, offset = -origin), `Hitbox` and `Hurtbox`
+  (`Area2D`, one `CollisionPolygon2D` per joint; `--hurt JOINT,...`), `Points` (`Marker2D`s), an
+  `AnimationPlayer` (`callback_mode_process` physics, so areas and frames move on the same tick)
+  with a discrete track per sprite frame, polygon, point and `disabled` (on only on `hit` frames;
+  a frame with no polygon or under 3 corners stays disabled), and a method track calling
+  `_doug_event`. Hit-stop goes as `metadata/hitstop`, never frozen by itself. `--scene` implies
+  `--format aseprite --godot --hitstop data`, and `job_outputs` knows its outputs (`.png`,
+  `.tres`, `.doug.tscn`) from `--scene` alone. With `--scene` every `.tres` written (the side
+  sheets `_p`, `_n`, `_fx`, `_mask` too) leaves out points, areas and hulls; without it the
+  output is byte-identical. The scene uses the colour sheet; `--packed` keeps its own `.tres` for
+  a shader, chosen by the game. `doug godot-init DIR` writes the addon (`DougCharacter`:
+  `doug_event(name, clip, frame)`, `play`, `hitstop_ms`), built into the binary.
+  `tools/godot/check.sh` (with `GODOT=`) imports a temporary project and compares every clip's
+  frame, polygons and points with the JSON. Done when: tests and `regress.sh` pass, `check.sh`
+  prints `godot: ok`, and an export without `--scene` is byte-identical to before. Done: the
+  duelist (20 clips, 164 frames) and a golem with a hit (2 clips) pass in Godot 4.8; played live,
+  the golem's `doug_event("hit", "slam", 8)` fires on tick 39 (its startup is 38) with
+  `hitstop_ms` 90; every output without `--scene` (normals, packed, effects, mask, weapon) is the
+  same bytes. Found: the duelist's `chest` hurt polygon holds the arm and the sword (phase 4).
+- [x] **Phase 2, one command from save to Godot.** A `game hit= hurt= points= hull= ticks=` line
+  in the `.char` fills every one of those for `--scene` (a flag written on the line wins).
+  `-o` creates its folder. `io::write_atomic` writes a unique `.tmp` and renames it, retrying a
+  few times (on Windows the editor or an antivirus may hold the file for a moment).
+  `doug build JOBS --watch` re-exports what changed. For a side view the `game` card advises
+  `dirs=right` and mirroring in Godot with `scale.x = -1` on the root (never `flip_h`: it would
+  leave the areas, points and normals unmirrored). Done when: an export with only the `game` line
+  works into a missing folder, and a watch test sees the new `.doug.tscn` in under 1 s,
+  byte-identical to a cold export. Done: `export duelist.char --scene -o art/nao/existe/duelist.json`
+  with only `game hit=hand.R hurt=head,chest,hips points=foot.L,foot.R,hand.R ticks=60` in the
+  file; with `build --watch` running, a new lunge timing saved is in the scene 388 ms later, the
+  same bytes as a cold export, and Godot checks it (20 clips). A file saved while a round builds
+  starts the next round at once.
+- [x] **Phase 4, body and weapon apart; a blow has an active window.** `render::area` gives a
+  joint everything under it: the duelist's `chest` reaches the blade's tip. `area_except` stops at
+  the hit joints and the other hurt joints (`-JOINT` leaves cape or braid out), written as
+  `hurt`/`hurtHulls` per frame. The game's duelist (a copy, in the game) gets `point tip`,
+  `event=hit` and `require event hit in lunge`; Doug's own test uses one of its examples. Done
+  when: at the lunge's contact the hurt hulls stop short of the blade, `frame_data` is written,
+  and `doug check` fails when the hit event is taken away. Done: at the duelist's lunge contact
+  the body's polygons end at x 84.3, the blade at 103.2; `frame_data` is 21, 4, 33; check fails
+  without the event. The duelist starter itself got the hit (`event=hit`, `point tip`, `require`,
+  `game`). Found and fixed: `require` never found a clip with `dirs=`.
+- [x] **Phase 5, a versioned contract, tested in Godot on every push.** `FORMAT` and the Doug
+  version in the `.tres` and the scene; the addon errors on a newer format ("run doug
+  godot-init"); `docs/godot.md` holds the contract (nodes, tracks, units, mirroring by
+  `scale.x`); `.github/workflows/ci.yml` runs the tests and `check.sh` on Godot 4.8 headless.
+  Done when: CI is green, a renamed `Hitbox` turns it red, and a newer format errors in Godot.
+  Done locally: `check.sh` passes on Godot 4.8, says "the scene has no node Hitbox" and exits 1
+  for a renamed one (it used to hang: a script error never reached `quit`), and a scene in format
+  999 prints "run doug godot-init". On GitHub the first run on main was green in 2.5 minutes:
+  225 tests, the duelist and the golem checked in Godot 4.8 on Linux.
+- [ ] **Phase 6 (the game's repository), a playable duel on the scene.** Two duelists from
+  `duelist.doug.tscn` (an inherited scene), hit on hurt freezes both by `hitstop_ms`, blade on
+  blade in the active window is a parry; a headless test of both. Done when: both cases pass,
+  changing the lunge's timing in the `.char` changes the game with `build --watch` running, and
+  the game has no script reading `points`, `areas` or `hulls`.
+- [ ] **Phase 7 (optional), a pose cache for the edit loop.** Model drawing is 60-70% of an
+  export (93-113 ms of the duelist); inside `build --watch` a pose already drawn is not drawn
+  again. Done when: changing one duration of the lunge shows `model drawn` under 40 ms, the
+  output is byte-identical and `DOUG_FULL=1` regression passes. Left out if the bytes differ.
+- Next, after the bridge: the packed material (palette, normals, glow) attached to the scene; an
+  `AnimatedSprite3D` scene; stages (layers, parallax, `--haze`, `lint tile`) exported for Godot.
+
 ## Plan for a full game (from the medieval fighter, 2026-12)
 
 Five reviews (speed, the game's sprite pipeline, bodies and roster, stages and floors, effects and
@@ -319,8 +405,8 @@ the PNG writer kept one `usize` per byte of the sheet (0.9-2.1 GB per process). 
   durations, loop flags, events and an origin. Done: Godot 4.8 loads the fighter's (27 clips) and
   the torch's, and against the game's own `build_frames.gd` run on the untrimmed sheet every one
   of the 321 frames is the same picture (premultiplied), with the same durations, loops and event
-  frames. Found: the origin is the drawing's bottom middle, not the foot (Doug has no ground line);
-  a foot origin needs one. Points, areas and hulls go in its metadata, and the packed, normal,
+  frames. Found: the origin was the drawing's bottom middle, not the foot; now a model's
+  `foot=` (the Godot bridge, phase 3). Points, areas and hulls go in its metadata, and the packed, normal,
   mask and effects sheets get a resource each: in Godot their frames cover the colour sheet's
   pixel for pixel (93117 drawn pixels of three clips), and the heavy's hulls read from the
   resource sit over both blades.
@@ -642,6 +728,11 @@ Today the body barely moves in an attack and turned limbs carry their light with
   slopes, even silhouette steps, steady loops.
 - [x] One command to connect an agent (`doug setup claude`), the skill inside the program, and an MCP
   server that is enough by itself (edits, scenes, reading, ready requests).
+- [x] Antigravity connected the same way: `doug setup agy` writes the skill to
+  `~/.gemini/config/skills/doug-sprites` and runs `agy mcp add` (which adds or updates, so a run
+  after an update moves the server to the new program); `.agents/skills.json` loads the skill in a
+  Doug checkout. Setup now writes the skill's files whole and removes files an older skill left,
+  and `doug setup claude` moves its server to a new program path. Not yet: a test that runs `agy`.
 - [x] The installers and the release workflow: each archive is installed and draws a golem on Windows,
   Linux and macOS (Apple chip) before the draft release is made.
 - [x] The live page (`doug live`, `doug_live`): follows the agent from the first sketch, plays and steps

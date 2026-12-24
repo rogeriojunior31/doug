@@ -71,7 +71,8 @@ those joints carry (to light a weapon for a telegraph); `--weapon` adds `OUT_wea
 without the weapon (`--set weapon=0` where the file has such a slot).
 
 For Godot 4, `--godot` adds `OUT.tres`, a `SpriteFrames` it loads as it is (an animation per clip,
-loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin`, and
+loops, durations, the trimmed PNG as atlas pieces; metadata `events`, `hitstop`, `origin` (a model's
+ground between the feet, its `foot=`), and
 `points`, `areas`, `hulls` when asked), and one each for `_p`, `_n`, `_mask` and `_fx` beside it:
 
 ```sh
@@ -79,6 +80,18 @@ doug new golem -o hits_golem.char
 doug export hits_golem.char --format aseprite --godot -o golem.json
 doug export hits_golem.char --format aseprite --clips slam --areas fist.L,fist.R --hull 8 -o golem_hits.json
 doug export hits_golem.char --format aseprite --clips slam --mask fist.L,fist.R -o golem_mask.json
+```
+
+A ready Godot scene: `--scene` writes `OUT.doug.tscn` (a sprite, `Hitbox` polygons for `--areas`,
+`Hurtbox` ones for `--hurt`, `Points`, an AnimationPlayer a clip; implies `--godot`). The game
+instances it, calls `play(clip)` and listens to `doug_event(name, clip, frame)`; `doug godot-init
+DIR` puts its script in the Godot project once. A `game hit=JOINT,... hurt=JOINT,... points=NAME,...`
+line in the file fills those options, so `--scene -o OUT.json` is enough, and `doug build JOBS
+--watch` re-exports on every save (into the Godot project: it reimports by itself):
+
+```sh
+doug export hits_golem.char --scene --areas fist.L,fist.R --hurt head,chest,hips -o golem_scene.json
+doug godot-init godot_project
 ```
 
 A game's whole art in one run: a jobs file, each line an `export` or `sprite` command as typed

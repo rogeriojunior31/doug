@@ -223,7 +223,9 @@ command. `--no-open` only prints the address.
 `doug mcp [--dir DIR]` serves the same work over the Model Context Protocol on stdin and stdout, so an
 agent writes a character and sees the picture in one call, with no other tool. `doug setup claude`
 connects Claude Code (it writes the agent skill, which is inside the program, to
-`~/.claude/skills/doug-sprites`, and runs `claude mcp add`); `doug setup` prints what to paste for
+`~/.claude/skills/doug-sprites`, and runs `claude mcp add`); `doug setup agy` connects Antigravity
+(writes `~/.gemini/config/skills/doug-sprites` and runs `agy mcp add`; in a Doug checkout
+`.agents/skills.json` also loads the skill automatically); `doug setup` prints what to paste for
 other apps ([getting-started.md](getting-started.md)). `--dir` is the folder relative names are in,
 made when it is not there, for an app with no project folder.
 
@@ -283,6 +285,7 @@ files the agent names, with the rights of whoever starts it.
 | `lint allow tile DRAWING because REASON` | The drawing (`main` or a view) is a tile, or a layer of a stage, that fills its canvas: the outline, silhouette, edge and tone-count checks leave it out |
 | `require clips A,B,...` | The game needs these clips: `doug check` prints each one missing and fails |
 | `require event NAME in A,B,...` | Each of these clips has a frame with `event=NAME`: `doug check` prints each one without it and fails |
+| `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ` | What `doug export --scene` reads when its command line does not say it (a flag written there wins): the `--areas`, `--hurt`, `--points`, `--hull` and `--ticks` of the game's scene, so its job is `export FILE.char --scene -o art/NAME.json`; any setting may be left out |
 | `require colours N` | The drawing and its clips (those `--clips` names, or all) use at most N colours together, a game's indexed palette (2 to 256): `doug check` renders them, prints how many and, when over, fails naming the nearest pairs (in Oklab) to make one |
 | `lint allow props CLIP because REASON` | The clip turns or hides its held items on purpose (a roll turns the weapon with the body): `doug check` prints those frames and the reason, and passes them |
 
@@ -1030,8 +1033,9 @@ app sheet is cut down to what Doug makes. What Doug does not make: the app's `ta
 (every frame) and `OUT.json` in the shape Aseprite's sprite sheet export writes in array mode, which
 game engines and importers read: `frames` (each with `filename` `NAME CLIP I`, `frame` rectangle,
 `sourceSize`, `duration` in whole ms and, where a frame has them, `events`) and `meta` (`image`, `size`, `frameTags`, one per clip with
-its frame range, `"repeat": "1"` on a clip that does not loop; `layers`; one slice, `drawing`, the
-drawing's box within a cell). Each clip is one row of the PNG and every cell has one size, the box
+its frame range, `"repeat": "1"` on a clip that does not loop; `layers`; the slice `drawing`, the
+drawing's box within a cell, and for a model the slice `ground`, the same box with the ground
+between the feet (`model foot=`) as its `pivot`). Each clip is one row of the PNG and every cell has one size, the box
 that holds every clip's canvas lined up on the drawing, so frames of different clips stay aligned
 (a wide clip, such as the warriors' `fly`, widens every cell: list the clips to leave it out).
 Checked by decoding the PNG and comparing every cell with `doug sprite --clip` (the knight's 37
@@ -1147,8 +1151,10 @@ whose margin keeps where its piece sits in the cell, so a frame stands where it 
 clip is an animation with its loop (a clip without `loop` plays once) and its durations in
 milliseconds (speed 1000). Its metadata holds what the JSON adds: `events` (`{clip: {event:
 [frames]}}`), `hitstop` (`{clip: {frame: ms}}`, with `--hitstop data`), `frame_data` (`{clip:
-Vector3i(startup, active, recovery)}` for a clip with a `hit...` event: below) and `origin`, the middle of
-the drawing's bottom in the cell (`sprite.offset = cell / 2 - origin` stands it there). With
+Vector3i(startup, active, recovery)}` for a clip with a `hit...` event: below) and `origin`, where the
+character stands in the cell: for a model the ground between its feet (`model foot=`, doubled
+with `--upscale 2`), else the middle of the drawing's bottom (`sprite.offset = cell / 2 - origin`
+stands it there, so `position.y` is the floor for every character). With
 `--points`, `--areas` and `--hull` it also holds `points` (`{clip: [{name: Vector2}, ...]}`, a
 dictionary a frame), `areas` (`{clip: [{joint: [PackedFloat32Array(x0, y0, x1, y1, r), ...]}]}`)
 and `hulls` (`{clip: [{joint: PackedVector2Array}]}`), in the cell's pixels as the frames are.
@@ -1156,6 +1162,50 @@ Each sheet laid out as the colour one gets its own resource on its own image, th
 `OUT_p.tres` (`--packed`), `OUT_n.tres` (`--normals`), `OUT_mask.tres` (`--mask`) and
 `OUT_fx.tres` (`--split-fx`). Godot's importer fills the colour under clear pixels; with nearest
 filtering that changes nothing on screen.
+
+**A ready Godot scene.** (The contract a game relies on, with its format version: [godot.md](godot.md).)
+`doug export FILE.char --scene [--areas JOINT,...] [--hurt JOINT,...]
+[--points NAME,...] -o OUT.json` also writes `OUT.doug.tscn`, a scene the game instances as it is
+(or inherits): no script of the game puts anything together. `--scene` implies `--format
+aseprite`, `--godot` and `--hitstop data`, and `--hull 8` when there are areas. The scene:
+
+| Node | Type | What it holds |
+|---|---|---|
+| root (the sprite's name) | `Node2D`, script `res://addons/doug/doug_character.gd` | `metadata/hitstop` (`{clip: {frame: ms}}`); 0,0 is where the character stands (`origin`) |
+| `Sprite` | `AnimatedSprite2D` on `OUT.tres` | not playing, `centered = false`, `offset = -origin`; the player sets its animation and frame |
+| `Hitbox` | `Area2D` | a `CollisionPolygon2D` a `--areas` joint, on only on frames with a `hit...` event |
+| `Hurtbox` | `Area2D` | a `CollisionPolygon2D` a `--hurt` joint, on on every frame it has 3 corners or more: the body apart from the weapon (below) |
+| `Points` | `Node2D` | a `Marker2D` a `--points` name, moved each frame |
+| `AnimationPlayer` | `AnimationPlayer` | an animation a clip (`loop_mode` 1 for a clip with `loop`), discrete tracks for the sprite, each polygon, its `disabled` and each point, and a method track calling `_doug_event(name, frame)` on each event; stepped on the physics tick |
+
+A hurt joint is what it carries without what the hit joints and the other hurt joints carry:
+`--areas hand.R --hurt head,chest,hips` gives the head; the trunk and arms without the sword hand;
+the hips and legs. They never hold the weapon nor each other, so a blade that touches the other's
+blade is a parry, not a hit. A joint written `-NAME` is left out of the body (`--hurt
+head,chest,hips,-cape,-braid`: no hurt on cape or braid). The JSON has them per frame as `hurt`
+(capsules) and `hurtHulls` (polygons), beside `areas` and `hulls`; an unknown joint is an error.
+At the duelist's lunge contact the body's polygons end at x 84, the blade at 103 (before, the
+chest's reached the blade's tip).
+
+Positions are pixels less the origin, times the frames' durations in seconds. Godot keeps `.`, `:`,
+`@`, `/`, `"` and `%` out of node names, so each becomes `_` (`hand.R` is `Hitbox/hand_R`). With
+`--scene` the `.tres` files beside it (the side sheets too) leave out `points`, `areas` and `hulls`
+(the scene holds them; the duelist's resource goes from 705 KB to 32 KB); the JSON keeps them.
+The scene is on the colour sheet: a game that draws the packed sheet with its shader sets that on
+the inherited scene. Mirror a character with `scale.x = -1` on the root, never `flip_h`: the
+sprite, the polygons and the points turn together. The hit-stop is data: the scene never freezes
+by itself, the game holds both fighters when a blow lands.
+
+With a `game` line in the file, `--scene` alone is enough: `doug export duelist.char --scene -o
+art/duelist.json`. For a side view, export `dirs=right` and turn the character left in Godot.
+
+Every `.tres` and scene carries `metadata/doug_format` (the format, now 1) and
+`metadata/doug_version`; a scene in a newer format than the project's script says so in Godot's
+output (run `doug godot-init` again). `doug godot-init DIR` writes `DIR/addons/doug/doug_character.gd` (once per project, again after
+updating Doug): `class_name DougCharacter`, `signal doug_event(name, clip, frame)`, `play(clip)`
+and `hitstop_ms(clip, frame)`. `tools/godot/check.sh` (`GODOT=` names the program) exports two
+characters into a temporary project, imports it headless and compares every clip's frame,
+polygons, their on and off, and points with the JSON.
 
 **Frame data.** A blow's startup, active and recovery, as a fighting game counts them at 60 frames a
 second: the frames before its first frame with an event whose name starts with `hit`, from there
@@ -1202,6 +1252,14 @@ Doug program, every file it read (the `.char`, what it includes or extends, part
 outputs still there (`-o`, and an Aseprite export's `.png`). Doug keeps what each line read in
 `JOBS.done` beside the jobs file; the summary says how many were up to date. After editing one
 character, only its lines run again. `--force` runs every line.
+
+`doug build JOBS --watch` builds, then waits for a save of the jobs file, of any file a line read
+(from `JOBS.done`) or of one of its outputs (deleted, say), and builds again, one line a round
+(`1 jobs, 0 failed, 0.2 s (197 ms)`); a failed line or a broken file is said and waited out. With
+the jobs file in a Godot project and every `-o` inside it, a saved `.char` is in the game in
+about 0.4 s (the duelist): the editor reimports it when you go back to it. Every file Doug writes
+goes in whole (`.NAME.PID.N.tmp` beside it, renamed over it, retried for a moment on Windows),
+so Godot never reads half a sheet, and an `-o` folder that is not there is made.
 
 ```
 # art.jobs

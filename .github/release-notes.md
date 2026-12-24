@@ -27,7 +27,7 @@ an AI agent you talk to. One program, nothing else to install.
 The programs are not signed, so Windows or macOS may warn about them. `SHA256SUMS.txt` has the sums.
 The Intel macOS program is built but was not run.
 
-**Connect.** `doug setup claude` for Claude Code; `doug setup` prints what to paste for the others.
+**Connect.** `doug setup claude` for Claude Code, `doug setup agy` for Antigravity; `doug setup` prints what to paste for the others.
 Then ask: "Draw me a fat orange cat with a crown, standing and walking."
 
 **What is in it**

@@ -3,7 +3,8 @@
 // and duration, `meta.frameTags` with each clip's frame range), which game engines and importers
 // read. Each clip is one row of the PNG; every cell has one size, the box that holds every clip's
 // canvas lined up on the drawing's top-left, so frames of different clips stay aligned.
-// `meta.slices` has one slice, `drawing`, the drawing's own box within a cell.
+// `meta.slices` has the slice `drawing`, the drawing's own box within a cell, and for a model a
+// second one, `ground`, the same box with the ground between the feet as its pivot.
 //
 // Trimmed (`export_trimmed`), each frame is cut to the box of its pixels and a picture that
 // repeats (a hold, a hit-stop) is kept once; the pieces are packed on shelves, and each frame says
@@ -94,6 +95,9 @@ pub struct Plan {
     packed: Option<(Vec<Piece>, Vec<Option<usize>>)>,
     /// Times kept to the thousandth (`--ticks`), not rounded to whole milliseconds.
     pub exact: bool,
+    /// Where the ground between the feet is on the drawing (a model's `foot=`), written as the
+    /// `ground` slice's pivot so a game stands the character on it.
+    pub ground: Option<(f64, f64)>,
 }
 
 /// The plan of a sheet of `clips`, packed by the pictures of `like` when trimmed.
@@ -116,7 +120,7 @@ pub fn plan(w: usize, h: usize, clips: &[Rendered], like: &[Rendered], trim: boo
         size = wh;
         (pieces, draws)
     });
-    Plan { x0, y0, cw, ch, size, packed, exact: false }
+    Plan { x0, y0, cw, ch, size, packed, exact: false, ground: None }
 }
 
 /// The sheet's RGBA pixels, `clips` drawn where `plan` puts each frame: its width, height and
@@ -215,6 +219,16 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
                     cell.push(("hulls".into(), Json::Obj(a.iter().map(|(n, caps)| (n.clone(), Json::Arr(polygon(caps, hull).iter().map(corner).collect()))).collect())));
                 }
             }
+            // Nor this: hurt areas (`--hurt`), the body apart from the weapon, the same two ways.
+            if let Some(a) = c.hurt.get(k).filter(|a| !a.is_empty()) {
+                let at = |v: f64| Json::Num((v * 10.0).round() / 10.0);
+                let cap = |c: &[f64; 5]| Json::Arr(vec![at(c[0] + dx as f64), at(c[1] + dy as f64), at(c[2] + dx as f64), at(c[3] + dy as f64), at(c[4])]);
+                cell.push(("hurt".into(), Json::Obj(a.iter().map(|(n, caps)| (n.clone(), Json::Arr(caps.iter().map(cap).collect()))).collect())));
+                if hull >= 3 {
+                    let corner = |p: &(f64, f64)| Json::Arr(vec![at(p.0 + dx as f64), at(p.1 + dy as f64)]);
+                    cell.push(("hurtHulls".into(), Json::Obj(a.iter().map(|(n, caps)| (n.clone(), Json::Arr(polygon(caps, hull).iter().map(corner).collect()))).collect())));
+                }
+            }
             // Not Aseprite's either: how long the game freezes on this frame when its blow lands.
             if let Some(&ms) = c.hitstop.get(k).filter(|ms| **ms > 0.0) {
                 cell.push(("hitstop".into(), Json::Num(ms.round())));
@@ -234,6 +248,21 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
         }
         tags.push(Json::Obj(tag));
     }
+    let box_ = rect((-x0) as usize, (-y0) as usize, w, h);
+    let mut slices = vec![Json::Obj(vec![
+        ("name".into(), Json::Str("drawing".into())),
+        ("color".into(), Json::Str("#0000ffff".into())),
+        ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), box_.clone())])])),
+    ])];
+    // The ground between the feet, as a pivot in the drawing's box (Aseprite's slice pivot).
+    if let Some((fx, fy)) = plan.ground {
+        let pivot = Json::Obj(vec![("x".into(), Json::Num(fx)), ("y".into(), Json::Num(fy))]);
+        slices.push(Json::Obj(vec![
+            ("name".into(), Json::Str("ground".into())),
+            ("color".into(), Json::Str("#00ff00ff".into())),
+            ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), box_), ("pivot".into(), pivot)])])),
+        ]));
+    }
     let meta = Json::Obj(vec![
         ("app".into(), Json::Str("doug".into())),
         ("version".into(), Json::Str(version.into())),
@@ -243,11 +272,7 @@ pub fn export_with(name: &str, w: usize, h: usize, plan: &Plan, clips: &[Rendere
         ("scale".into(), Json::Str("1".into())),
         ("frameTags".into(), Json::Arr(tags)),
         ("layers".into(), Json::Arr(vec![Json::Obj(vec![("name".into(), Json::Str(name.into())), ("opacity".into(), Json::Num(255.0)), ("blendMode".into(), Json::Str("normal".into()))])])),
-        ("slices".into(), Json::Arr(vec![Json::Obj(vec![
-            ("name".into(), Json::Str("drawing".into())),
-            ("color".into(), Json::Str("#0000ffff".into())),
-            ("keys".into(), Json::Arr(vec![Json::Obj(vec![("frame".into(), Json::Num(0.0)), ("bounds".into(), rect((-x0) as usize, (-y0) as usize, w, h))])])),
-        ])])),
+        ("slices".into(), Json::Arr(slices)),
     ]);
     let doc = Json::Obj(vec![("frames".into(), Json::Arr(frames)), ("meta".into(), meta)]);
     (sw, sh, px, json::write(&doc) + "\n")
@@ -320,8 +345,8 @@ mod tests {
     fn clips_are_rows_of_aligned_cells() {
         let r = Some([255, 0, 0]);
         // Clip a: a 2x1 canvas with the drawing at its origin; clip b: 3x1 with the drawing one right.
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(100.0, Frame { w: 2, h: 1, px: vec![r, None] }), (49.6, Frame { w: 2, h: 1, px: vec![None, r] })], events: vec![vec![], vec!["hit".into(), "step".into()]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(80.0, Frame { w: 3, h: 1, px: vec![r, None, None] })], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
         let (w, h, px, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         // The cell spans x -1..2: 3 wide; two columns, two rows.
         assert_eq!((w, h), (6, 2));
@@ -344,7 +369,7 @@ mod tests {
     #[test]
     fn a_sheet_laid_like_another_keeps_its_places_frame_for_frame() {
         let (r, g) = (Some([255, 0, 0]), Some([0, 255, 0]));
-        let clip = |a, b| Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, Frame { w: 2, h: 1, px: vec![a, None] }), (50.0, Frame { w: 2, h: 1, px: vec![b, None] })], events: vec![], hitstop: vec![], points: vec![], areas: vec![], deep: vec![] };
+        let clip = |a, b| Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, Frame { w: 2, h: 1, px: vec![a, None] }), (50.0, Frame { w: 2, h: 1, px: vec![b, None] })], events: vec![], hitstop: vec![], points: vec![], areas: vec![], hurt: Vec::new(), deep: vec![] };
         // Two pictures in colour, one in the normals: laid as the colours, each normal frame has
         // its own piece where its colour frame is.
         let (colour, normal) = (clip(r, g), clip(Some([128, 128, 255]), Some([128, 128, 255])));
@@ -369,7 +394,7 @@ mod tests {
         let mut two = Frame { w: 4, h: 3, px: vec![None; 12] };
         (two.px[10], two.px[11]) = (g, g);
         let empty = Frame { w: 4, h: 3, px: vec![None; 12] };
-        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(50.0, one.clone()), (50.0, one), (50.0, two), (50.0, empty)], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        let a = Rendered { name: "a".into(), looped: true, origin: (0, 0), frames: vec![(50.0, one.clone()), (50.0, one), (50.0, two), (50.0, empty)], events: vec![], hitstop: vec![], points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
         let (w, h, px, j) = export_trimmed("dot", 4, 3, &[a], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();
         let fr = v.get("frames").unwrap().as_arr().unwrap();
@@ -420,7 +445,7 @@ mod tests {
     fn areas_are_written_in_the_cell() {
         let r = Some([255, 0, 0]);
         let f = Frame { w: 3, h: 1, px: vec![None, r, None] };
-        let a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone())], events: vec![], hitstop: vec![], points: vec![], areas: vec![vec![("hand".into(), vec![[0.0, 0.5, 2.04, 0.5, 0.75]])]], deep: Vec::new() };
+        let a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone())], events: vec![], hitstop: vec![], points: vec![], areas: vec![vec![("hand".into(), vec![[0.0, 0.5, 2.04, 0.5, 0.75]])]], hurt: Vec::new(), deep: Vec::new() };
         // Trimmed, on the whole cell still (as `spriteSourceSize` and points are).
         let (_, _, _, j) = export_trimmed("dot", 3, 1, &[a], "dot.png", "1.0");
         let j = json::parse(&j).unwrap();
@@ -435,8 +460,8 @@ mod tests {
         let r = Some([255, 0, 0]);
         let f = Frame { w: 2, h: 1, px: vec![r, None] };
         // The canvas sits 1 right in the cell (the other clip's drawing is 1 in from its corner).
-        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone()), (60.0, f.clone()), (80.0, f.clone())], events: vec![], hitstop: vec![], points: vec![vec![("tip".into(), 1.24, 0.5)], vec![("tip".into(), 2.0, 0.0)], vec![("tip".into(), 2.0, 0.0)]], areas: Vec::new(), deep: Vec::new() };
-        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(50.0, Frame { w: 3, h: 1, px: vec![None, r, None] })], events: vec![], hitstop: vec![], points: vec![], areas: Vec::new(), deep: Vec::new() };
+        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f.clone()), (60.0, f.clone()), (80.0, f.clone())], events: vec![], hitstop: vec![], points: vec![vec![("tip".into(), 1.24, 0.5)], vec![("tip".into(), 2.0, 0.0)], vec![("tip".into(), 2.0, 0.0)]], areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
+        let b = Rendered { name: "b".into(), looped: false, origin: (1, 0), frames: vec![(50.0, Frame { w: 3, h: 1, px: vec![None, r, None] })], events: vec![], hitstop: vec![], points: vec![], areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
         a.holds_as_data(&[false, false, true]);
         let (_, _, _, j) = export("dot", 2, 1, &[a, b], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();
@@ -452,7 +477,7 @@ mod tests {
     fn a_hold_becomes_the_hitting_frames_hitstop() {
         let r = Some([255, 0, 0]);
         let f = |x: usize| Frame { w: 2, h: 1, px: if x == 0 { vec![r, None] } else { vec![None, r] } };
-        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f(0)), (60.0, f(1)), (120.0, f(1)), (70.0, f(0))], events: vec![vec![], vec!["hit".into()], vec!["hit".into()], vec![]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), deep: Vec::new() };
+        let mut a = Rendered { name: "a".into(), looped: false, origin: (0, 0), frames: vec![(50.0, f(0)), (60.0, f(1)), (120.0, f(1)), (70.0, f(0))], events: vec![vec![], vec!["hit".into()], vec!["hit".into()], vec![]], hitstop: vec![], points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() };
         a.holds_as_data(&[false, false, true, false]);
         let (_, _, _, j) = export("dot", 2, 1, &[a], "dot.png", "1.0");
         let v = json::parse(&j).unwrap();

@@ -25,6 +25,70 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - The style looks regions and ramps up in a per-frame table, and a clip frame's recolour or lamp no
   longer copies the whole sprite; `solidity` takes each row's ends only; a selection tests its chars
   and rows before its group.
+### Added (the Godot bridge, phase 5)
+
+- Every Godot resource and scene says its format and Doug: `metadata/doug_format` (1) and
+  `metadata/doug_version`. The runtime script reports a scene newer than itself ("run doug
+  godot-init"). `docs/godot.md` is the contract: nodes, tracks, units; changing what one means
+  raises the format.
+- `.github/workflows/ci.yml`: on every push and pull request, the unit tests and the scenes
+  checked in Godot 4.8 headless (`tools/godot/check.sh`, which now ends on a missing node instead
+  of hanging, and gives every Godot call a time limit).
+
+### Added (the Godot bridge, phase 4)
+
+- `--hurt JOINT,...` gives the body apart from the weapon: each hurt joint without what the hit
+  joints and the other hurt joints carry (`-NAME` leaves a joint out, a cape say), as `hurt` and
+  `hurtHulls` in the JSON and the scene's Hurtbox. At the duelist's lunge contact the body ends at
+  x 84 and the blade at 103; the chest's polygon used to reach the blade's tip.
+- The duelist starter's lunge lands: `event=hit` on its contact frame, `point tip` on the blade,
+  `require event hit in lunge` and a `game` line, so `doug export duelist.char --scene` is a ready
+  fighter (frame data 21, 4, 33 at 60 a second).
+
+### Fixed
+
+- `require ... in CLIP` with a clip seen from several sides (`dirs=`) looked for a clip of that
+  very name and never found it; it now asks it of every way (`lunge-right`, `lunge-left`, ...).
+
+### Added (Antigravity setup)
+
+- `doug setup agy`: installs `skills/doug-sprites` into `~/.gemini/config/skills/doug-sprites` and
+  adds the MCP server via `agy mcp add` (and `doug setup` lists it).
+- `doug setup claude|agy` writes skill files atomically and removes stale files and empty folders
+  left by older versions; `doug setup claude` also updates the registered MCP command path when it
+  changed (instead of leaving an older path behind).
+- `.agents/skills.json`: Antigravity (`agy`) discovers `skills/doug-sprites` automatically when
+  opening this repository.
+- Documented Antigravity skill and MCP setup in `README.md`, `docs/getting-started.md`,
+  `docs/sprites.md` and `skills/doug-sprites/SKILL.md`.
+
+### Added (the Godot bridge, phase 2)
+
+- `game hit=JOINT,... hurt=JOINT,... points=NAME,... hull=N ticks=HZ`: what `--scene` reads when
+  its command line does not say it, so a game's job is `export FILE.char --scene -o art/NAME.json`.
+- `doug build JOBS --watch`: builds again on every save of a file a job reads or writes. The
+  duelist's scene is rewritten 0.4 s after its `.char` is saved, the same bytes as a cold export.
+- Every file Doug writes goes in whole (a temporary file renamed over it, retried for a moment on
+  Windows), so Godot never reads half a sheet; a missing `-o` folder is made.
+
+### Added (the Godot bridge, phase 1)
+
+- `doug export --scene [--hurt JOINT,...]`: a ready Godot scene `OUT.doug.tscn` beside the
+  `.tres`: the sprite, `Hitbox` polygons (`--areas`, on only on `hit` frames), `Hurtbox` polygons
+  (`--hurt`), `Points` and an AnimationPlayer a clip on the physics tick, with a method track for
+  the events. The game instances it, calls `play(clip)` and listens to `doug_event`. Implies
+  `--format aseprite --godot --hitstop data`; the `.tres` files beside it are lean (the duelist's
+  from 705 KB to 32 KB). Without `--scene` every output is byte-identical.
+- `doug godot-init DIR`: writes the scenes' runtime script, `DougCharacter`, into a Godot project.
+- `tools/godot/check.sh`: the scenes checked in Godot headless, frame by frame, against the JSON.
+- `doug build` knows a `--scene` job's files (`.png`, `.tres`, `.doug.tscn`) from `--scene` alone.
+
+### Changed (the Godot bridge, phase 3)
+
+- `doug export --godot`: a model stands on its feet. The resource's `origin` is the ground between
+  the feet (`model foot=`, doubled with `--upscale 2`), from a new `ground` slice in the Aseprite
+  JSON, where it was the drawing box's bottom middle: the duelist stood 24 px above the floor
+  (56,92 against its 56,68). Sprites without a model are as before.
 
 ## [0.2.2] - 2026-12-23
 

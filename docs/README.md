@@ -4,6 +4,7 @@
 |---|---|---|
 | [getting-started.md](getting-started.md) | Everyone | Install, connect Claude, Cursor, VS Code or Codex, ask for a drawing, find the files, fix problems |
 | [sprites.md](sprites.md) | Sprite makers | `.char`, `.style` and `.parts` files, clips and motion, scenes, templates, the commands |
+| [godot.md](godot.md) | Game makers | What `doug export --scene` writes for Godot 4 and a game may rely on: nodes, tracks, units, the format version |
 | [engine-v2.md](engine-v2.md) | Everyone | The design: styles and characters (templates with slots) as data files; milestones and checks |
 | [architecture.md](architecture.md) | Contributors | Modules and how a frame is made |
 | [development.md](development.md) | Contributors | Build, tests, what `regress.sh` guarantees, conventions |

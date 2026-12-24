@@ -9,8 +9,8 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
   doug make FILE.char [-o DIR] [--clips A,B,...] [--scale N] [--json]
       everything at once: one picture of all views and frames, a GIF a clip, and what to fix
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
-  doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, so you only ask for a drawing
-  doug setup claude        does it for Claude Code: the agent skill and the MCP server
+  doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, Antigravity, so you only ask for a drawing
+  doug setup claude|agy    does it for Claude Code or Antigravity: the agent skill and the MCP server
   doug mcp [--dir DIR]     the MCP server an app starts (stdin, stdout); its files go in DIR
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
   doug new golem|duelist|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
@@ -19,8 +19,12 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
   doug sprite FILE.char --clip NAME -o OUT[.txt|.png|.gif] [--scale N] [--bones]
   doug new TEMPLATE.char --set SLOT=VALUE ... -o NEW.char
   doug export FILE.char --format app|aseprite -o OUT.json
-  doug build JOBS [--jobs N]
-      every line of JOBS an export or sprite command, run in one process (a game's whole art)
+  doug export FILE.char --scene --areas JOINT,... --hurt JOINT,... -o OUT.json
+      a Godot scene OUT.doug.tscn, ready to instance: sprite, hit and hurt polygons, points, events
+  doug godot-init DIR      the runtime script those scenes use, in DIR/addons/doug/
+  doug build JOBS [--jobs N] [--watch]
+      every line of JOBS an export or sprite command, run in one process (a game's whole art);
+      --watch builds again on every save, straight into the game's folder
   doug import SHEET.json -o OUT.char
   doug diff A.json B.json [--clips A,B,...]
   doug check FILE.char [--clips A,B,...] [--motion]
@@ -111,6 +115,7 @@ pub fn run() {
         }
         Some("new") => cmd_new(&args[2..]),
         Some("export") => cmd_export(&args[2..]),
+        Some("godot-init") => cmd_godot_init(&args[2..]),
         Some("import") => cmd_import(&args[2..]),
         Some("diff") => cmd_diff(&args[2..]),
         Some("check") => cmd_check(&args[2..]),
@@ -141,12 +146,13 @@ pub fn run() {
 /// drawn for one line serves the others that draw the same file with other colours. `#` starts a
 /// comment line. All lines run, then the failed ones are listed.
 fn cmd_build(args: &[String]) -> Result<(), String> {
-    const USE: &str = "usage: doug build JOBS [--jobs N] [--force]   (each line: export ... or sprite ..., as typed after doug)";
-    let (mut file, mut most, mut force) = (None, None, false);
+    const USE: &str = "usage: doug build JOBS [--jobs N] [--force] [--watch]   (each line: export ... or sprite ..., as typed after doug)";
+    let (mut file, mut most, mut force, mut watch) = (None, None, false, false);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--force" => force = true,
+            "--watch" => watch = true,
             "--jobs" => {
                 most = Some(args.get(i + 1).and_then(|n| n.parse().ok()).filter(|&n: &usize| n >= 1).ok_or("--jobs needs a whole number, at least 1")?);
                 i += 1;
@@ -157,6 +163,9 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     let file = file.ok_or(USE)?;
+    if watch {
+        return build_watch(&file, most, force, None, std::time::Duration::from_millis(100), |l| println!("{}", l));
+    }
     let (said, failed) = build_jobs(&file, most, force)?;
     for f in &failed {
         eprintln!("error: {}", f);
@@ -166,6 +175,56 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("{} jobs failed", failed.len()))
+    }
+}
+
+/// `doug build JOBS --watch`: builds, then polls the jobs file, every file its jobs read (from
+/// JOBS.done) and every file they write, and builds again when one changes; a job whose files did
+/// not change is skipped as always. One line a round to `say`; a failed job or an unreadable jobs
+/// file is said and waited out. `rounds` stops after that many builds (for tests); `None` runs
+/// until stopped.
+fn build_watch(file: &str, most: Option<usize>, force: bool, rounds: Option<usize>, tick: std::time::Duration, mut say: impl FnMut(&str)) -> Result<(), String> {
+    let mut round = 0;
+    loop {
+        let started = std::time::Instant::now();
+        let since = std::time::SystemTime::now();
+        match build_jobs(file, most, force && round == 0) {
+            Ok((said, failed)) => {
+                for f in &failed {
+                    say(&format!("error: {}", f));
+                }
+                say(&format!("{} ({} ms)", said, started.elapsed().as_millis()));
+            }
+            Err(e) => say(&format!("error: {}", e)),
+        }
+        round += 1;
+        if rounds.is_some_and(|n| round >= n) {
+            return Ok(());
+        }
+        // What to watch: the jobs file, what each job read and what it writes.
+        let mut paths = vec![norm_path(std::path::Path::new(file))];
+        for (_, reads) in done_read(&format!("{}.done", file)).values() {
+            paths.extend(reads.iter().map(|r| norm_path(std::path::Path::new(r))));
+        }
+        // A file read that was saved while this round built: at once again.
+        let saved_meanwhile = paths.iter().any(|p| std::fs::metadata(p).and_then(|m| m.modified()).is_ok_and(|t| t > since));
+        if saved_meanwhile {
+            continue;
+        }
+        if let Ok(text) = std::fs::read_to_string(file) {
+            for l in text.lines() {
+                let w: Vec<String> = l.split_whitespace().map(|w| w.to_string()).collect();
+                if !w.is_empty() && !w[0].starts_with('#') {
+                    paths.extend(job_outputs(&w).iter().map(|o| norm_path(std::path::Path::new(o))));
+                }
+            }
+        }
+        paths.sort();
+        paths.dedup();
+        let prev = snapshot(&paths);
+        while !has_changed(&prev, &snapshot(&paths)) {
+            std::thread::sleep(tick);
+        }
     }
 }
 
@@ -194,10 +253,16 @@ fn job_print(line: &str, doug: u64, reads: &[String]) -> u64 {
 fn job_outputs(w: &[String]) -> Vec<String> {
     let Some(o) = w.iter().position(|a| a == "-o" || a == "--out").and_then(|i| w.get(i + 1)) else { return Vec::new() };
     let mut out = vec![o.clone()];
-    if w[0] == "export" && o.ends_with(".json") && w.iter().any(|a| a == "aseprite") {
-        out.push(format!("{}.png", o.strip_suffix(".json").unwrap_or(o)));
-        if w.iter().any(|a| a == "--godot") {
-            out.push(format!("{}.tres", o.strip_suffix(".json").unwrap_or(o)));
+    // `--scene` is an Aseprite sheet with its Godot resource and scene, though neither is written.
+    let scene = w.iter().any(|a| a == "--scene");
+    if w[0] == "export" && o.ends_with(".json") && (scene || w.iter().any(|a| a == "aseprite")) {
+        let base = o.strip_suffix(".json").unwrap_or(o);
+        out.push(format!("{}.png", base));
+        if scene || w.iter().any(|a| a == "--godot") {
+            out.push(format!("{}.tres", base));
+        }
+        if scene {
+            out.push(format!("{}.doug.tscn", base));
         }
     }
     out
@@ -473,7 +538,7 @@ fn cmd_sprite(args: &[String]) -> Result<(), String> {
             Some(n) => relight(&f, &cxl, &preset(n)),
         }
     };
-    let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    let write = |path: &str, bytes: Vec<u8>| crate::io::write_atomic(std::path::Path::new(path), &bytes).map_err(|e| format!("{}: {}", path, e));
     if beside_of.is_some() && clip.is_none() {
         return Err("--beside goes with --clip".to_string());
     }
@@ -1287,8 +1352,8 @@ fn our_files(dir: &std::path::Path) -> Vec<String> {
     out
 }
 
-/// `doug setup [claude]`: how to connect an app to doug, or Claude Code connected: the skill's files
-/// written from inside the program, and `claude mcp add` run.
+/// `doug setup [claude|agy]`: how to connect an app to doug, or Claude Code / Antigravity
+/// connected: the skill's files written from inside the program, and the app's `mcp add` run.
 fn cmd_setup(args: &[String]) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
     let home = std::env::var("USERPROFILE").or(std::env::var("HOME")).map_err(|_| "no home folder (HOME is not set)")?;
@@ -1305,30 +1370,92 @@ fn cmd_setup(args: &[String]) -> Result<(), String> {
             println!("skill       {}", shown(&to, "SKILL.md"));
             let add = ["mcp", "add", "--scope", "user", "doug", "--", exe.as_str(), "mcp"];
             // On Windows it is claude.exe or, from npm, claude.cmd.
-            let ran = ["claude", "claude.cmd"].iter().find_map(|c| std::process::Command::new(c).args(add).output().ok());
+            let found = ["claude", "claude.cmd"].iter().copied().find_map(|c| std::process::Command::new(c).args(add).output().ok().map(|o| (c, o)));
             let by_hand = format!("claude mcp add --scope user doug -- \"{}\" mcp", exe);
-            match ran {
-                Some(o) if o.status.success() => println!("MCP server  added to Claude Code, for every project"),
-                Some(o) if String::from_utf8_lossy(&o.stderr).contains("already exists") => println!("MCP server  was there already (claude mcp get doug shows it)"),
-                Some(o) => return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
+            match found {
+                Some((_, o)) if o.status.success() => println!("MCP server  added to Claude Code, for every project"),
+                Some((c, o)) if String::from_utf8_lossy(&o.stderr).contains("already exists") => {
+                    let current = std::process::Command::new(c)
+                        .args(["mcp", "get", "doug"])
+                        .output()
+                        .ok()
+                        .filter(|g| g.status.success())
+                        .and_then(|g| {
+                            String::from_utf8_lossy(&g.stdout)
+                                .lines()
+                                .find_map(|l| l.trim().strip_prefix("Command:").map(|v| v.trim().to_string()))
+                        });
+                    let matches = |a: &str, b: &str| if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b };
+                    match current {
+                        Some(cmd) if !matches(&cmd, &exe) => {
+                            let rm = std::process::Command::new(c).args(["mcp", "remove", "--scope", "user", "doug"]).output().map_err(|e| format!("claude mcp remove failed: {}", e))?;
+                            if !rm.status.success() {
+                                return Err(format!("claude mcp remove failed: {}\n  try: claude mcp remove --scope user doug && {}", String::from_utf8_lossy(&rm.stderr).trim(), by_hand));
+                            }
+                            let readd = std::process::Command::new(c).args(add).output().map_err(|e| format!("claude mcp add failed: {}", e))?;
+                            if !readd.status.success() {
+                                return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&readd.stderr).trim(), by_hand));
+                            }
+                            println!("MCP server  updated in Claude Code ({} -> {})", cmd, exe);
+                        }
+                        _ => println!("MCP server  was there already (claude mcp get doug shows it)"),
+                    }
+                }
+                Some((_, o)) => return Err(format!("claude mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
                 None => return Err(format!("the skill is in place, but no `claude` command was found to add the MCP server\n  with Claude Code installed, run: {}", by_hand)),
             }
             println!("\nOpen a new Claude Code session and ask: \"draw me a fox in pixel art, with a walk\".");
             Ok(())
         }
-        _ => Err("usage: doug setup [claude]".to_string()),
+        ["agy"] => {
+            let to = home.join(".gemini").join("config").join("skills").join("doug-sprites");
+            write_skill(&to)?;
+            println!("skill       {}", shown(&to, "SKILL.md"));
+            let add = ["mcp", "add", "doug", exe.as_str(), "mcp"];
+            let ran = ["agy", "agy.cmd"].iter().find_map(|c| std::process::Command::new(c).args(add).output().ok());
+            let by_hand = format!("agy mcp add doug \"{}\" mcp", exe);
+            match ran {
+                Some(o) if o.status.success() => println!("MCP server  added to Antigravity, for every project"),
+                Some(o) => return Err(format!("agy mcp add failed: {}\n  try: {}", String::from_utf8_lossy(&o.stderr).trim(), by_hand)),
+                None => return Err(format!("the skill is in place, but no `agy` command was found to add the MCP server\n  with Antigravity CLI installed, run: {}", by_hand)),
+            }
+            println!("\nOpen a new Antigravity session and ask: \"draw me a fox in pixel art, with a walk\".");
+            Ok(())
+        }
+        _ => Err("usage: doug setup [claude|agy]".to_string()),
     }
 }
 
-/// The agent skill's files, written from inside the program over an earlier copy of the same skill.
+/// The agent skill's files, written from inside the program over an earlier copy of the same skill,
+/// removing files an older version had that are no longer in the skill.
 fn write_skill(to: &std::path::Path) -> Result<(), String> {
     if to.exists() && !std::fs::read_to_string(to.join("SKILL.md")).map_or(false, |t| crate::setup::is_ours(&t)) {
         return Err(format!("not touched: {} is there and is not this skill", to.display()));
     }
+    let keep: std::collections::HashSet<&str> = crate::setup::SKILL.iter().map(|(n, _)| *n).collect();
     for (name, text) in crate::setup::SKILL {
         let p = to.join(name);
-        let dir = p.parent().unwrap_or(to);
-        std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&p, text.replace("\r\n", "\n"))).map_err(|e| format!("{}: {}", p.display(), e))?;
+        crate::io::write_atomic(&p, text.replace("\r\n", "\n").as_bytes()).map_err(|e| format!("{}: {}", p.display(), e))?;
+    }
+    prune_skill(to, to, &keep)?;
+    Ok(())
+}
+
+fn prune_skill(dir: &std::path::Path, root: &std::path::Path, keep: &std::collections::HashSet<&str>) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    for entry in entries {
+        let p = entry.map_err(|e| format!("{}: {}", dir.display(), e))?.path();
+        if p.is_dir() {
+            prune_skill(&p, root, keep)?;
+            if std::fs::read_dir(&p).map_or(false, |mut r| r.next().is_none()) {
+                std::fs::remove_dir(&p).map_err(|e| format!("{}: {}", p.display(), e))?;
+            }
+        } else if let Ok(rel) = p.strip_prefix(root) {
+            let name = rel.to_string_lossy().replace('\\', "/");
+            if !keep.contains(name.as_str()) {
+                std::fs::remove_file(&p).map_err(|e| format!("{}: {}", p.display(), e))?;
+            }
+        }
     }
     Ok(())
 }
@@ -1441,6 +1568,8 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let mut mask: Vec<String> = Vec::new();
     let mut hull = 0;
     let mut ticks = None;
+    let mut scene = false;
+    let mut hurt: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1455,6 +1584,8 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
             "--skins" => { skins = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--trim" => trim = true,
             "--godot" => godot = true,
+            "--scene" => scene = true,
+            "--hurt" => { hurt = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--weapon" => weapon = true,
             "--points" => { points = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
             "--areas" => { areas = val(i)?.split(',').filter(|p| !p.is_empty()).map(|p| p.to_string()).collect(); i += 1; }
@@ -1484,8 +1615,20 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
+    // A scene is an Aseprite sheet, its Godot resource and hit-stops as data (the game freezes on
+    // contact), each hit and hurt area one polygon.
+    if scene {
+        if format == "app" {
+            return Err("--scene is a Godot scene on an Aseprite sheet: leave --format app out".to_string());
+        }
+        format = "aseprite".to_string();
+        godot = true;
+        stops = true;
+    } else if !hurt.is_empty() {
+        return Err("--hurt names the joints a blow can land on, for a scene's Hurtbox: it goes with --scene".to_string());
+    }
     if file.is_empty() || out.is_empty() || !["app", "aseprite"].contains(&format.as_str()) {
-        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--ticks 60] [--godot]".to_string());
+        return Err("usage: doug export FILE.char --format app|aseprite -o OUT.json [--clips A,B,...] [--fit-top ROW] [--set SLOT=VALUE ...] [--palette NAME|all] [--normals] [--split-fx] [--upscale 2] [--hitstop data|frames] [--trim] [--points NAME,...] [--areas JOINT,...] [--colours N] [--packed [--skins PALETTE,...]] [--mask JOINT,... [--weapon]] [--hull N] [--ticks 60] [--godot] [--scene [--hurt JOINT,...]]".to_string());
     }
     if weapon && mask.is_empty() {
         return Err("--weapon cuts what the --mask joints carry out as a sheet of its own: it goes with --mask".to_string());
@@ -1495,7 +1638,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     }
     // A Godot SpriteFrames is made on the trimmed sheet: each picture once, on its own piece.
     trim |= godot;
-    if hull > 0 && areas.is_empty() {
+    if hull > 0 && areas.is_empty() && !scene {
         return Err("--hull makes each hit area one polygon: it goes with --areas".to_string());
     }
     if !mask.is_empty() && format != "aseprite" {
@@ -1519,7 +1662,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     if !areas.is_empty() && format != "aseprite" {
         return Err("--areas goes with --format aseprite".to_string());
     }
-    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon, ticks };
+    let opts = Export { format, only, fit_top, normals, split, up2, stops, trim, points, areas, colours, packed, skins, mask, hull, godot, weapon, ticks, scene, hurt };
     export_all(&file, &out, &Pick::asked(&sets), &opts).map(|_| ())
 }
 
@@ -1555,6 +1698,38 @@ struct Export {
     hull: usize,
     /// `--ticks HZ`: every frame's time on whole ticks of a game running at HZ a second.
     ticks: Option<f64>,
+    /// `--scene`: beside the `.tres`, a ready Godot scene BASE.doug.tscn (the `.tres` files leave
+    /// out what it holds).
+    scene: bool,
+    /// `--hurt`: the joints whose polygons a blow lands on (the scene's Hurtbox); `areas` hit.
+    hurt: Vec<String>,
+}
+
+/// A scene's options, what the command line leaves out taken from the file's `game` line (a flag
+/// written wins), and a polygon of 8 corners for its areas unless told otherwise.
+fn with_game(o: &Export, s: &crate::sprite::Sprite) -> Export {
+    let mut o = o.clone();
+    if !o.scene {
+        return o;
+    }
+    if let Some(g) = &s.game {
+        let fill = |v: &mut Vec<String>, from: &[String]| {
+            if v.is_empty() {
+                *v = from.to_vec();
+            }
+        };
+        fill(&mut o.areas, &g.hit);
+        fill(&mut o.hurt, &g.hurt);
+        fill(&mut o.points, &g.points);
+        if o.hull == 0 {
+            o.hull = g.hull.unwrap_or(0);
+        }
+        o.ticks = o.ticks.or(g.ticks);
+    }
+    if o.hull == 0 && !(o.areas.is_empty() && o.hurt.is_empty()) {
+        o.hull = 8;
+    }
+    o
 }
 
 /// One export, or with palette or variant `all` one each, OUT.NAME.json beside OUT.json. Returns
@@ -1584,6 +1759,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
     let r = (|| {
         for (name, p) in picks {
             let s = parse_pick_only(&text, &load, &p, o.only.as_deref()).map_err(|e| format!("{}: {}", file, e))?;
+            let o = &with_game(o, &s);
             let to = match name {
                 Some(n) => format!("{}.{}.json", out.strip_suffix(".json").unwrap_or(out), n),
                 None => out.to_string(),
@@ -1604,7 +1780,7 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 }
                 skins.push((k.clone(), frames));
             }
-            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
+            export_one(&s, file, &to, &o.format, o.only.clone(), o.fit_top, o.normals, o.split, o.up2, o.stops, o.trim, &o.points, &o.areas, &o.hurt, o.colours, o.packed, &skins, &o.mask, o.hull, o.weapon, o.ticks)?;
             if o.godot {
                 // The JSON is BASE.json whether or not `-o` named it so.
                 let base = to.strip_suffix(".json").unwrap_or(&to);
@@ -1615,18 +1791,25 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
                 // The sheet, and each sheet laid out as it, on its own image.
                 let side = [("", true), ("_fx", o.split), ("_mask", !o.mask.is_empty()), ("_n", o.normals), ("_p", o.packed)];
                 for (end, _) in side.iter().filter(|s| s.1) {
-                    let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)))?;
+                    let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}{}.png", name, end)), o.scene)?;
                     let path = format!("{}{}.tres", base, end);
-                    std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                    crate::io::write_atomic(std::path::Path::new(&path), tres.as_bytes()).map_err(|e| format!("{}: {}", path, e))?;
+                }
+                // The ready scene, on the colour sheet's resource beside it.
+                if o.scene {
+                    let opts = crate::adapt::godot::SceneOpts { hit: o.areas.clone(), hurt: o.hurt.iter().filter(|h| !h.starts_with('-')).cloned().collect(), points: o.points.clone() };
+                    let tscn = crate::adapt::godot::scene(&sheet, &format!("{}.tres", name), &opts)?;
+                    let path = format!("{}.doug.tscn", base);
+                    crate::io::write_atomic(std::path::Path::new(&path), tscn.as_bytes()).map_err(|e| format!("{}: {}", path, e))?;
                 }
                 // The weapon's sheet is laid out by itself, from its own JSON.
                 if o.weapon {
                     let at = format!("{}_weapon.json", base);
                     let sheet = crate::adapt::json::parse(&std::fs::read_to_string(&at).map_err(|e| format!("{}: {}", at, e))?)?;
                     for (end, _) in [("", true), ("_p", o.packed)].iter().filter(|s| s.1) {
-                        let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}_weapon{}.png", name, end)))?;
+                        let tres = crate::adapt::godot::sprite_frames(&sheet, Some(&format!("{}_weapon{}.png", name, end)), o.scene)?;
                         let path = format!("{}_weapon{}.tres", base, end);
-                        std::fs::write(&path, tres).map_err(|e| format!("{}: {}", path, e))?;
+                        crate::io::write_atomic(std::path::Path::new(&path), tres.as_bytes()).map_err(|e| format!("{}: {}", path, e))?;
                     }
                 }
             }
@@ -1640,8 +1823,35 @@ fn export_all(file: &str, out: &str, pick: &Pick, o: &Export) -> Result<Vec<Stri
     r.map(|_| wrote)
 }
 
+/// The runtime script of Doug's Godot scenes, built into the program.
+const GODOT_CHARACTER: &str = include_str!("../godot/addons/doug/doug_character.gd");
+
+/// `doug godot-init DIR`: writes DIR/addons/doug/doug_character.gd, the script every scene of
+/// `doug export --scene` runs on (DIR is the Godot project's folder).
+fn cmd_godot_init(args: &[String]) -> Result<(), String> {
+    let [dir] = args else { return Err("usage: doug godot-init DIR   (the Godot project's folder: writes DIR/addons/doug/doug_character.gd)".to_string()) };
+    let to = std::path::Path::new(dir).join("addons").join("doug");
+    std::fs::create_dir_all(&to).map_err(|e| format!("{}: {}", to.display(), e))?;
+    let path = to.join("doug_character.gd");
+    std::fs::write(&path, GODOT_CHARACTER).map_err(|e| format!("{}: {}", path.display(), e))?;
+    println!("wrote {}", path.display());
+    Ok(())
+}
+
 /// Exports one character's clips as an app sheet or an Aseprite sheet.
-fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool, ticks: Option<f64>) -> Result<(), String> {
+fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, only: Option<Vec<String>>, fit_top: Option<i32>, normals: bool, split: bool, up2: bool, stops: bool, trim: bool, points: &[String], areas: &[String], hurt: &[String], colours: Option<usize>, packed: bool, skins: &[(String, std::collections::HashMap<String, Vec<crate::sprite::Frame>>)], mask: &[String], hull: usize, weapon: bool, ticks: Option<f64>) -> Result<(), String> {
+    // The hurt joints (`-NAME`: left out of the body), each without what the hit joints and the
+    // other hurt joints carry, so a body's polygons never hold the weapon nor each other.
+    let (cut, body): (Vec<String>, Vec<String>) = hurt.iter().cloned().partition(|h| h.starts_with('-'));
+    let cut: Vec<String> = cut.iter().map(|h| h[1..].to_string()).collect();
+    let areas_asked: &[String] = areas;
+    if !hurt.is_empty() {
+        let Some(m) = s.model.as_ref() else { return Err(format!("{}: --hurt names a model's joints: this file has no model", file)) };
+        if let Some(a) = body.iter().chain(&cut).chain(areas).find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
+            let have: Vec<&str> = m.joints.iter().map(|j| j.name.as_str()).collect();
+            return Err(format!("{}: --hurt/--areas: no joint '{}' (has: {})", file, a, have.join(", ")));
+        }
+    }
     if !mask.is_empty() {
         let Some(m) = s.model.as_ref() else { return Err(format!("{}: --mask names a model's joints: this file has no model", file)) };
         if let Some(a) = mask.iter().find(|a| !m.joints.iter().any(|j| &j.name == *a)) {
@@ -1726,7 +1936,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (*ms, crate::sprite::Frame { w: f.w, h: f.h, px })
                 })
                 .collect();
-            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
+            effects = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: only, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() });
             frames = bare;
         }
         // Named points on the canvas: the drawing's spot moved as the frame is (its shift, the
@@ -1743,6 +1953,17 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             areas.iter().filter_map(|a| m.area(a, pose, *yaw).map(|caps| (a.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))).collect()
         };
         let areas = if areas.is_empty() { Vec::new() } else { c.frames.iter().map(area).collect() };
+        let hurt_of = |f: &crate::sprite::anim::ClipFrame| -> Vec<(String, Vec<[f64; 5]>)> {
+            let (Some(m), Some((pose, yaw))) = (s.model.as_ref(), f.posed.as_ref()) else { return Vec::new() };
+            let (dx, dy) = ((c.origin.0 + f.shift.0) as f64, (c.origin.1 + f.shift.1) as f64);
+            body.iter()
+                .filter_map(|j| {
+                    let skip: Vec<String> = areas_asked.iter().chain(&body).chain(&cut).filter(|o| *o != j).cloned().collect();
+                    m.area_except(j, &skip, pose, *yaw).map(|caps| (j.clone(), caps.into_iter().map(|[x0, y0, x1, y1, r]| [x0 + dx, y0 + dy, x1 + dx, y1 + dy, r]).collect()))
+                })
+                .collect()
+        };
+        let hurt = if body.is_empty() { Vec::new() } else { c.frames.iter().map(hurt_of).collect() };
         // What the rays meet in each frame (solid and normal), traced once a pose: a hold or a
         // repeated pose is one trace, and the normals and the masks share it.
         let traced = traced_by.get(n).map_or(&[][..], |t| t.as_slice());
@@ -1826,9 +2047,9 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                 }
                 (*ms, crate::sprite::Frame { w: pic.w, h: pic.h, px })
             });
-            masked = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: out, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), deep: Vec::new() });
+            masked = Some(crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames: out, events: Vec::new(), hitstop: Vec::new(), points: Vec::new(), areas: Vec::new(), hurt: Vec::new(), deep: Vec::new() });
         }
-        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, deep };
+        let mut clip = crate::adapt::appsheet::Rendered { name: n.clone(), looped: c.looped, origin: c.origin, frames, events: c.frames.iter().map(|f| f.events.clone()).collect(), hitstop: Vec::new(), points, areas, hurt, deep };
         if stops {
             let held: Vec<bool> = c.frames.iter().map(|f| f.held).collect();
             clip.holds_as_data(&held);
@@ -1887,7 +2108,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
             }
         }
     }
-    let write = |path: &str, bytes: Vec<u8>| std::fs::write(path, bytes).map_err(|e| format!("{}: {}", path, e));
+    let write = |path: &str, bytes: Vec<u8>| crate::io::write_atomic(std::path::Path::new(path), &bytes).map_err(|e| format!("{}: {}", path, e));
     if format == "app" && up2 {
         return Err("--upscale goes with --format aseprite".to_string());
     }
@@ -1924,7 +2145,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
                     (p.1, p.2) = (p.1 * 2.0, p.2 * 2.0);
                 }
             }
-            for a in c.areas.iter_mut().flatten() {
+            for a in c.areas.iter_mut().chain(c.hurt.iter_mut()).flatten() {
                 for cap in a.1.iter_mut() {
                     cap.iter_mut().for_each(|v| *v *= 2.0);
                 }
@@ -1968,6 +2189,8 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     // One packing for the sheet and every sheet laid out as it (effects, mask, normals, packed).
     let mut plan = crate::adapt::aseprite::plan(sw, sh, &clips, like.as_deref().unwrap_or(&clips), trim);
     plan.exact = ticks.is_some();
+    // A model stands on its `foot=`: the sheet says where, doubled with the drawing.
+    plan.ground = s.model.as_ref().map(|m| if up2 { (m.foot.0 * 2.0, m.foot.1 * 2.0) } else { m.foot });
     let lay = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(&plan, what);
     let (w, h, px, text) = crate::adapt::aseprite::export_with(&s.name, sw, sh, &plan, &clips, &image, VERSION, hull);
     crate::par::lap("sheet laid out", t);
@@ -2004,6 +2227,7 @@ fn export_one(s: &crate::sprite::Sprite, file: &str, out: &str, format: &str, on
     let wplan = weapons.as_ref().map(|ws| {
         let mut p = crate::adapt::aseprite::plan(sw, sh, ws, ws, true);
         p.exact = ticks.is_some();
+        p.ground = plan.ground;
         p
     });
     let lay_weapon = |what: &[crate::adapt::appsheet::Rendered]| crate::adapt::aseprite::pixels(wplan.as_ref().expect("a weapon sheet"), what);
@@ -2836,6 +3060,142 @@ mod tests {
     }
 
     #[test]
+    fn the_duelists_body_is_hurt_apart_from_its_sword_and_its_lunge_lands() {
+        let dir = temp_dir("hurt");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["duelist", "-o", &p("d.char")])).unwrap();
+        cmd_export(&a(&[&p("d.char"), "--scene", "--clips", "lunge", "-o", &p("d.json")])).unwrap();
+        let sheet = crate::adapt::json::parse(&std::fs::read_to_string(p("d.json")).unwrap()).unwrap();
+        let frames = sheet.get("frames").unwrap().as_arr().unwrap();
+        let tag = sheet.get("meta").unwrap().get("frameTags").unwrap().as_arr().unwrap().iter().find(|t| t.get("name").unwrap().as_str() == Some("lunge-right")).unwrap();
+        let (from, to) = (tag.get("from").unwrap().as_f64().unwrap() as usize, tag.get("to").unwrap().as_f64().unwrap() as usize);
+        let hit = frames[from..=to].iter().find(|f| f.get("events").is_some()).expect("the lunge lands on a frame");
+        let most_x = |key: &str, only: Option<&str>| -> f64 {
+            hit.get(key).unwrap().as_obj().unwrap().iter().filter(|(n, _)| only.is_none_or(|o| o == n)).flat_map(|(_, v)| v.as_arr().unwrap().iter().map(|c| c.as_arr().unwrap()[0].as_f64().unwrap())).fold(f64::MIN, f64::max)
+        };
+        let (body, blade) = (most_x("hurtHulls", None), most_x("hulls", Some("hand.R")));
+        // The sword reaches past 100; the body's polygons stop short of it (before: the chest's went
+        // as far as the blade).
+        assert!(blade > 100.0 && body < 90.0, "body {} blade {}", body, blade);
+        assert!(std::fs::read_to_string(p("d.tres")).unwrap().contains("metadata/frame_data = {\"lunge-down\": Vector3i("));
+        cmd_check(&a(&[&p("d.char")])).unwrap();
+        std::fs::write(p("e.char"), std::fs::read_to_string(p("d.char")).unwrap().replace(" event=hit", "")).unwrap();
+        assert!(cmd_check(&a(&[&p("e.char")])).is_err(), "a lunge that never lands fails check");
+        // `-cape` leaves the cape out of the body: the chest's first frame has fewer capsules.
+        let chest = |hurt: &str| {
+            cmd_export(&a(&[&p("d.char"), "--scene", "--clips", "idle", "--hurt", hurt, "-o", &p("c.json")])).unwrap();
+            let j = crate::adapt::json::parse(&std::fs::read_to_string(p("c.json")).unwrap()).unwrap();
+            j.get("frames").unwrap().as_arr().unwrap()[0].get("hurt").unwrap().get("chest").unwrap().as_arr().unwrap().len()
+        };
+        let (with, without) = (chest("chest"), chest("chest,-cape"));
+        assert!(without < with, "with the cape {} capsules, without {}", with, without);
+        assert!(cmd_export(&a(&[&p("d.char"), "--scene", "--hurt", "chest,-coat", "-o", &p("x.json")])).is_err(), "an unknown joint is said");
+    }
+
+    #[test]
+    fn a_game_line_is_enough_for_a_scene_and_a_flag_wins() {
+        let dir = temp_dir("game");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["golem", "-o", &p("g.char")])).unwrap();
+        let text = std::fs::read_to_string(p("g.char")).unwrap();
+        std::fs::write(p("g.char"), format!("game hit=fist.R hurt=chest points=fist.R hull=5 ticks=60\n{}", text)).unwrap();
+        // Into folders that are not there yet.
+        cmd_export(&a(&[&p("g.char"), "--scene", "-o", &p("not/there/g.json")])).unwrap();
+        let tscn = std::fs::read_to_string(p("not/there/g.doug.tscn")).unwrap();
+        assert!(tscn.contains("parent=\"Hitbox\"") && tscn.contains("[node name=\"chest\" type=\"CollisionPolygon2D\" parent=\"Hurtbox\"]") && tscn.contains("parent=\"Points\""));
+        let json = std::fs::read_to_string(p("not/there/g.json")).unwrap();
+        // The most corners of the fist's polygon over the frames.
+        let hull = |j: &str| crate::adapt::json::parse(j).unwrap().get("frames").unwrap().as_arr().unwrap().iter().filter_map(|f| f.get("hulls").and_then(|h| h.get("fist.R")).and_then(|v| v.as_arr()).map(|v| v.len())).max();
+        assert_eq!(hull(&json), Some(5), "hull=5 from the file");
+        // 60 ticks a second: every frame a whole number of ticks.
+        let sheet = crate::adapt::json::parse(&json).unwrap();
+        for f in sheet.get("frames").unwrap().as_arr().unwrap() {
+            let ticks = f.get("duration").unwrap().as_f64().unwrap() * 60.0 / 1000.0;
+            assert!((ticks - ticks.round()).abs() < 0.01, "{} ticks", ticks);
+        }
+        cmd_export(&a(&[&p("g.char"), "--scene", "--hurt", "head", "--hull", "8", "-o", &p("flag/g.json")])).unwrap();
+        let tscn = std::fs::read_to_string(p("flag/g.doug.tscn")).unwrap();
+        assert!(tscn.contains("[node name=\"head\" type=\"CollisionPolygon2D\" parent=\"Hurtbox\"]") && !tscn.contains("[node name=\"chest\""), "--hurt on the line wins");
+        assert_eq!(hull(&std::fs::read_to_string(p("flag/g.json")).unwrap()), Some(8));
+        assert!(!std::fs::read_dir(p("not/there")).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".tmp")), "no temporary file left");
+    }
+
+    #[test]
+    fn a_build_watch_rewrites_the_scene_on_a_save() {
+        let dir = temp_dir("buildwatch");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["duelist", "-o", &p("d.char")])).unwrap();
+        let text = std::fs::read_to_string(p("d.char")).unwrap().replacen("model foot=", "game hit=hand.R hurt=head,chest,hips points=foot.L\nmodel foot=", 1);
+        std::fs::write(p("d.char"), &text).unwrap();
+        std::fs::write(p("JOBS"), format!("export {} --scene -o {}\n", p("d.char"), p("art/d.json"))).unwrap();
+        let (jobs, scene) = (p("JOBS"), p("art/d.doug.tscn"));
+        let watcher = std::thread::spawn(move || build_watch(&jobs, Some(1), false, Some(2), std::time::Duration::from_millis(20), |_| {}));
+        let wait = |what: &dyn Fn() -> bool| {
+            let t = std::time::Instant::now();
+            while !what() {
+                assert!(t.elapsed().as_secs() < 30, "waited too long");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            t.elapsed()
+        };
+        wait(&|| std::path::Path::new(&scene).exists());
+        let first = std::fs::read(&scene).unwrap();
+        // Wait out the first round's snapshot, then save a longer first lunge frame.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let at = text.find("clip lunge").unwrap();
+        let edited = format!("{}{}", &text[..at], text[at..].replacen("frame 80", "frame 150", 1));
+        std::fs::write(p("d.char"), &edited).unwrap();
+        let took = wait(&|| std::fs::read(&scene).is_ok_and(|b| b != first));
+        watcher.join().unwrap().unwrap();
+        assert!(took.as_millis() < 1000, "the scene came {} ms after the save", took.as_millis());
+        cmd_export(&a(&[&p("d.char"), "--scene", "-o", &p("cold/d.json")])).unwrap();
+        for f in ["d.doug.tscn", "d.tres", "d.png", "d.json"] {
+            assert!(std::fs::read(p(&format!("art/{}", f))).unwrap() == std::fs::read(p(&format!("cold/{}", f))).unwrap(), "{} as a cold export", f);
+        }
+    }
+
+    #[test]
+    fn a_scene_is_written_beside_lean_resources_and_a_build_knows_it() {
+        let dir = temp_dir("scene");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["golem", "-o", &p("g.char")])).unwrap();
+        cmd_export(&a(&[&p("g.char"), "--scene", "--areas", "fist.R", "--hurt", "chest", "--normals", "-o", &p("g.json")])).unwrap();
+        let read = |n: &str| std::fs::read_to_string(p(n)).unwrap();
+        assert!(read("g.doug.tscn").contains("[node name=\"fist_R\" type=\"CollisionPolygon2D\" parent=\"Hitbox\"]"));
+        assert!(read("g.doug.tscn").contains("path=\"g.tres\""), "the scene is on the colour sheet's resource");
+        for t in ["g.tres", "g_n.tres"] {
+            assert!(!read(t).contains("metadata/hulls") && !read(t).contains("metadata/areas"), "{} is lean", t);
+        }
+        assert!(read("g.json").contains("\"hulls\""), "the JSON keeps them all, the hurt joint's too");
+        assert!(cmd_export(&a(&[&p("g.char"), "--hurt", "chest", "--format", "aseprite", "-o", &p("h.json")])).is_err(), "--hurt goes with --scene");
+        assert!(cmd_export(&a(&[&p("g.char"), "--scene", "--format", "app", "-o", &p("h.json")])).is_err());
+        let outs = job_outputs(&a(&["export", "g.char", "--scene", "-o", "art/g.json"]));
+        assert_eq!(outs, a(&["art/g.json", "art/g.png", "art/g.tres", "art/g.doug.tscn"]), "--scene alone names its files");
+    }
+
+    #[test]
+    fn a_model_stands_on_its_foot_in_the_godot_resource() {
+        let dir = temp_dir("ground");
+        let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
+        let a = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cmd_new(&a(&["duelist", "-o", &p("d.char")])).unwrap();
+        let origin = |more: &[&str]| {
+            cmd_export(&[a(&[&p("d.char"), "--format", "aseprite", "--clips", "idle", "--godot", "-o", &p("d.json")]), a(more)].concat()).unwrap();
+            let t = std::fs::read_to_string(p("d.tres")).unwrap();
+            t.lines().find(|l| l.starts_with("metadata/origin")).unwrap_or("").to_string()
+        };
+        // The duelist's `model foot=56,68`, not its drawing box's bottom middle (56, 92).
+        assert_eq!(origin(&[]), "metadata/origin = Vector2(56.0, 68.0)");
+        assert_eq!(origin(&["--fit-top", "10"]), "metadata/origin = Vector2(56.0, 68.0)", "--fit-top moves no cell");
+        assert_eq!(origin(&["--trim"]), "metadata/origin = Vector2(56.0, 68.0)");
+        assert_eq!(origin(&["--upscale", "2"]), "metadata/origin = Vector2(112.0, 136.0)", "doubled with the drawing");
+    }
+
+    #[test]
     fn a_colour_budget_fails_check_and_names_the_nearest_pair() {
         let dir = temp_dir("colours");
         let p = |n: &str| dir.join(n).to_string_lossy().replace('\\', "/");
@@ -3024,6 +3384,35 @@ mod tests {
         assert!(watch_render_once(&png_opts).is_err());
         std::fs::write(&chr, good).unwrap();
         assert!(watch_render_once(&png_opts).is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_skill_updates_prunes_stale_files_and_guards_foreign_dir() {
+        let dir = temp_dir("skill");
+        let foreign = dir.join("foreign");
+        std::fs::create_dir_all(&foreign).unwrap();
+        std::fs::write(foreign.join("SKILL.md"), "---\nname: other-skill\n---\n").unwrap();
+        assert!(write_skill(&foreign).unwrap_err().contains("not touched"));
+        assert!(foreign.join("SKILL.md").exists());
+
+        let ours = dir.join("doug-sprites");
+        write_skill(&ours).unwrap();
+        let stale = ours.join("old").join("gone.md");
+        std::fs::create_dir_all(stale.parent().unwrap()).unwrap();
+        std::fs::write(&stale, "stale").unwrap();
+        std::fs::write(ours.join("obsolete.txt"), "stale").unwrap();
+        std::fs::write(ours.join("reference/model.md"), "outdated").unwrap();
+
+        write_skill(&ours).unwrap();
+        assert!(!stale.exists());
+        assert!(!ours.join("old").exists());
+        assert!(!ours.join("obsolete.txt").exists());
+        let model = std::fs::read_to_string(ours.join("reference/model.md")).unwrap();
+        let expected = crate::setup::SKILL.iter().find(|(n, _)| *n == "reference/model.md").unwrap().1.replace("\r\n", "\n");
+        assert_eq!(model, expected);
+        assert!(ours.join("SKILL.md").exists());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

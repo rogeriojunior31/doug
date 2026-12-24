@@ -16,6 +16,11 @@ ramp linen gen=#c8b898 steps=4 hue=24 sat=0.4 spread=0.32
 ramp brass gen=#b08a3c steps=4 hue=24 sat=0.45 spread=0.42
 ramp steel gen=#8c98ac steps=5 hue=24 sat=0.3 spread=0.56
 
+# What a game reads: the lunge must land (`event=hit`), the sword hits and the body is hit apart
+# from it, for `doug export duelist.char --scene -o art/duelist.json`.
+require event hit in lunge
+game hit=hand.R hurt=head,chest,hips points=tip,foot.L,foot.R
+
 # Seen level, as in a side-on game, or from above: `doug make duelist.char --variant above`.
 slot pitch 8
 variant above pitch=35
@@ -56,6 +61,7 @@ model foot=56,68 pitch=${pitch}
   solid hand.L boot ball 7.8,21,.8 r=1.8 mirror
   solid hand.R brass ball -7.8,21,3 r=2,2,.8
   solid hand.R steel blade -7.8,21,3.6 -7.8,21,21 width=1.9 edge=0,-1,0 smear=steel
+  point tip hand.R -7.8,21,21
 
   # a half cape over the left shoulder
   solid chest cape ball 3.4,34.6,-.8 r=5,2.6,4.4
@@ -227,7 +233,7 @@ frame 110
   stance draw
 frame 40 tween=1 ease=in
   stance lunge
-frame 60 hitstop=70
+frame 60 hitstop=70 event=hit
   stance lunge
 frame 120
   stance lunge
