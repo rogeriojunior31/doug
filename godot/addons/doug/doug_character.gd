@@ -5,6 +5,9 @@
 class_name DougCharacter
 extends Node2D
 
+## The newest format of Doug's scenes this script reads (`metadata/doug_format` on the root).
+const FORMAT := 1
+
 ## A clip's frame had an event (`hit`, `step`, ...), as the clip plays.
 signal doug_event(name: StringName, clip: StringName, frame: int)
 
@@ -12,6 +15,12 @@ signal doug_event(name: StringName, clip: StringName, frame: int)
 var player: AnimationPlayer:
 	get:
 		return $AnimationPlayer
+
+
+func _ready() -> void:
+	var made: int = get_meta("doug_format", 0)
+	if made > FORMAT:
+		push_error("%s was exported by Doug %s in format %d; this script reads format %d: run doug godot-init in the project" % [scene_file_path, get_meta("doug_version", "?"), made, FORMAT])
 
 
 ## Plays `clip` from its start (a clip with `loop` loops; one without plays once).

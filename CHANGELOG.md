@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (the Godot bridge, phase 5)
+
+- Every Godot resource and scene says its format and Doug: `metadata/doug_format` (1) and
+  `metadata/doug_version`. The runtime script reports a scene newer than itself ("run doug
+  godot-init"). `docs/godot.md` is the contract: nodes, tracks, units; changing what one means
+  raises the format.
+- `.github/workflows/ci.yml`: on every push and pull request, the unit tests and the scenes
+  checked in Godot 4.8 headless (`tools/godot/check.sh`, which now ends on a missing node instead
+  of hanging, and gives every Godot call a time limit).
+
 ### Added (the Godot bridge, phase 4)
 
 - `--hurt JOINT,...` gives the body apart from the weapon: each hurt joint without what the hit

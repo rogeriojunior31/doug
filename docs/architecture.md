@@ -67,7 +67,9 @@ module computes.
 - `godot/addons/doug/doug_character.gd`: the runtime script of the exported scenes, built into the
   program and written into a Godot project by `doug godot-init`.
 - `tools/godot/check.sh` (and `check.gd`): exports characters as scenes into a temporary Godot
-  project and checks them in Godot headless against their JSON (`GODOT=`).
+  project and checks them in Godot headless against their JSON (`GODOT=`), and that a scene in a
+  newer format is reported; `.github/workflows/ci.yml` runs it and the unit tests on every push,
+  on Godot 4.8. What it checks is the contract in `godot.md` (`FORMAT` in `adapt/godot.rs`).
 - `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones, angle
   sheets are faithful at every angle and drawn entries are not cut;
   `regress.sh` runs it on the examples.

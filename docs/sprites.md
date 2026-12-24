@@ -1160,7 +1160,8 @@ Each sheet laid out as the colour one gets its own resource on its own image, th
 `OUT_fx.tres` (`--split-fx`). Godot's importer fills the colour under clear pixels; with nearest
 filtering that changes nothing on screen.
 
-**A ready Godot scene.** `doug export FILE.char --scene [--areas JOINT,...] [--hurt JOINT,...]
+**A ready Godot scene.** (The contract a game relies on, with its format version: [godot.md](godot.md).)
+`doug export FILE.char --scene [--areas JOINT,...] [--hurt JOINT,...]
 [--points NAME,...] -o OUT.json` also writes `OUT.doug.tscn`, a scene the game instances as it is
 (or inherits): no script of the game puts anything together. `--scene` implies `--format
 aseprite`, `--godot` and `--hitstop data`, and `--hull 8` when there are areas. The scene:
@@ -1195,7 +1196,9 @@ by itself, the game holds both fighters when a blow lands.
 With a `game` line in the file, `--scene` alone is enough: `doug export duelist.char --scene -o
 art/duelist.json`. For a side view, export `dirs=right` and turn the character left in Godot.
 
-`doug godot-init DIR` writes `DIR/addons/doug/doug_character.gd` (once per project, again after
+Every `.tres` and scene carries `metadata/doug_format` (the format, now 1) and
+`metadata/doug_version`; a scene in a newer format than the project's script says so in Godot's
+output (run `doug godot-init` again). `doug godot-init DIR` writes `DIR/addons/doug/doug_character.gd` (once per project, again after
 updating Doug): `class_name DougCharacter`, `signal doug_event(name, clip, frame)`, `play(clip)`
 and `hitstop_ms(clip, frame)`. `tools/godot/check.sh` (`GODOT=` names the program) exports two
 characters into a temporary project, imports it headless and compares every clip's frame,

@@ -20,6 +20,14 @@ func _initialize() -> void:
 	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
 	var ch: Node2D = scene.instantiate()
 	root.add_child(ch)
+	# The nodes of the contract (docs/godot.md) first: a missing one ends the check, not the run.
+	for n in ["Sprite", "Hitbox", "Hurtbox", "Points", "AnimationPlayer"]:
+		if not ch.has_node(n):
+			fault("the scene has no node " + n)
+	if faults > 0:
+		printerr("godot: %d differences" % faults)
+		quit(1)
+		return
 	var player: AnimationPlayer = ch.get_node("AnimationPlayer")
 	var sprite: AnimatedSprite2D = ch.get_node("Sprite")
 	# The origin: the ground slice's pivot in its box, else the drawing box's bottom middle.

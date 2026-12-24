@@ -9,6 +9,16 @@
 // mask, effects) takes the same resource on its own image.
 
 use super::json::{self, Json};
+
+/// The version of what Doug writes for Godot (nodes, tracks, metadata and their units, as in
+/// `docs/godot.md`): a change to what any of them means raises it, so a game's runtime script
+/// (`doug godot-init`) older than its scenes says so instead of misreading them.
+pub const FORMAT: u32 = 1;
+
+/// The two lines every resource and scene carries: the format and the Doug that wrote it.
+fn stamp() -> String {
+    format!("metadata/doug_format = {}\nmetadata/doug_version = {}\n", FORMAT, quoted(env!("CARGO_PKG_VERSION")))
+}
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -102,6 +112,7 @@ pub fn sprite_frames(sheet: &Json, image: Option<&str>, lean: bool) -> Result<St
     let _ = write!(out, "[ext_resource type=\"Texture2D\" path={} id=\"1\"]\n\n", quoted(image));
     out += &subs;
     let _ = write!(out, "[resource]\nanimations = [{}]\n", anims.join(", "));
+    out += &stamp();
     let _ = writeln!(out, "metadata/events = {{{}}}", events.join(", "));
     let _ = writeln!(out, "metadata/hitstop = {{{}}}", stops.join(", "));
     if !data.is_empty() {
@@ -257,7 +268,7 @@ pub fn scene(sheet: &Json, frames: &str, o: &SceneOpts) -> Result<String, String
     let _ = write!(out, "[ext_resource type=\"SpriteFrames\" path={} id=\"2\"]\n\n", quoted(frames));
     out += &subs;
     let _ = write!(out, "[sub_resource type=\"AnimationLibrary\" id=\"AnimationLibrary_0\"]\n_data = {{\n{}\n}}\n\n", lib.join(",\n"));
-    let _ = write!(out, "[node name={} type=\"Node2D\"]\nscript = ExtResource(\"1\")\nmetadata/hitstop = {{{}}}\n\n", quoted(&node_name(root)), stops.join(", "));
+    let _ = write!(out, "[node name={} type=\"Node2D\"]\nscript = ExtResource(\"1\")\nmetadata/hitstop = {{{}}}\n{}\n", quoted(&node_name(root)), stops.join(", "), stamp());
     let _ = write!(out, "[node name=\"Sprite\" type=\"AnimatedSprite2D\" parent=\".\"]\nsprite_frames = ExtResource(\"2\")\n");
     if let Some(f) = first {
         let _ = writeln!(out, "animation = &{}", quoted(f));
@@ -327,6 +338,7 @@ mod tests {
         assert!(t.contains("metadata/hitstop = {\"light\": {1: 90.0}}"));
         assert!(t.contains("metadata/frame_data = {\"light\": Vector3i("), "{}", t);
         assert!(t.contains("metadata/origin = Vector2(5.0, 12.0)"));
+        assert!(t.contains(&format!("metadata/doug_format = {}\nmetadata/doug_version = \"{}\"", FORMAT, env!("CARGO_PKG_VERSION"))));
         assert!(!t.contains("metadata/points"), "no points asked, none written");
         assert!(sprite_frames(&sheet, Some("a b_n.png"), false).unwrap().contains("path=\"a b_n.png\""), "a sheet laid out as it takes its frames");
     }
@@ -367,11 +379,18 @@ mod tests {
         assert!(t.contains("\"args\": [&\"hit\", 1],\n\"method\": &\"_doug_event\""));
         assert!(t.contains("metadata/hitstop = {\"lunge\": {1: 70.0}}"));
         assert!(t.contains("callback_mode_process = 0"), "stepped on the physics tick");
+        assert!(t.contains(&format!("metadata/doug_format = {}", FORMAT)), "the root says its format");
         assert_eq!(t.matches("loop_mode = 1").count(), 1, "only the clip without repeat loops");
         // The lean resource beside it leaves out what the scene holds.
         let lean = sprite_frames(&sheet, None, true).unwrap();
         assert!(!lean.contains("metadata/points") && !lean.contains("metadata/hulls") && lean.contains("metadata/origin"));
         assert!(sprite_frames(&sheet, None, false).unwrap().contains("metadata/hulls"));
+    }
+
+    #[test]
+    fn the_runtime_script_reads_the_format_doug_writes() {
+        let script = include_str!("../../godot/addons/doug/doug_character.gd");
+        assert!(script.contains(&format!("const FORMAT := {}\n", FORMAT)), "raise FORMAT in doug_character.gd with the one in godot.rs");
     }
 
     #[test]

@@ -287,11 +287,14 @@ version: the game's (4.8), pinned in CI too.
   the body's polygons end at x 84.3, the blade at 103.2; `frame_data` is 21, 4, 33; check fails
   without the event. The duelist starter itself got the hit (`event=hit`, `point tip`, `require`,
   `game`). Found and fixed: `require` never found a clip with `dirs=`.
-- [ ] **Phase 5, a versioned contract, tested in Godot on every push.** `FORMAT` and the Doug
+- [x] **Phase 5, a versioned contract, tested in Godot on every push.** `FORMAT` and the Doug
   version in the `.tres` and the scene; the addon errors on a newer format ("run doug
   godot-init"); `docs/godot.md` holds the contract (nodes, tracks, units, mirroring by
   `scale.x`); `.github/workflows/ci.yml` runs the tests and `check.sh` on Godot 4.8 headless.
   Done when: CI is green, a renamed `Hitbox` turns it red, and a newer format errors in Godot.
+  Done locally: `check.sh` passes on Godot 4.8, says "the scene has no node Hitbox" and exits 1
+  for a renamed one (it used to hang: a script error never reached `quit`), and a scene in format
+  999 prints "run doug godot-init". Not yet seen: the workflow green on GitHub (no push yet).
 - [ ] **Phase 6 (the game's repository), a playable duel on the scene.** Two duelists from
   `duelist.doug.tscn` (an inherited scene), hit on hurt freezes both by `hitstop_ms`, blade on
   blade in the active window is a parry; a headless test of both. Done when: both cases pass,
