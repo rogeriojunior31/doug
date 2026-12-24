@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Added (install and update)
 
 - One-line installers on every release (`doug-installer.ps1`, `doug-installer.sh`), made by

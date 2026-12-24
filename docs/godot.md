@@ -6,7 +6,7 @@ together; a test fails when they differ) and is in `CHANGELOG.md`. Adding a node
 metadata key that nothing read before does not raise it. Checked in Godot headless by
 `tools/godot/check.sh` on every push (`.github/workflows/ci.yml`, Godot 4.8).
 
-Format 1: written by the Doug after 0.2.2 (unreleased) and later.
+Format 1: written by Doug 0.3.0 and later.
 
 ## Files
 
