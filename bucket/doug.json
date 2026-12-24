@@ -1,0 +1,24 @@
+{
+    "version": "0.3.0",
+    "description": "Pixel-art characters and animations from text files",
+    "homepage": "https://github.com/rogeriojunior31/doug",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/rogeriojunior31/doug/releases/download/v0.3.0/doug-x86_64-pc-windows-msvc.zip",
+            "hash": "d88318a1de1d48c382aada160f95adaf61ae6ea4299e143125cb771ac3163ecc"
+        }
+    },
+    "bin": "doug.exe",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/rogeriojunior31/doug/releases/download/v$version/doug-x86_64-pc-windows-msvc.zip",
+                "hash": {
+                    "url": "$url.sha256"
+                }
+            }
+        }
+    }
+}

@@ -31,6 +31,7 @@ jobs:
         run: |
           gh release download "$TAG" --pattern "$ZIP.sha256" --dir "$RUNNER_TEMP"
           sha=$(cut -d' ' -f1 "$RUNNER_TEMP/$ZIP.sha256")
+          mkdir -p bucket
           bash tools/release/scoop.sh "$TAG" "$sha" > bucket/doug.json
           cat bucket/doug.json
       - name: on main
