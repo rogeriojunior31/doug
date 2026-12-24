@@ -5,6 +5,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added (install and update)
+
+- One-line installers on every release (`doug-installer.ps1`, `doug-installer.sh`), made by
+  [dist](https://github.com/axodotdev/cargo-dist) with the archives (Windows, Linux x86_64 musl and
+  ARM, macOS on both chips), a `.sha256` for each, and the updater `doug-update`. The installer
+  puts both in `~/.local/bin` and on the PATH.
+- `doug update`: installs a newer release the way this copy came. Installed by the installer, it
+  runs `doug-update` (the running program can be replaced) and writes the new skill where one was
+  installed; by Scoop, `scoop update doug`; by winget or cargo, it says their line, as they own
+  the program. `--check` only asks. Once a day a command typed by hand asks GitHub in the
+  background and the next one says when a newer release is out; never in a checkout's build, never
+  in the MCP server, never with `DOUG_NO_UPDATE_CHECK=1`.
+- `doug setup skills`: this program's skill over the ones already installed (Claude Code,
+  Antigravity).
+- Scoop: `scoop bucket add doug https://github.com/rogeriojunior31/doug`, `scoop install doug`; the
+  manifest (`bucket/doug.json`) is written by each release. winget: each release opens its pull
+  request to `microsoft/winget-pkgs` (`rogeriojunior31.Doug`). cargo: `cargo install --git
+  https://github.com/rogeriojunior31/doug --locked`.
+
+### Removed
+
+- `install.ps1`, `install.sh` and `.github/release-notes.md`: the installers of each release and
+  `cargo install` take their place; dist writes the release's text from this file.
+
 ### Added (the Godot bridge, the plan's last checks)
 
 - `tools/godot/check.sh` also checks what was only checked by hand: in every idle clip the

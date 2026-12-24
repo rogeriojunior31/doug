@@ -224,7 +224,10 @@ connects Claude Code (it writes the agent skill, which is inside the program, to
 `~/.claude/skills/doug-sprites`, and runs `claude mcp add`); `doug setup agy` connects Antigravity
 (writes `~/.gemini/config/skills/doug-sprites` and runs `agy mcp add`; in a Doug checkout
 `.agents/skills.json` also loads the skill automatically); `doug setup` prints what to paste for
-other apps ([getting-started.md](getting-started.md)). `--dir` is the folder relative names are in,
+other apps ([getting-started.md](getting-started.md)); `doug setup skills` writes this program's
+skill over the ones already installed, as after an update. `doug update` installs a newer release
+the way this copy was installed (`--check` only asks); once a day a command says when one is out
+([getting-started.md](getting-started.md#updates)). `--dir` is the folder relative names are in,
 made when it is not there, for an app with no project folder.
 
 | Tool | Work |

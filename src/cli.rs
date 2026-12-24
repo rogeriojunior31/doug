@@ -1,6 +1,7 @@
 // The command line: the only module that reads or writes files.
 
 mod live;
+mod update;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -11,6 +12,7 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
       --variant NAME|all: one of the file's variants, or every one with a picture of the cast
   doug setup               how to connect doug to Claude, Cursor, VS Code, Codex, Antigravity, so you only ask for a drawing
   doug setup claude|agy    does it for Claude Code or Antigravity: the agent skill and the MCP server
+  doug setup skills        writes this doug's skill where one is installed already (after an update)
   doug mcp [--dir DIR]     the MCP server an app starts (stdin, stdout); its files go in DIR
   doug spec [TOPIC]        the language on short cards (start here: doug spec start)
   doug new golem|duelist|hound|shrine|burst|alchemist -o NEW.char   a whole creature, animal, prop, effect
@@ -41,9 +43,11 @@ pub const USAGE: &str = "doug: pixel-art characters and animations from text fil
   doug scene FILE.scene -o OUT.gif|OUT.png [--at MS] [--scale N]
       characters and scenery on one picture, each playing its clips (doug spec scene)
   doug version
+  doug update [--check]    installs the newest release (--check: only says if one is out); once a
+                           day a command says when one is out (DOUG_NO_UPDATE_CHECK=1: never)
 
 Formats and options: docs/sprites.md. Making characters with an agent: skills/doug-sprites.
-Commands: doug sprite | make | look | setup | mcp | spec | new | export | import | diff | check | lint | watch | live | notes | scene (each alone prints its usage)
+Commands: doug sprite | make | look | setup | update | mcp | spec | new | export | import | diff | check | lint | watch | live | notes | scene (each alone prints its usage)
 ";
 
 /// How a file is read: its slots' values, the colourway and the file's own variant.
@@ -94,6 +98,7 @@ pub fn run() {
         Some(args.remove(i))
     };
     let _ = PICK.set((take("--palette"), take("--variant")));
+    update::before(args.get(1).map(|s| s.as_str()));
     if args.get(1).map(|s| s.as_str()) == Some("build") {
         if let Err(e) = cmd_build(&args[2..]) {
             eprintln!("error: {}", e);
@@ -127,6 +132,7 @@ pub fn run() {
         Some("live") => live::cmd_live(&args[2..]),
         Some("notes") => live::cmd_notes(&args[2..]),
         Some("setup") => cmd_setup(&args[2..]),
+        Some("update") => update::cmd_update(&args[2..]),
         Some("version") | Some("--version") | Some("-V") => {
             println!("doug {}", VERSION);
             Ok(())
@@ -1422,8 +1428,32 @@ fn cmd_setup(args: &[String]) -> Result<(), String> {
             println!("\nOpen a new Antigravity session and ask: \"draw me a fox in pixel art, with a walk\".");
             Ok(())
         }
-        _ => Err("usage: doug setup [claude|agy]".to_string()),
+        ["skills"] => {
+            let claude = std::env::var("CLAUDE_CONFIG_DIR").map_or(home.join(".claude"), std::path::PathBuf::from);
+            let wrote = refresh_skills(&[claude.join("skills").join("doug-sprites"), home.join(".gemini").join("config").join("skills").join("doug-sprites")])?;
+            if wrote.is_empty() {
+                println!("no skill of doug's installed (doug setup claude|agy installs one)");
+            }
+            for to in wrote {
+                println!("skill       {}", shown(&to, "SKILL.md"));
+            }
+            Ok(())
+        }
+        _ => Err("usage: doug setup [claude|agy|skills]".to_string()),
     }
+}
+
+/// This program's skill written over each of these folders that holds one of doug's skills already;
+/// the others are left alone. The folders written.
+fn refresh_skills(places: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>, String> {
+    let mut wrote = Vec::new();
+    for to in places {
+        if std::fs::read_to_string(to.join("SKILL.md")).is_ok_and(|t| crate::setup::is_ours(&t)) {
+            write_skill(to)?;
+            wrote.push(to.clone());
+        }
+    }
+    Ok(wrote)
 }
 
 /// The agent skill's files, written from inside the program over an earlier copy of the same skill,
@@ -3413,6 +3443,14 @@ mod tests {
         let expected = crate::setup::SKILL.iter().find(|(n, _)| *n == "reference/model.md").unwrap().1.replace("\r\n", "\n");
         assert_eq!(model, expected);
         assert!(ours.join("SKILL.md").exists());
+
+        // After an update: only the folders that hold one of doug's skills are written again.
+        std::fs::write(ours.join("reference/model.md"), "outdated").unwrap();
+        let none = dir.join("not-installed");
+        let wrote = refresh_skills(&[ours.clone(), foreign.clone(), none.clone()]).unwrap();
+        assert_eq!(wrote, vec![ours.clone()]);
+        assert_eq!(std::fs::read_to_string(ours.join("reference/model.md")).unwrap(), expected);
+        assert!(!none.exists() && std::fs::read_to_string(foreign.join("SKILL.md")).unwrap().contains("other-skill"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

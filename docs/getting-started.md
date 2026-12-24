@@ -5,23 +5,44 @@ yourself in a terminal. Both make the same files.
 
 ## 1. Install
 
-Download the archive for your system from the [latest release](https://github.com/rogeriojunior31/doug/releases/latest), unpack it, and in its folder run:
+Pick one way; each puts `doug` on your PATH. Open a new terminal afterwards.
 
-```text
-.\install.ps1 -AddPath        Windows
-./install.sh                  Linux, macOS
-```
+| Way | Install | Update |
+|---|---|---|
+| Installer, Windows | `powershell -ExecutionPolicy Bypass -c "irm https://github.com/rogeriojunior31/doug/releases/latest/download/doug-installer.ps1 \| iex"` | `doug update` |
+| Installer, Linux and macOS | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/rogeriojunior31/doug/releases/latest/download/doug-installer.sh \| sh` | `doug update` |
+| Scoop (Windows) | `scoop bucket add doug https://github.com/rogeriojunior31/doug` then `scoop install doug` | `scoop update doug` |
+| winget (Windows) | `winget install rogeriojunior31.Doug` | `winget upgrade rogeriojunior31.Doug` |
+| cargo, from the source | `cargo install --git https://github.com/rogeriojunior31/doug --locked` | the same with `--force` |
 
-The programs are not signed, so the system may stop them the first time:
-
-- Windows refuses the script: `powershell -ExecutionPolicy Bypass -File .\install.ps1 -AddPath`.
-- macOS refuses the program: `xattr -dr com.apple.quarantine .` in the folder, then `./install.sh`.
-
-To build it yourself, get [Rust](https://rustup.rs) (stable; there is no other dependency), clone
-`https://github.com/rogeriojunior31/doug` and run the same installer there.
+The installer puts `doug` and its updater `doug-update` in `~/.local/bin` (on Windows
+`%USERPROFILE%\.local\bin`) and adds the folder to your PATH. Each release on
+[GitHub](https://github.com/rogeriojunior31/doug/releases) lists its archives with their sha256, for one system at a time. winget
+takes a few days to have a new release: Microsoft reviews each one. cargo needs
+[Rust](https://rustup.rs) (stable; Doug has no other dependency); in a clone,
+`cargo install --path . --locked` does the same.
 
 `doug help` in a new terminal shows that it works. The program is one file and holds everything it
 needs: starters, the language and the agent skill.
+
+### Updates
+
+Once a day, a command you type asks GitHub in the background whether a newer release is out (the
+answer is kept in `%LOCALAPPDATA%\doug` or `~/.cache/doug`); when one is, the next command says
+so, with the line that updates the way you installed. `doug update --check` asks now. Nothing is
+installed without you: `doug update` does it.
+
+- Installed by the installer, `doug update` runs `doug-update`, which replaces the program (even
+  while an MCP server runs it), then writes the new skill where one was installed.
+- Installed by Scoop, it runs `scoop update doug`. Installed by winget or cargo, it says the line
+  to run: they write over the running file, so they run after doug ends.
+- A program built in a checkout (`target/release`) never asks. `DOUG_NO_UPDATE_CHECK=1` turns the
+  daily question off.
+
+MCP servers keep the program they started with: reconnect them after an update (Claude Code:
+`/mcp`). An older Doug put in `%LOCALAPPDATA%\Programs\doug` by the old `install.ps1`: delete
+that folder and its PATH entry, then run `doug setup claude` (or `agy`) again so the MCP server
+starts the new one.
 
 ## 2. Connect the app you talk to
 
@@ -112,7 +133,8 @@ Change the file, make it again. Every line and option is in [sprites.md](sprites
 
 | What you see | Why, and what to do |
 |---|---|
-| `doug` is not recognised | It is not on your PATH: run `.\install.ps1 -AddPath` (Windows) or add the folder the installer names, then open a new terminal |
+| `doug` is not recognised | Open a new terminal. Still not: the installer prints the folder it used; add it to your PATH |
+| Windows or macOS warns about the program | The programs are not signed. macOS: `xattr -d com.apple.quarantine ~/.local/bin/doug` |
 | The app does not list doug | Restart it (or open a new session). In Claude Code, `claude mcp list` shows whether it connects; in Antigravity, `agy mcp list` shows whether it is enabled |
 | "no `claude` command was found" | Claude Code is not installed for this terminal; the skill is in place, and the message has the line to run later |
 | The app works, but I cannot find the files | Ask the agent for the full path; `doug_read` with no file lists what is in its folder |
@@ -120,6 +142,6 @@ Change the file, make it again. Every line and option is in [sprites.md](sprites
 | Files land in a strange folder | Add `"--dir", "YOUR FOLDER"` after `"mcp"` in the app's config |
 | `not touched: ... is not this skill` | A different skill has that folder name: move it, then run setup again |
 
-To update: `git pull`, install again, and run `doug setup claude` or `doug setup agy` again (it renews
-the skill atomically, removes files older versions left behind, and updates the MCP binary path if it
-changed). Close the apps that use Doug first.
+To update: [updates](#updates). `doug setup claude` or `doug setup agy` run again renews the
+skill atomically, removes files older versions left behind, and updates the MCP server's path if it
+changed; `doug setup skills` renews only the skills already installed.

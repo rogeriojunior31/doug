@@ -91,12 +91,37 @@ CHANGELOG. Frames that come from the reference app are never re-recorded from Do
   turn CRLF.
 - Small commits whose message says what changed and how it was checked.
 
-## Releases
+## Releasing
 
-A pushed tag `v*` runs `.github/workflows/release.yml`: tests and builds on Windows, Linux and macOS,
-installs each one from its own archive, and makes a draft release with an archive a system (the
-program, the installers, the agent skill) and the text of `.github/release-notes.md`. Before the tag:
-`DOUG_FULL=1 bash tools/doug/regress.sh`, the version in `Cargo.toml` and `CHANGELOG.md`, the notes,
-and a run by hand (`gh workflow run release.yml`), which does all but the release. Publish the draft
-after trying an archive. The
-installers use what lies beside them: the program of an archive, or the checkout, built with cargo.
+Releases are made by [dist](https://github.com/axodotdev/cargo-dist): its settings are
+`dist-workspace.toml` (and `[profile.dist]` in `Cargo.toml`), and `.github/workflows/release.yml` is
+generated from them (`dist generate`; `dist init` moves to a newer dist). A release:
+
+1. `DOUG_FULL=1 bash tools/doug/regress.sh` passes, and CI is green on main.
+2. The version in `Cargo.toml`, and `[Unreleased]` in `CHANGELOG.md` becomes `## [X.Y.Z] - DATE`:
+   dist makes the release's text from that section and adds the install lines and the downloads.
+3. `dist plan` lists what will be built; `dist build --artifacts=local` builds this system's
+   archive into `target/distrib/` to try.
+4. Commit, then `git tag vX.Y.Z` and `git push origin vX.Y.Z`.
+
+The tag runs `release.yml`: an archive per system (Windows, Linux x86_64 musl and ARM, macOS on
+both chips, each with its `.sha256`), the updater `doug-update` for each, the installers
+`doug-installer.ps1` and `doug-installer.sh`, and the GitHub release. Then
+`.github/workflows/package-managers.yml`:
+
+- Scoop: `bucket/doug.json` is written for the release by `tools/release/scoop.sh` and committed to
+  main (`scoop bucket add doug https://github.com/rogeriojunior31/doug` reads it).
+- winget: with the secret `WINGET_TOKEN` (a classic token with `public_repo`, and a fork of
+  `microsoft/winget-pkgs` on the same account), Komac opens the pull request for the new version.
+  The first version is sent once by hand: `komac new rogeriojunior31.Doug --version X.Y.Z --urls
+  https://github.com/rogeriojunior31/doug/releases/download/vX.Y.Z/doug-x86_64-pc-windows-msvc.zip
+  --submit`. Without the secret the job says so and stops.
+
+A tag with a `-` (`v0.4.0-rc.1`) is a prerelease: it goes to neither, and `doug update` skips it.
+On a pull request `release.yml` only plans. dist on Windows writes the package-managers job as
+`uses: $/.github/...`: after `dist generate` there, put back `./.github/...` (`allow-dirty = ["ci"]`
+lets dist take the fixed file).
+
+The program checks once a day for a newer release and `doug update` installs it the way that copy
+was installed (`src/cli/update.rs`; a package manager's copy is left to it). A build in a checkout
+never asks.

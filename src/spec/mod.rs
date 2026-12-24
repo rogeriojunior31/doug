@@ -177,6 +177,7 @@ mod tests {
         ("color", "glints/sparks color=, on the style card"),
         ("--help", "doug help"),
         ("--version", "doug --version"),
+        ("--check", "doug update --check: installing doug, not drawing (docs/getting-started.md)"),
         ("--out", "the long form of -o"),
         ("--dir", "doug setup's folder"),
         ("--json", "a machine report, for tools"),

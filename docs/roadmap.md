@@ -316,13 +316,25 @@ version: the game's (4.8), pinned in CI too.
   four headless cases of the plan (open hit with freeze, parry 3 frames early, double hit without
   the turn, only one hurt with it), the fourth skipped while the core has no turn. No game script
   reads `metadata/points`, `areas` or `hulls` today. Needs first: Doug on the PATH (below).
-- [ ] **Doug on the PATH, one installed program.** Phase 6 runs `doug` from the game's folder
+- [x] **Doug on the PATH, one installed program.** Phase 6 runs `doug` from the game's folder
   (`doug build art/JOBS --watch`), and the plan takes it as installed. Today `doug` is not on
   the PATH: the agents use the repository's `target/release/doug.exe` and an older copy in
   `%LOCALAPPDATA%\Programs\doug`. Done when: one command builds and installs the current Doug
   where the shell finds it (Windows, and the same idea for Linux and macOS), `doug --version`
   from any folder says the repository's version, the MCP servers point at it, and an update
-  replaces it while a server runs it.
+  replaces it while a server runs it. Done (2026-12-24): dist makes each release (one-line
+  installers, archives with sha256, the updater `doug-update`); `doug update` updates the way the
+  copy came (the installer's updater; `scoop update doug`; winget's and cargo's line), and a
+  command says once a day when a release is out. Tried here: dist's installer from a local server
+  into a folder of its own (both programs and the receipt), `doug update` calling the updater, and
+  Scoop installing from the manifest `tools/release/scoop.sh` writes (hash checked) with `doug
+  update` running `scoop update doug` and renewing the skills. Left: the first release made by
+  dist (until then the updater finds no release of its kind and the bucket has no manifest), and
+  winget's first version sent by hand.
+- [ ] **On crates.io.** The name `doug` there is another project's (2017-2019): `cargo install` takes
+  the repository (`--git`) until Doug has a name of its own there.
+- [ ] **Homebrew and signed programs.** A Homebrew tap (dist writes the formula), and Windows and
+  macOS programs signed so the systems do not warn.
 - [ ] **Phase 7 (optional), a pose cache for the edit loop.** Model drawing is 60-70% of an
   export (93-113 ms of the duelist); inside `build --watch` a pose already drawn is not drawn
   again. Done when: changing one duration of the lunge shows `model drawn` under 40 ms, the

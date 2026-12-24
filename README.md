@@ -24,15 +24,17 @@ the blows leave.
 
 ## Start
 
-**1. Install.** Unpack the archive for your system from the [latest release](https://github.com/rogeriojunior31/doug/releases/latest) and run, in its folder:
+**1. Install.** One line, in a terminal:
 
-```text
-.\install.ps1 -AddPath        Windows
-./install.sh                  Linux, macOS
+```sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/rogeriojunior31/doug/releases/latest/download/doug-installer.ps1 | iex"
+# Linux, macOS
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/rogeriojunior31/doug/releases/latest/download/doug-installer.sh | sh
 ```
 
-The same lines work in a clone of this repo, where they build it with [Rust](https://rustup.rs).
-If the system blocks the script or the program: [getting started](docs/getting-started.md#1-install).
+Or with Scoop, winget or cargo, and how to update: [getting started](docs/getting-started.md#1-install).
+`doug update` installs a newer release; a command says once a day when one is out.
 
 **2. Connect the app you talk to.**
 

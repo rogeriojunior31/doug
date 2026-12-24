@@ -1,6 +1,6 @@
 # Architecture
 
-Doug turns text files into pixel-art frames. Only `cli.rs` (with `cli/live.rs`) reads and writes files; every other
+Doug turns text files into pixel-art frames. Only `cli.rs` (with `cli/live.rs` and `cli/update.rs`) reads and writes files; every other
 module computes.
 
 ```
@@ -24,6 +24,7 @@ module computes.
 | `scene.rs` | Scenes: ground, things and actors on one picture and one clock, with depth, shadows and lamps (`doug scene`); reads no files |
 | `look.rs` | A few pictures large, with what moved between them and each one's faults (`doug look`); `board::close` lays them out with rulers |
 | `live.rs`, `live/` | The live page: its requests, a character as JSON with its pictures, notes and what a version changed; `live/` is the page itself (HTML, CSS, script), built into the program |
+| `cli/update.rs` | Part of `cli.rs`: `doug update` and the daily check (curl to GitHub, the answer kept in the user's cache folder, how this copy was installed) |
 | `cli/live.rs` | Part of `cli.rs`: `doug live` and `doug notes`, the files, the socket on 127.0.0.1, the folder's changes, versions and notes on disk |
 | `mcp.rs` | The Model Context Protocol, a line of JSON a message, for clients of both generations; the tools' work is `cli.rs`'s |
 | `setup.rs` | The agent skill inside the program, and how each app starts the MCP server (`doug setup`) |
@@ -70,6 +71,9 @@ module computes.
   project and checks them in Godot headless against their JSON (`GODOT=`), and that a scene in a
   newer format is reported; `.github/workflows/ci.yml` runs it and the unit tests on every push,
   on Godot 4.8. What it checks is the contract in `godot.md` (`FORMAT` in `adapt/godot.rs`).
+- Releases (`development.md`, Releasing): `dist-workspace.toml` and the `release.yml` dist
+  generates from it; `.github/workflows/package-managers.yml` after each release, with
+  `tools/release/scoop.sh` writing `bucket/doug.json`.
 - `doug check FILE.char`: held items (`visible=`) show in every frame that poses bones, angle
   sheets are faithful at every angle and drawn entries are not cut;
   `regress.sh` runs it on the examples.
