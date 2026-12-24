@@ -294,7 +294,8 @@ version: the game's (4.8), pinned in CI too.
   Done when: CI is green, a renamed `Hitbox` turns it red, and a newer format errors in Godot.
   Done locally: `check.sh` passes on Godot 4.8, says "the scene has no node Hitbox" and exits 1
   for a renamed one (it used to hang: a script error never reached `quit`), and a scene in format
-  999 prints "run doug godot-init". Not yet seen: the workflow green on GitHub (no push yet).
+  999 prints "run doug godot-init". On GitHub the first run on main was green in 2.5 minutes:
+  225 tests, the duelist and the golem checked in Godot 4.8 on Linux.
 - [ ] **Phase 6 (the game's repository), a playable duel on the scene.** Two duelists from
   `duelist.doug.tscn` (an inherited scene), hit on hurt freezes both by `hitstop_ms`, blade on
   blade in the active window is a parry; a headless test of both. Done when: both cases pass,
